@@ -36,7 +36,8 @@ breaks" is not "then we lose" but "then we lose exactly the retained window, pro
 ## The consequence he named
 
 If the standard model breaks, the bubble breaks with it — for anything still sealed. Composition
-cannot outrun its base. Measured on 365 real eras with the real ratchet (`work/permanence/permanence.py`):
+cannot outrun its base. Measured on 365 real eras with the real ratchet (`work/permanence/permanence.py`,
+the driver that sealed them; that driver is not part of this bundle — `docs/REFERENCED-FILES.md`):
 
 | capture class | eras readable when the maths holds | eras readable when it falls |
 |---|---|---|

@@ -2,19 +2,20 @@
 
 | bytes | path |
 |---|---|
+| 5,201 | `docs/REFERENCED-FILES.md` |
 | 3,155 | `docs/adversary.md` |
 | 11,003 | `docs/ai-cryptanalysis-advisory.md` |
 | 5,623 | `docs/attested-restore.md` |
 | 2,547 | `docs/attribution.md` |
-| 5,306 | `docs/bubble-composition.md` |
-| 9,334 | `docs/bubble-diagnostic-2026-12-01.md` |
+| 5,406 | `docs/bubble-composition.md` |
+| 9,376 | `docs/bubble-diagnostic-2026-12-01.md` |
 | 3,750 | `docs/bubble-emit.md` |
 | 6,083 | `docs/bubble-lifecycle.md` |
 | 6,713 | `docs/bubble-overlap-chopmob.md` |
 | 2,338 | `docs/bubble-sign.md` |
 | 4,374 | `docs/bubbles.md` |
 | 9,959 | `docs/christine-library-brief.md` |
-| 9,288 | `docs/claims.md` |
+| 11,184 | `docs/claims.md` |
 | 2,584 | `docs/constellation.md` |
 | 3,633 | `docs/custody.md` |
 | 2,077 | `docs/daily-verify.md` |
@@ -52,6 +53,8 @@
 | 1,828 | `jobs/campaign/threat-model.md` |
 | 15,741 | `jobs/campaign/usecases.json` |
 | 1,687 | `jobs/campaign/usecases.md` |
+| 7,861 | `sats/LEDGER-EVIDENCE.md` |
+| 5,502 | `sats/SATS-SEAL.md` |
 | 10,283 | `sats/adversary.py` |
 | 5,295 | `sats/attested_restore.py` |
 | 1,977 | `sats/bench-cg66.json` |
@@ -61,6 +64,7 @@
 | 6,288 | `sats/bubble_header.py` |
 | 6,879 | `sats/bubble_life.py` |
 | 3,979 | `sats/bubble_sign.py` |
+| 3,691 | `sats/bundle_manifest.py` |
 | 3,203 | `sats/cadence.py` |
 | 12,940 | `sats/constellation.py` |
 | 3,652 | `sats/custody-chain/v1/operator.pub.pem` |
@@ -82,6 +86,7 @@
 | 11,157 | `sats/key_rotation.py` |
 | 3,595 | `sats/keys/key.pub.pem` |
 | 210,165 | `sats/ledger.jsonl` |
+| 7,234 | `sats/ledger_key.py` |
 | 4,237 | `sats/lifecycle_eval.py` |
 | 1,032 | `sats/logs/bench.log` |
 | 273 | `sats/logs/build.log` |
@@ -116,7 +121,6 @@
 | 5,428 | `sats/recovery_drill.py` |
 | 100 | `sats/requirements.lock` |
 | 3,723 | `sats/rotation.py` |
-| 4,746 | `sats/SATS-SEAL.md` |
 | 7,643 | `sats/sats_attacks.py` |
 | 3,284 | `sats/sats_canon.py` |
 | 16,957 | `sats/sats_core.py` |
@@ -125,7 +129,7 @@
 | 7,932 | `sats/sats_fuzz.py` |
 | 3,660 | `sats/sats_kat.py` |
 | 3,409 | `sats/sats_limits.py` |
-| 28,480 | `sats/sats_seal.py` |
+| 31,180 | `sats/sats_seal.py` |
 | 4,953 | `sats/sats_security_review.md` |
 | 15,007 | `sats/seal_bubble.py` |
 | 5,851 | `sats/seal_process.py` |
@@ -141,6 +145,7 @@
 | 7,065 | `sats/test_bubble_integrity.py` |
 | 9,549 | `sats/test_bubble_life.py` |
 | 6,505 | `sats/test_bubble_sign.py` |
+| 3,444 | `sats/test_bundle_manifest.py` |
 | 4,243 | `sats/test_cadence.py` |
 | 6,516 | `sats/test_canon.py` |
 | 12,982 | `sats/test_constellation.py` |
@@ -149,9 +154,11 @@
 | 6,283 | `sats/test_device_binding.py` |
 | 8,946 | `sats/test_device_nonce.py` |
 | 3,398 | `sats/test_diagnose.py` |
+| 6,005 | `sats/test_docs_references.py` |
 | 5,293 | `sats/test_domain_sep.py` |
 | 8,385 | `sats/test_domain_wiring.py` |
 | 10,160 | `sats/test_e2e_attacks.py` |
+| 3,396 | `sats/test_empty_gate_log.py` |
 | 10,620 | `sats/test_envelope_v2.py` |
 | 5,619 | `sats/test_epoch_store.py` |
 | 4,957 | `sats/test_exposure.py` |
@@ -159,6 +166,7 @@
 | 2,301 | `sats/test_hack_gate.py` |
 | 3,900 | `sats/test_harden.py` |
 | 12,559 | `sats/test_key_rotation.py` |
+| 9,101 | `sats/test_ledger_key.py` |
 | 6,439 | `sats/test_lifecycle_eval.py` |
 | 12,001 | `sats/test_limits.py` |
 | 6,866 | `sats/test_limits_wiring.py` |
@@ -190,7 +198,8 @@
 | 3,451 | `sats/verify_all.py` |
 | 1,220 | `work/campaign/log.txt` |
 | 6,301 | `work/campaign/make_docs.py` |
+| 1,154 | `work/campaign/make_manifest.py` |
 | 5,616 | `work/campaign/run.py` |
 | 400 | `work/campaign/summary.json` |
 
-total: 190 files, 1,317,688 bytes
+total: 199 files, 1,370,269 bytes
