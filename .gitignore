@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+# local proof artefacts: run logs, reviewer packets and their replies, mutation harness
+.proof/

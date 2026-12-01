@@ -32,7 +32,8 @@ its signature and every block before it.
               ∧ [ Verify(pk, canonical(c_i), σ_i) ]       (authenticity)
               ∧ [ SHA256(artifact_path_i) = subject_sha256_i ]   (artifact unchanged NOW)
               ∧ [ gate_rc_i = 0 ]                         (gate actually passed)
-              ∧ [ gate_log_path_i = ∅ ∨ SHA256(log_i) = gate_log_sha256_i ]  (transcript unchanged)
+              ∧ [ gate_log_path_i = ∅ ∨ ( SHA256(log_i) = gate_log_sha256_i
+                                          ∧ |log_i| > 0 ) ]  (transcript unchanged, and not empty)
           ∧ [ stages = (plan, build, test, validate, security, hack, bench) exactly, in order ]
           ∧ [ ρ ≤ τ ]
 
@@ -70,7 +71,16 @@ at least k PASS reproductions from a host **different** from the stage's own hos
 file on disk still hashing to the recorded value. Tampering with a worker's transcript drops that
 stage's independent count and fails the ledger.
 
-Current ledger: 7 stages on `cg66`, reproduced on both GPU workers (8020, 8021), k=2 → PASS.
+Current ledger: 7 stages on `cg66`, reproduced on both GPU workers (8020, 8021), k=2.
+
+**Correction (2026-12-01):** that k=2 verdict does not re-prove from the shipped bundle. The
+ledger verifies under its sealing key (epoch 1, fingerprint `a20dc3ec…`) for all 21 block
+signatures, but two of the fourteen reproduction transcripts no longer hash to their recorded
+values, so `verify(require_reproductions=True, min_reproductions=2)` returns False with
+`stage 'test' has 0 independent reproduction(s); need 2`. The ledger also contains one gate
+log that records zero bytes (the security stage), which the predicate now refuses. Both are
+set out with their hashes in `LEDGER-EVIDENCE.md`, together with why neither can be repaired
+without the destroyed epoch-1 private key.
 
 ## 7. Known limits (honest)
 

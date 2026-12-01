@@ -7,13 +7,13 @@ on host `DESKTOP-3I1R55M` (Python 3.14.9 (main, Oct 21 2026, 17:48:58) [MSC v.19
 
 | measure | value |
 |---|---|
-| modules | **45** |
+| modules | **46** |
 | wired (imported by a non-test module) | **23** |
-| inert (only their own tests import them) | **19** |
+| inert (only their own tests import them) | **20** |
 | untested (nothing imports them) | **3** |
-| test files | **53** |
+| test files | **55** |
 
-Inert: `adversary`, `bench_bubble`, `cadence`, `diagnose`, `e2e_attacks`, `epoch_store`, `exposure`, `fuzz_verify`, `lifecycle_eval`, `margin`, `nightly`, `nightly_pack`, `ops_audit`, `overlap_probe`, `recovery_drill`, `sats_attacks`, `sats_fuzz`, `sats_kat`, `usecases`.
+Inert: `adversary`, `bench_bubble`, `cadence`, `diagnose`, `e2e_attacks`, `epoch_store`, `exposure`, `fuzz_verify`, `ledger_key`, `lifecycle_eval`, `margin`, `nightly`, `nightly_pack`, `ops_audit`, `overlap_probe`, `recovery_drill`, `sats_attacks`, `sats_fuzz`, `sats_kat`, `usecases`.
 
 Untested: `bench_sats.py`, `probe_canon_archive.py`, `seal_process.py`.
 
@@ -24,11 +24,11 @@ not called by any product path. The cryptography is real; the ageing is a librar
 
 | operation | measured |
 |---|---|
-| seal, 4 KiB | **69,503 / s** |
-| open, 4 KiB | **47,584 / s** |
-| AEAD throughput, 1 MiB | **899 MB / s** |
-| ratchet from seed to era 200 | 267 ms |
-| ratchet depth scaling (800 / 200) | **12.93x** |
+| seal, 4 KiB | **97,083 / s** |
+| open, 4 KiB | **65,205 / s** |
+| AEAD throughput, 1 MiB | **771 MB / s** |
+| ratchet from seed to era 200 | 220 ms |
+| ratchet depth scaling (800 / 200) | **18.4x** |
 | header | **110 bytes** |
 | AEAD overhead | **28 bytes** |
 | run inside its own time bound | yes |
@@ -107,7 +107,7 @@ Ready now: UC1, UC2, UC5, UC7, UC12.
 
 ## 5. What the campaign says about the system, not just the code
 
-1. **The life cycle is inert in production.** 19 of 45 modules are library-only. The highest-value
+1. **The life cycle is inert in production.** 20 of 46 modules are library-only. The highest-value
    action is not another primitive: it is wiring `bubble_life` + `cadence` + `epoch_store` into the
    nightly path so a bubble actually ages.
 2. **Deep eras are expensive.** The measured scaling makes a stateful ratchet a prerequisite, not an
