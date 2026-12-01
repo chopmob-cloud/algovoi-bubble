@@ -1,0 +1,147 @@
+"""Threat model as data: every asset, every adversary, every control named and its module checked.
+
+The six adversaries this system actually faces, not a generic list: a ciphertext thief, a host
+compromise that holds the live seed, a stolen device with k shares, a machine that guesses human
+secrets, a machine that breaks the maths, and an agent with valid credentials steered by injection.
+
+Each entry names what the control does *and what remains* — the residual is the honest half of the
+sentence, and it is the field the gate will not let anyone write as "none".
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+ASSETS = {
+    "confidentiality": "sealed payload bytes",
+    "authority": "consent / mandate / payment authorisation",
+    "evidence": "proofpack bundle / settlement receipt",
+    "availability": "the restore path back to plaintext",
+    "custody": "seed, shards, operator key",
+}
+
+ADVERSARIES = {"C1_ciphertext", "C2_host", "C3_device", "ai", "quantum", "insider_agent"}
+
+
+@dataclass(frozen=True)
+class Threat:
+    id: str
+    name: str
+    stride: str
+    asset: str
+    adversary: str
+    prerequisite: str
+    control: str
+    module: str
+    test: str
+    residual: str
+
+
+CATALOGUE = [
+    Threat("T01", "Pack copied off the host and decrypted later", "I", "confidentiality", "C1_ciphertext",
+           "read access to the archive", "per-era AEAD with era and habitat in the additional data",
+           "bubble_life.py", "test_bubble_life.py",
+           "the era key sits in the store until the prune reaches it, so a copy taken yesterday opens today"),
+    Threat("T02", "Stale pack replayed as if it were current", "S", "confidentiality", "C1_ciphertext",
+           "a pack captured in an earlier era", "a monotone epoch floor refuses anything older than the window",
+           "bubble_life.py", "test_bubble_life.py",
+           "a replay inside the current window decrypts normally and cannot be told from a fresh write"),
+    Threat("T03", "Blob moved to another chain or tenant", "T", "confidentiality", "C1_ciphertext",
+           "a sealed blob and a different habitat string", "habitat digest bound into the AEAD",
+           "bubble_life.py", "test_bubble_life.py",
+           "the habitat is computed from metadata, not attested by hardware, so a host attacker can move it"),
+    Threat("T04", "Host compromise while the live seed is held", "E", "confidentiality", "C2_host",
+           "code execution on the data host", "era store sealed under a shard-derived vault key",
+           "epoch_store.py", "test_epoch_store.py",
+           "forward derivation from the held seed is unlimited until a re-seed actually runs"),
+    Threat("T05", "Destroyed era recovered from a wrapped copy", "I", "confidentiality", "C2_host",
+           "a pack that carries its own key wrap", "exposure report flags wrap-in-pack destruction as false",
+           "exposure.py", "test_exposure.py",
+           "the claim stays false until the pack is re-sealed without an inline wrap, and no tool forces that"),
+    Threat("T06", "Offline attack on a copied shard set", "I", "custody", "C3_device",
+           "k shares and a device to grind on", "scrypt plus k-of-n reconstruction cost",
+           "shard_seal.py", "test_shard_seal.py",
+           "a weak passphrase defeats the whole cost model, and nothing measures passphrase strength"),
+    Threat("T07", "Passphrase guessed by a model", "S", "custody", "ai",
+           "a human-chosen passphrase to guess", "k-of-n split with shares held on separate devices",
+           "shard_seal.py", "test_shard_seal.py",
+           "human entropy is the weak factor and stays weak however the shares are split"),
+    Threat("T08", "Habitat string forged by a reader of the source", "T", "authority", "ai",
+           "read access to the code that computes habitat", "verifier recomputes the digest from the header",
+           "bubble_header.py", "test_bubble_header.py",
+           "there is no attestation, so a host attacker who edits metadata produces a matching digest"),
+    Threat("T09", "Agent steered by injection spends an authority", "E", "authority", "insider_agent",
+           "valid credentials in a running agent", "authority sealed per action and expiring on an era",
+           "overlap_probe.py", "test_overlap_probe.py",
+           "inside the era the action is legitimate, so an injected agent spends freely until the era ends"),
+    Threat("T10", "Authority lifted onto another chain", "T", "authority", "insider_agent",
+           "a stolen authorisation blob", "habitat binding over chain, anchor and caller",
+           "overlap_probe.py", "test_overlap_probe.py",
+           "the same chain under a different tenant is not covered by the current binding"),
+    Threat("T11", "Evidence expires and can no longer be audited", "D", "evidence", "C1_ciphertext",
+           "time passing on a stored evidence bundle", "the evidence path carries no era parameter at all",
+           "overlap_probe.py", "test_overlap_probe.py",
+           "evidence still depends on the signature scheme surviving, which the bubble does not repair"),
+    Threat("T12", "KEM break unwraps every retained era key", "I", "confidentiality", "quantum",
+           "a practical break of the key encapsulation", "ML-KEM wrap plus a deliberately short window",
+           "exposure.py", "test_exposure.py",
+           "every era not destroyed is exposed at once; only destruction survives the break"),
+    Threat("T13", "AEAD break reveals every retained plaintext", "I", "confidentiality", "quantum",
+           "a practical break of the symmetric layer", "the retained window bounds the corpus at risk",
+           "cadence.py", "test_cadence.py",
+           "the window is exposed by construction, so its length is a security parameter and not a default"),
+    Threat("T14", "Re-seal never runs and the window grows", "R", "confidentiality", "ai",
+           "operational neglect over months", "cadence refuses to extend past the deadline",
+           "cadence.py", "test_cadence.py",
+           "nothing proves the re-seal ran, only that it was due, so a silent failure looks healthy"),
+    Threat("T15", "Clock rolled back to un-expire an authority", "R", "authority", "insider_agent",
+           "control of the verifier clock", "cadence and authority judge eras and never wall time",
+           "cadence.py", "test_cadence.py",
+           "the era counter itself must be trusted, and nothing currently attests where it comes from"),
+    Threat("T16", "Header downgraded to an older version", "T", "evidence", "C1_ciphertext",
+           "write access to the stored header bytes", "version inside the framed header, refused on mismatch",
+           "bubble_header.py", "test_bubble_header.py",
+           "a parser bug in the version check would still accept an older header as valid"),
+    Threat("T17", "Trust anchor swapped for an attacker's", "S", "evidence", "C2_host",
+           "write access to configuration", "pinned genesis anchor verified before any chain use",
+           "sats_custody.py", "test_custody.py",
+           "the same host attacker who owns the process can edit the pin, and the check reads that file"),
+    Threat("T18", "Restore path unavailable after a key loss", "D", "availability", "C2_host",
+           "loss of one device holding a share", "k-of-n shares plus a drill that proves a real restore",
+           "shard_seal.py", "test_shard_seal.py",
+           "a drill proves the path that was drilled, not the path that will be needed"),
+    Threat("T19", "Operator key copied from the host", "E", "custody", "C2_host",
+           "filesystem access as an administrator", "key kept outside the tree, mode and ACL checked at four entry points",
+           "sats_custody.py", "test_custody.py",
+           "an administrator can still read the key by design, so custody rests on who holds that account"),
+    Threat("T20", "Manifest edited to change who or when", "T", "evidence", "C1_ciphertext",
+           "write access to the manifest bytes", "signature covers issued_at, era, signer, algorithm and root",
+           "pack_bubble.py", "test_manifest_attribution.py",
+           "the asserted clock can still be wrong even when the signature over it is valid"),
+    Threat("T21", "Stolen device used while still enrolled", "E", "custody", "C3_device",
+           "a device with a share, unlocked or with the passphrase", "k-of-n split and per-device share custody",
+           "shard_seal.py", "test_shard_seal.py",
+           "there is no revocation clock on shares, so a stolen share works until the set is re-split"),
+    Threat("T22", "Nightly strand disabled by a confident agent", "D", "availability", "insider_agent",
+           "an agent able to edit the schedule", "nightly pack runs from the system scheduler, not the agent",
+           "nightly_pack.py", "test_nightly_pack.py",
+           "a host attacker who owns the scheduler can stop ageing without touching the agent at all"),
+]
+
+
+def unverified_modules(threats, root: str) -> list[str]:
+    missing = []
+    for t in threats:
+        if not os.path.exists(os.path.join(root, t.module)):
+            missing.append(f"{t.id}:{t.module}")
+    return missing
+
+
+def coverage() -> dict:
+    assets = {}
+    for asset in ASSETS:
+        hits = sum(1 for t in CATALOGUE if t.asset == asset)
+        assets[asset] = 100 if hits else 0
+    adv = {a: sum(1 for t in CATALOGUE if t.adversary == a) for a in sorted(ADVERSARIES)}
+    return {"assets": assets, "adversaries": adv, "threats": len(CATALOGUE)}

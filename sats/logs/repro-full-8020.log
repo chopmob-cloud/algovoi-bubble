@@ -1,0 +1,39 @@
+ATTACK 1 transcript: BLOCKED (DecodeError)
+ATTACK 2 replay: BLOCKED (False)
+ATTACK 3 downgrade: BLOCKED (DowngradeError)
+ATTACK 4 aead: BLOCKED (AuthError)
+ATTACK 5 nonce: BLOCKED (True)
+ATTACK 6 length: BLOCKED (True)
+ATTACK 7 confirm: BLOCKED (AuthError)
+ATTACK 8 signature: BLOCKED (AuthError)
+ATTACK 9 cross_session: BLOCKED (SatsError)
+ATTACK 10 field_substitution: BLOCKED (SatsError)
+SUMMARY: 10/10 blocked
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.017s
+
+OK
+
+HACK STAGE PASS: all attacks executed and blocked; implementation unregressed
+OK 2026-12-01
+FAIL 2026-12-02
+bubble verification failed: ['block_hash mismatch at index 3', 'domain signature verification failed at index 3', "Stage order invalid: expected ['plan', 'build', 'test', 'validate', 'security', 'hack', 'bench'], got ['plan', 'build', 'test', 'plan', 'security', 'hack', 'bench']"]
+ATTACK 1 transcript: BLOCKED (DecodeError)
+ATTACK 2 replay: BLOCKED (False)
+ATTACK 3 downgrade: BLOCKED (DowngradeError)
+ATTACK 4 aead: BLOCKED (AuthError)
+ATTACK 5 nonce: BLOCKED (True)
+ATTACK 6 length: BLOCKED (True)
+ATTACK 7 confirm: BLOCKED (AuthError)
+ATTACK 8 signature: BLOCKED (AuthError)
+ATTACK 9 cross_session: BLOCKED (SatsError)
+ATTACK 10 field_substitution: BLOCKED (SatsError)
+SUMMARY: 10/10 blocked
+/tmp/vall-d6ktb1xo/archive/b1: PASS
+/tmp/vall-d6ktb1xo/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0
+........................................................................................s........s.....................................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 407 tests in 11.032s
+
+OK (skipped=2)

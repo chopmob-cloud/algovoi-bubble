@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "id": "diagnose",
+      "state": "PROMOTED",
+      "seconds": 18.3,
+      "source": "work\\diagnose-20261201-200832-attempt0\\diagnose.py",
+      "gate": " | OK"
+    },
+    {
+      "id": "usecases",
+      "state": "PROMOTED",
+      "seconds": 38.3,
+      "source": "work\\usecases-20261201-200851-attempt1\\usecases.py",
+      "gate": " | OK"
+    }
+  ]
+}

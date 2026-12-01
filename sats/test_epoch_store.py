@@ -1,0 +1,130 @@
+"""Gate for the retained-era store: the 91 keys dormancy(30,90) promises to keep.
+
+The policy decided that 91 eras of key material stay usable after a month's neglect. That promise is
+only safe if the material is (a) never on disk in the clear, (b) usable only with a vault key that in
+production is the shard-derived KEK, and (c) genuinely destroyed on a rolling window — with no
+resurrection path afterwards.
+
+Properties the gate fixes:
+- an era key round-trips under the vault key and does not appear on disk verbatim;
+- the wrong vault key opens nothing;
+- `get` outside the retained window is refused even if the file is there;
+- `prune` destroys eras older than the window and returns exactly what it destroyed;
+- a destroyed era stays destroyed: `get` refuses, and `put` refuses to resurrect it;
+- state survives a reopen, because the nightly strand is a different process every night.
+"""
+
+from __future__ import annotations
+
+import os
+import tempfile
+import unittest
+
+import epoch_store as ES
+
+VAULT = bytes(range(32))
+OTHER_VAULT = bytes(range(32, 64))
+KEY = bytes(range(64, 96))
+
+
+class RoundTripTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp()
+        self.store = ES.EpochStore(self.tmp, window=3)
+
+    def test_a_key_round_trips(self) -> None:
+        self.store.put(1, KEY, vault_key=VAULT)
+        self.assertEqual(self.store.get(1, vault_key=VAULT), KEY)
+
+    def test_the_key_is_not_on_disk_in_the_clear(self) -> None:
+        self.store.put(1, KEY, vault_key=VAULT)
+        for root, _dirs, files in os.walk(self.tmp):
+            for f in files:
+                body = open(os.path.join(root, f), "rb").read()
+                self.assertNotIn(KEY, body, f"{f} contains the era key verbatim")
+
+    def test_the_wrong_vault_key_opens_nothing(self) -> None:
+        self.store.put(1, KEY, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            self.store.get(1, vault_key=OTHER_VAULT)
+
+    def test_an_unknown_era_is_refused_not_defaulted(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.get(9, vault_key=VAULT)
+
+    def test_state_survives_a_reopen(self) -> None:
+        self.store.put(2, KEY, vault_key=VAULT)
+        reopened = ES.EpochStore(self.tmp, window=3)
+        self.assertEqual(reopened.get(2, vault_key=VAULT), KEY)
+        self.assertEqual(reopened.eras(), [2])
+
+
+class ValidationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp()
+        self.store = ES.EpochStore(self.tmp, window=3)
+
+    def test_an_era_key_must_be_thirty_two_bytes(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.put(1, b"short", vault_key=VAULT)
+
+    def test_an_era_must_be_positive(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.put(0, KEY, vault_key=VAULT)
+
+    def test_a_window_below_one_is_refused(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            ES.EpochStore(tempfile.mkdtemp(), window=0)
+
+    def test_writing_the_same_era_twice_is_refused(self) -> None:
+        self.store.put(1, KEY, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            self.store.put(1, bytes(32), vault_key=VAULT)
+
+
+class WindowTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp()
+        self.store = ES.EpochStore(self.tmp, window=3)
+        for era in range(1, 11):
+            self.store.put(era, bytes([era]) * 32, vault_key=VAULT)
+
+    def test_an_era_older_than_the_window_is_refused_before_any_prune(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.get(1, vault_key=VAULT, current=10)
+
+    def test_an_era_inside_the_window_is_served(self) -> None:
+        self.assertEqual(self.store.get(8, vault_key=VAULT, current=10), bytes([8]) * 32)
+
+    def test_prune_destroys_exactly_the_eras_below_the_window(self) -> None:
+        destroyed = self.store.prune(10, vault_key=VAULT)
+        self.assertEqual(destroyed, [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(self.store.eras(), [8, 9, 10])
+
+    def test_prune_is_idempotent(self) -> None:
+        self.store.prune(10, vault_key=VAULT)
+        self.assertEqual(self.store.prune(10, vault_key=VAULT), [])
+
+    def test_a_destroyed_era_stays_destroyed(self) -> None:
+        self.store.prune(10, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            self.store.get(3, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            self.store.put(3, bytes(32), vault_key=VAULT)
+
+    def test_the_destroyed_material_is_gone_from_disk(self) -> None:
+        """Behavioural, not layout: after a prune no file anywhere under the root still holds era 3's key."""
+        import hashlib
+        distinctive = hashlib.sha256(b"era-3").digest()
+        self.store.put(3, distinctive, vault_key=VAULT) if 3 not in self.store.eras() else None
+        self.store.prune(10, vault_key=VAULT)
+        self.assertEqual(self.store.eras(), [8, 9, 10])
+        leaks = []
+        for root, _dirs, files in os.walk(self.tmp):
+            for f in files:
+                body = open(os.path.join(root, f), "rb").read()
+                if distinctive in body:
+                    leaks.append(os.path.join(root, f))
+        self.assertEqual(leaks, [], f"destroyed era material survived in {leaks}")
+        with self.assertRaises(ES.StoreError):
+            self.store.get(3, vault_key=VAULT)

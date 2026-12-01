@@ -1,0 +1,17 @@
+SATS/1 benchmark on cg66 (Windows-10-10.0.19045-SP0, py3.14.7)
+  mlkem1024_keygen           median     0.224 ms     4416.4 ops/s
+  mlkem1024_encapsulate      median     0.092 ms    10556.8 ops/s
+  mlkem1024_decapsulate      median     0.083 ms    11661.8 ops/s
+  mldsa87_keygen             median     0.284 ms     3457.9 ops/s
+  mldsa87_sign_64B           median     0.984 ms      860.9 ops/s
+  mldsa87_verify_64B         median     0.294 ms     3404.8 ops/s
+  x448_exchange              median     0.405 ms     2457.5 ops/s
+  aesgcm_1MiB_encrypt           1661.9 MB/s
+  aesgcm_1MiB_decrypt           1867.0 MB/s
+  hkdf_derive                median     0.004 ms   212530.8 ops/s
+  full_handshake             median     2.325 ms      428.6 ops/s
+  envelope_encode_256B       median     0.002 ms   456808.7 ops/s
+  envelope_decode_256B       median     0.003 ms   309453.8 ops/s
+  sign_verify_transaction    median     1.290 ms      586.2 ops/s
+  full handshake             428.6 handshakes/s
+written bench-cg66.json

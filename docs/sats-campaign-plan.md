@@ -1,0 +1,65 @@
+# SATS hardening campaign — orchestration plan
+
+**Rule of the campaign:** .239 builds, 8020/8021 prove. Nothing is accepted on a local run alone,
+and nothing enters the seal without a reproduction transcript from both workers.
+
+## Pipeline (every item, no exceptions)
+
+1. **I write the gate first** — the acceptance test is authored before the artifact, includes at
+   least one positive control (the gate must fail when the property is deliberately broken), and
+   `make_job --check-red` must show rc=1 with no deliverable.
+2. **.239 builds** on the `gpt-oss:120b` lane, one file or a tight set, no repairs unless the brief
+   was wrong (then fix the brief, not the model's output).
+3. **I verify the artifact myself** — diff it, read the risky lines, run the gate locally.
+4. **Dispatch to 8020 and 8021** — identical sha256 on both hosts before any gate runs; the gate
+   runs there, its transcript is written to `sats/logs/`, and a non-zero rc is a FAIL, never a retry
+   with a softer gate.
+5. **Seal** — stage block on `cg66`, reproduction block per worker, `strict k=2` must pass.
+6. **Fail closed** — if a worker is unreachable, the item is BLOCKED, not PASS. If the ledger fails
+   to verify, the item does not land.
+
+## Coverage matrix
+
+| # | Angle | Artifact | Gate (what must fail before it can pass) | Evidence |
+|---|---|---|---|---|
+| T1 | Portability | `sats_seal.py` v1.3 | ledger moved to another directory still verifies; legacy absolute paths still work; a missing transcript fails | strict verify on 8020/8021 |
+| T2 | Wire conformance | `sats_vectors.py` | golden envelopes rejected on any field byte flip; encode/decode byte-exact over 200 generated envelopes | both workers |
+| T3 | Differential parsing | `sats_refparse.py` (independent parser from the spec) | 5 000 mutations: core and reference must agree on accept/reject, or the case is flagged | both workers |
+| T4 | State machine | `test_state.py` | replay, out-of-order finish, duplicate finish, stale session, concurrent sessions all rejected with the right error class | both workers |
+| T5 | Resource bounds | `test_bounds.py` | 1 MiB+ payload, 4 GiB length prefix, 100-deep nesting, 10k-suite hello: each rejected in < 50 ms with bounded allocation | both workers |
+| T6 | Known-answer tests | `sats_kat.py` | HKDF-SHA256, SHA-256/512, AES-256-GCM and ML-KEM/ML-DSA vectors from the standards must match exactly — proves the primitives are unmodified | both workers |
+| T7 | Domain separation | `test_kdf.py` | different labels must never yield the same key; confirm tag must not equal any derived key | both workers |
+| T8 | Downgrade matrix | `test_downgrade.py` | every suite-preference inversion raises `DowngradeError`; no silent fallback | both workers |
+| T9 | Timing side channel | `bench_timing.py` | 20 000 samples of confirm-tag compare: |mean(ok) − mean(bad)| < 5 %; a deliberately non-constant-time variant must be detected | both workers |
+| T10 | Supply chain | `test_supply.py` | installed `cryptography` wheel hash matches the pin; a tampered pin file fails; reproduced build yields the same artifact sha256 on all three hosts | both workers |
+| T11 | Model-diverse red team | `redteam_<model>.py` | `phi3` and `bonsai-2:9b` on the workers each attempt the 8 protocol attacks; the gate counts blocked vs succeeded, and any success is a FAIL | both workers |
+| T12 | Operations | `campaign.py` | worker down → BLOCKED; deploy hash mismatch → BLOCKED; seal failure → no landing | — |
+
+## Order and rationale
+
+T1 first (it is what makes every later ledger verifiable *on the workers*, not just here).
+Then correctness (T2, T3, T4), then hostile-input bounds (T5), then crypto evidence (T6, T7, T8),
+then side channels (T9), then process integrity (T10, T11), then the runner (T12).
+
+T9 is statistical: it reports a number and a threshold, not a proof of constant time; the honest
+statement stays "no measurable timing dependence at this sample size".
+
+## Status
+
+| Tranche | State | Evidence |
+|---|---|---|
+| T1 portability | **DONE** | v1.3 (`c900ced5a8b0d48f`); ledger built here verifies on 8020 and 8021 from a tarball with `ok=True risk=0.0442 checks=7 reasons=[]`; `test_seal test_repro test_port` = 27 tests PASS on both workers |
+| T12 runner | **DONE** | `campaign.py` — deploy (hash-gated), gate (transcript per host, fail closed), seal (strict k=2) |
+| T13 red team | **DONE** | 10/10 attacks blocked on both workers; positive controls break under a weakened AEAD and a replay window that accepts twice |
+| T14 operational exposure | next | no listening socket under /opt/sats, no key material in transcripts, dependency pin verified on all three hosts |
+| T2–T11 | queued | per matrix above |
+
+Note on T13: the first gate hardcoded function names the model did not have to use; the gate now
+resolves attacks through `ATTACKS`, which is the contract that actually matters.
+
+## Non-goals (stated so they are not quietly assumed)
+
+- No claim of unbreakability; no new primitive.
+- Formal verification of the handshake is out of scope.
+- Multi-machine real network conditions (loss, reorder, MTU) are out of scope; the transport is
+  in-process by design.

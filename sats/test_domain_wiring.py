@@ -1,0 +1,169 @@
+"""Gate for the E2 wiring: the call sites, not just the module.
+
+`sats_domain` can be perfect and still protect nothing if the call sites keep signing untagged. This
+gate pins the wiring end to end:
+
+- new ledger blocks carry `sig_domain: "block"` inside the signed claim;
+- pre-E2 blocks — which have no tag and can never be re-signed, because their hashes are already in
+  the archive — still verify;
+- a block whose `sig_domain` has been relabelled is rejected;
+- a signature made for one artefact type does not verify as another, at the real APIs.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+import bubble_sign as B
+import sats_domain as D
+import sats_seal as L
+
+STAGES = list(L.REQUIRED_STAGES)
+
+
+def _canonical(claim: dict) -> bytes:
+    """The module's own canonical encoder, so a legacy fixture is byte-faithful to the old writer."""
+    return L._canonical_bytes(claim)
+
+
+class DomainWiringTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wiring-")
+        self.src = os.path.join(self.tmp, "src")
+        for sub in ("artifacts", "logs", "transcripts", "keys"):
+            os.makedirs(os.path.join(self.src, sub), exist_ok=True)
+        priv_path, pub_path = L.write_keypair(os.path.join(self.tmp, "keys"))
+        self.priv = L.load_priv(priv_path)
+        self.pub = L.load_pub(pub_path)
+        self.ledger = os.path.join(self.src, "ledger.jsonl")
+        self._seal_all_stages()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _seal_all_stages(self):
+        for i, stage in enumerate(STAGES):
+            art = os.path.join(self.src, "artifacts", f"{stage}.txt")
+            with open(art, "w", encoding="utf-8") as fh:
+                fh.write(f"{stage} {i}\n")
+            log = os.path.join(self.src, "logs", f"{stage}.log")
+            with open(log, "w", encoding="utf-8") as fh:
+                fh.write(f"{stage}: ok\n")
+            L.add_stage(self.ledger, self.priv, stage=stage, artifact_path=art,
+                        gate_cmd=f"gate-{stage}", gate_rc=0, gate_log_path=log,
+                        model_id="fixture", host="fixture", residual_risk=0.0)
+
+    def _blocks(self):
+        with open(self.ledger, encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    def _write_blocks(self, blocks):
+        with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
+            for blk in blocks:
+                fh.write(json.dumps(blk, sort_keys=True) + "\n")
+
+    # ---- new blocks are tagged ----------------------------------------------------------
+    def test_new_stage_blocks_carry_the_block_domain(self):
+        for blk in self._blocks():
+            self.assertEqual(blk.get("sig_domain"), D.TAGS["block"], "a new block was sealed untagged")
+
+    def test_new_reproduction_blocks_carry_the_block_domain(self):
+        tr = os.path.join(self.src, "transcripts", "plan.json")
+        with open(tr, "w", encoding="utf-8") as fh:
+            json.dump({"stage": "plan"}, fh)
+        with open(tr, "rb") as fh:
+            digest = L._sha256_hex(fh.read())
+        blk = L.add_reproduction(self.ledger, self.priv, stage="plan", host="verifier",
+                                 verdict="PASS", transcript_sha256=digest,
+                                 transcript_path=tr, model_id="fixture")
+        self.assertEqual(blk.get("sig_domain"), D.TAGS["block"])
+
+    def test_sealed_ledger_verifies(self):
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertTrue(verdict["ok"], verdict["reasons"][:3])
+
+    # ---- relabelling is caught ----------------------------------------------------------
+    def test_relabelled_domain_is_rejected(self):
+        blocks = self._blocks()
+        blocks[0]["sig_domain"] = D.TAGS["manifest"]
+        self._write_blocks(blocks)
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertFalse(verdict["ok"], "a block relabelled as a manifest was accepted")
+        self.assertTrue(any("sig_domain" in r or "block_hash" in r for r in verdict["reasons"]),
+                        verdict["reasons"])
+
+    # ---- pre-E2 blocks still verify -----------------------------------------------------
+    def test_legacy_untagged_block_still_verifies(self):
+        """Build a block the way the pre-E2 code did: no tag, plain signature over the claim."""
+        prev_hash = "00" * 64
+        art = os.path.join(self.src, "artifacts", "plan.txt")
+        with open(art, "rb") as fh:
+            art_sha = L._sha256_hex(fh.read())
+        claim = {
+            "index": 0, "prev_hash": prev_hash, "stage": "plan",
+            "artifact_path": "artifacts/plan.txt", "subject_sha256": art_sha,
+            "gate_cmd": "gate-plan", "gate_rc": 0, "gate_log_path": "logs/plan.log",
+            "gate_log_sha256": L._sha256_hex(open(os.path.join(self.src, "logs", "plan.log"), "rb").read()),
+            "model_id": "fixture", "host": "fixture", "ts": "2026-12-01T00:00:00Z",
+            "residual_risk": 0.0,
+        }
+        canonical = _canonical(claim)
+        sig = self.priv.sign(canonical)
+        block = dict(claim, sig=sig.hex(),
+                     block_hash=L._sha512_hex(bytes.fromhex(prev_hash) + canonical + sig))
+        legacy = os.path.join(self.src, "legacy.jsonl")
+        with open(legacy, "w", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps(block, sort_keys=True) + "\n")
+        verdict = L.verify(legacy, self.pub)
+        # One stage only, so the stage-sequence rule fails the ledger; the *block* must be sound.
+        self.assertTrue(verdict["checks"], "the legacy block produced no check entry")
+        self.assertTrue(verdict["checks"][0]["ok"],
+                        f"a pre-E2 block no longer verifies: {verdict['reasons'][:2]}")
+
+    def test_legacy_signature_cannot_be_relabelled_as_domain_signed(self):
+        """The attack this wiring closes: take an untagged signature, claim it was domain-signed."""
+        blocks = self._blocks()
+        blk = blocks[0]
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash", "sig_domain")}
+        canonical = _canonical(claim)
+        legacy_sig = self.priv.sign(canonical)          # signed without the tag
+        blk["sig"] = legacy_sig.hex()
+        blk["sig_domain"] = D.TAGS["block"]             # but claims the tag
+        blk["block_hash"] = L._sha512_hex(bytes.fromhex(blk["prev_hash"]) + canonical + legacy_sig)
+        self._write_blocks(blocks)
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertFalse(verdict["ok"], "an untagged signature passed as domain-signed")
+
+    # ---- cross-artefact, at the real APIs ------------------------------------------------
+    def test_root_signature_is_not_a_block_signature(self):
+        root_bytes = b'{"k": 2, "n": 3}'
+        sig = D.sign(self.priv, "root", root_bytes)
+        self.assertFalse(D.verify(self.pub, "block", root_bytes, sig))
+        self.assertFalse(D.verify(self.pub, "manifest", root_bytes, sig))
+
+    def test_manifest_signature_is_not_a_block_signature(self):
+        bubble = os.path.join(self.tmp, "bubble")
+        os.makedirs(bubble, exist_ok=True)
+        manifest_path = os.path.join(bubble, "manifest.json")
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump({"version": 1, "stages": STAGES}, fh, indent=2, sort_keys=True)
+        priv_path = os.path.join(self.tmp, "keys", "key.priv.pem")
+        pub_path = os.path.join(self.tmp, "keys", "key.pub.pem")
+        res = B.sign_manifest(bubble, priv_path)
+        self.assertTrue(res["ok"])
+        with open(manifest_path, "rb") as fh:
+            manifest_bytes = fh.read()
+        with open(os.path.join(bubble, "manifest.sig"), encoding="utf-8") as fh:
+            sig = bytes.fromhex(fh.read().strip())
+        self.assertFalse(D.verify(self.pub, "block", manifest_bytes, sig),
+                         "a manifest signature verified as a block signature")
+        verdict = B.verify_manifest(bubble, pub_path)
+        self.assertTrue(verdict["ok"], verdict.get("reasons"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,110 @@
+import os
+
+import sats_domain as D
+from typing import Dict, List
+
+import sats_seal as L
+def operator_key_path() -> str:
+    """Where the operator signing key lives. Outside the tree by contract; override with SATS_KEY_PATH."""
+    import os as _os
+    return _os.environ.get("SATS_KEY_PATH") or _os.path.join(
+        _os.path.expanduser("~"), "sats-custody", "key.priv.pem")
+
+
+def load_operator_key(path: str | None = None):
+    """Custody-checked load. Refuses a key that resolves inside the shipped tree."""
+    import sats_custody as CU
+    chosen = path or operator_key_path()
+    CU.assert_operator_key(chosen)
+    return L.load_priv(chosen)
+
+
+def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
+    """
+    Sign the raw bytes of ``manifest.json`` inside *bubble_dir* using the private key at
+    *operator_priv_path*.
+
+    Returns a dict with keys:
+        ok (bool) – always True on success,
+        sig_path (str) – path to the written signature file,
+        bytes_signed (int) – number of bytes that were signed.
+
+    Raises ValueError if ``manifest.json`` does not exist.
+    """
+    manifest_path = os.path.join(bubble_dir, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        raise ValueError("manifest.json not found")
+
+    # Read the manifest exactly as stored on disk
+    with open(manifest_path, "rb") as fh:
+        manifest_bytes = fh.read()
+
+    # Load private key and sign
+    priv_key = load_operator_key(operator_priv_path)
+    signature = D.sign(priv_key, "manifest", manifest_bytes)  # domain-tagged bytes
+
+    # Write hex‑encoded signature
+    sig_path = os.path.join(bubble_dir, "manifest.sig")
+    with open(sig_path, "w", encoding="utf-8") as fh:
+        fh.write(signature.hex())
+
+    return {
+        "ok": True,
+        "sig_path": sig_path,
+        "bytes_signed": len(manifest_bytes),
+    }
+
+
+def verify_manifest(bubble_dir: str, operator_pub_path: str) -> dict:
+    """
+    Verify that ``manifest.json`` in *bubble_dir* is signed by the public key at
+    *operator_pub_path*.
+
+    Returns a dict with keys:
+        ok (bool) – True only if a signature exists and verification succeeds,
+        reasons (list of str) – explanations for failure,
+        signed (bool) – True if a signature file is present.
+    """
+    manifest_path = os.path.join(bubble_dir, "manifest.json")
+    sig_path = os.path.join(bubble_dir, "manifest.sig")
+
+    reasons: List[str] = []
+    signed = os.path.isfile(sig_path)
+
+    # Check manifest existence
+    if not os.path.isfile(manifest_path):
+        reasons.append("manifest.json missing")
+        return {"ok": False, "reasons": reasons, "signed": signed}
+
+    # Load manifest bytes
+    with open(manifest_path, "rb") as fh:
+        manifest_bytes = fh.read()
+
+    if not signed:
+        reasons.append("manifest signature missing")
+        return {"ok": False, "reasons": reasons, "signed": False}
+
+    # Read and decode signature
+    try:
+        with open(sig_path, "r", encoding="utf-8") as fh:
+            sig_hex = fh.read().strip()
+        signature = bytes.fromhex(sig_hex)
+    except Exception:
+        reasons.append("signature not hex")
+        return {"ok": False, "reasons": reasons, "signed": True}
+
+    # Verify signature
+    try:
+        pub_key = L.load_pub(operator_pub_path)
+        # E2+ signatures are domain-tagged; manifests signed before E2 are verified the legacy
+        # way because their signature files are already committed to the archive.
+        if not D.verify(pub_key, "manifest", manifest_bytes, signature):
+            try:
+                pub_key.verify(signature, manifest_bytes)
+            except Exception:
+                raise
+    except Exception as exc:
+        reasons.append(f"signature verification failed: {exc}")
+
+    ok = signed and not reasons
+    return {"ok": ok, "reasons": reasons, "signed": signed}

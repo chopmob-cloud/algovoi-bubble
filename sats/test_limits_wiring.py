@@ -1,0 +1,133 @@
+"""Gate for the E6 wiring: the caps have to bite at the boundary, not just exist as constants.
+
+A limit module that nobody calls protects nothing. These tests drive the real seal and verifier with
+hostile inputs and require refusal *before* the work happens:
+
+- an artefact above the size cap is refused with a stat, not read;
+- a ledger above the size cap is refused before a line is parsed;
+- a ledger with more than MAX_BLOCKS blocks is refused mid-parse;
+- a block whose stored `artifact_path` is `../../etc/passwd` — otherwise perfectly signed — is refused,
+  because the path is validated as a string before it is joined to the root;
+- legitimate paths still resolve, so the guard is not simply "refuse everything".
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+import sats_limits as LIM
+import sats_seal as L
+
+STAGES = list(L.REQUIRED_STAGES)
+
+
+class LimitWiringTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="limits-")
+        self.src = os.path.join(self.tmp, "src")
+        for sub in ("artifacts", "logs"):
+            os.makedirs(os.path.join(self.src, sub), exist_ok=True)
+        priv_path, pub_path = L.write_keypair(os.path.join(self.tmp, "keys"))
+        self.priv = L.load_priv(priv_path)
+        self.pub = L.load_pub(pub_path)
+        self.ledger = os.path.join(self.src, "ledger.jsonl")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _stage(self, stage, size=16, name=None):
+        art = os.path.join(self.src, "artifacts", name or f"{stage}.txt")
+        with open(art, "wb") as fh:
+            fh.write(b"x" * size)
+        log = os.path.join(self.src, "logs", f"{stage}.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write(f"{stage}: ok\n")
+        return art
+
+    # ---- artefact size ------------------------------------------------------------------
+    def test_oversized_artefact_is_refused_before_it_is_read(self):
+        """A sparse file of cap+1 bytes: if the guard used read() it would try to load 64 MB."""
+        art = os.path.join(self.src, "artifacts", "huge.bin")
+        with open(art, "wb") as fh:
+            fh.truncate(LIM.MAX_ARTEFACT_BYTES + 1)
+        log = os.path.join(self.src, "logs", "plan.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("ok\n")
+        with self.assertRaises(L.SealError) as ctx:
+            L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
+                        gate_cmd="g", gate_rc=0, gate_log_path=log,
+                        model_id="fixture", host="fixture", residual_risk=0.0)
+        # wording is the module's business; the behaviour is "refused, and no block written"
+        self.assertTrue(str(ctx.exception).strip(), "refused without a reason")
+        self.assertFalse(os.path.exists(self.ledger), "an oversized artefact still produced a block")
+
+    def test_artefact_exactly_at_the_cap_is_accepted(self):
+        art = os.path.join(self.src, "artifacts", "atcap.bin")
+        with open(art, "wb") as fh:
+            fh.truncate(LIM.MAX_ARTEFACT_BYTES)
+        log = os.path.join(self.src, "logs", "plan.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("ok\n")
+        blk = L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
+                          gate_cmd="g", gate_rc=0, gate_log_path=log,
+                          model_id="fixture", host="fixture", residual_risk=0.0)
+        self.assertEqual(blk["index"], 0)
+
+    # ---- ledger size and block count ----------------------------------------------------
+    def test_oversized_ledger_is_refused_before_parsing(self):
+        with open(self.ledger, "wb") as fh:
+            fh.truncate(LIM.MAX_LEDGER_BYTES + 1)
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertFalse(verdict["ok"])
+        self.assertTrue(any("refused before parsing" in r for r in verdict["reasons"]), verdict["reasons"])
+
+    def test_too_many_blocks_are_refused_mid_parse(self):
+        # MAX_BLOCKS+1 minimal lines: refused on the last one, not after building the whole list
+        with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
+            for i in range(LIM.MAX_BLOCKS + 1):
+                fh.write(json.dumps({"index": i}) + "\n")
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertFalse(verdict["ok"])
+        self.assertTrue(any("refused" in r for r in verdict["reasons"]), verdict["reasons"])
+
+    # ---- hostile stored paths -----------------------------------------------------------
+    def _valid_block_with_path(self, stored_path: str) -> dict:
+        art = self._stage("plan")
+        blk = L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
+                          gate_cmd="g", gate_rc=0, gate_log_path=os.path.join(self.src, "logs", "plan.log"),
+                          model_id="fixture", host="fixture", residual_risk=0.0)
+        # re-sign the block with the hostile path so the *only* defect is the path itself
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+        claim["artifact_path"] = stored_path
+        canonical = L._canonical_bytes(claim)
+        sig = self.priv.sign(canonical)
+        forged = dict(claim, sig=sig.hex(),
+                      block_hash=L._sha512_hex(bytes.fromhex(claim["prev_hash"]) + canonical + sig))
+        with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps(forged, sort_keys=True) + "\n")
+        return forged
+
+    def test_traversal_in_a_signed_block_is_refused(self):
+        for hostile in ("../../etc/passwd", "/etc/passwd", "a/../../b", "C:/windows/win.ini",
+                        "artifacts/CON", "artifacts/plan.txt" + "\x00"):
+            self._valid_block_with_path(hostile)
+            verdict = L.verify(self.ledger, self.pub)
+            self.assertFalse(verdict["ok"], f"a signed block with artifact_path={hostile!r} verified")
+            self.assertTrue(any("escape" in r or "path" in r for r in verdict["reasons"]),
+                            f"{hostile!r}: {verdict['reasons']}")
+
+    def test_resolve_path_refuses_hostile_strings_and_keeps_legitimate_ones(self):
+        self.assertIsNone(L._resolve_path("../../etc/passwd", self.ledger))
+        self.assertIsNone(L._resolve_path("/etc/passwd", self.ledger))
+        self.assertIsNone(L._resolve_path("a/\x00b", self.ledger))
+        ok = L._resolve_path("artifacts/plan.txt", self.ledger)
+        self.assertIsNotNone(ok)
+        self.assertTrue(ok.endswith(os.path.join("artifacts", "plan.txt")))
+
+
+if __name__ == "__main__":
+    unittest.main()

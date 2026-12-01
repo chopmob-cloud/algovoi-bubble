@@ -1,0 +1,142 @@
+C:\Users\admin\local\dot239\sats\test_repro.py:137: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\repro-w8dxy_j_\\t.log'>
+  sha = hashlib.sha256(open(log, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-p_hure8u\\outside.bin'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-die1wtd0\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:96: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-qlxl0ux5\\seal-a\\ledger.jsonl' mode='r' encoding='utf-8'>
+  blocks = [json.loads(x) for x in open(self.ledger, encoding="utf-8") if x.strip()]
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-vhj_f_f5\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:65: ResourceWarning: unclosed file <_io.TextIOWrapper name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hej_0y1d\\seal-a\\ledger.jsonl' mode='r' encoding='utf-8'>
+  for line in open(self.ledger, encoding="utf-8"):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\plan.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\build.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\test.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\validate.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\security.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\hack.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+C:\Users\admin\local\dot239\sats\test_port.py:51: ResourceWarning: unclosed file <_io.BufferedReader name='C:\\Users\\admin\\AppData\\Local\\Temp\\port-hc14omo3\\seal-a\\logs\\bench.log'>
+  return hashlib.sha256(open(path, "rb").read()).hexdigest()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+----------------------------------------------------------------------
+Ran 27 tests in 3.587s
+
+OK

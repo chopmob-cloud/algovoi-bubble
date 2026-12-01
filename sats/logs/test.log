@@ -1,0 +1,5 @@
+{"seed": 1, "cases": 2000, "mutations": 2297, "kinds": ["envelope", "hello", "length", "nonce", "suite", "tag"], "failures": [], "false_accepts": 0, "duration_s": 0.034}
+----------------------------------------------------------------------
+Ran 33 tests in 0.267s
+
+OK

@@ -1,0 +1,12 @@
+20:08:32 === diagnose -> lane 8020 (support: none)
+20:08:50     [diagnose] editable (worker may change): ['diagnose.py']
+20:08:50     [diagnose] attempt 0: rc=0 18s (1285->2175 tok) files=['diagnose.py'] | accept rc=0
+20:08:50     [diagnose] PASS in 17.9s (1 attempt(s)) -> C:\Users\admin\local\dot239\results\dispatch-diagnose-20261201-200832.json
+20:08:50     gate in sats/: PASS  ( | OK)
+20:08:50 === usecases -> lane 8021 (support: ['threat_model.py'])
+20:09:29     [usecases] editable (worker may change): ['usecases.py']
+20:09:29     [usecases] attempt 0: rc=0 22s (1528->2702 tok) files=['usecases.py'] | accept rc=1
+20:09:29     [usecases] attempt 1: rc=0 16s (1975->1956 tok) files=['usecases.py'] | accept rc=0
+20:09:29     [usecases] PASS in 37.9s (2 attempt(s)) -> C:\Users\admin\local\dot239\results\dispatch-usecases-20261201-200851.json
+20:09:29     gate in sats/: PASS  ( | OK)
+20:09:29 === campaign summary: [{"id": "diagnose", "state": "PROMOTED", "seconds": 18.3, "source": "work\\diagnose-20261201-200832-attempt0\\diagnose.py", "gate": " | OK"}, {"id": "usecases", "state": "PROMOTED", "seconds": 38.3, "source": "work\\usecases-20261201-200851-attempt1\\usecases.py", "gate": " | OK"}]

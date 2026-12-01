@@ -1,0 +1,98 @@
+{
+  "host": "cg66",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "python": "3.14.7",
+  "cpu_count": 8,
+  "mlkem1024_keygen": {
+    "n": 50,
+    "median_ms": 0.224,
+    "mean_ms": 0.226,
+    "p95_ms": 0.229,
+    "ops_per_s": 4416.4
+  },
+  "mlkem1024_encapsulate": {
+    "n": 50,
+    "median_ms": 0.092,
+    "mean_ms": 0.095,
+    "p95_ms": 0.109,
+    "ops_per_s": 10556.8
+  },
+  "mlkem1024_decapsulate": {
+    "n": 50,
+    "median_ms": 0.083,
+    "mean_ms": 0.086,
+    "p95_ms": 0.104,
+    "ops_per_s": 11661.8
+  },
+  "mldsa87_keygen": {
+    "n": 50,
+    "median_ms": 0.284,
+    "mean_ms": 0.289,
+    "p95_ms": 0.316,
+    "ops_per_s": 3457.9
+  },
+  "mldsa87_sign_64B": {
+    "n": 50,
+    "median_ms": 0.984,
+    "mean_ms": 1.162,
+    "p95_ms": 2.618,
+    "ops_per_s": 860.9
+  },
+  "mldsa87_verify_64B": {
+    "n": 50,
+    "median_ms": 0.294,
+    "mean_ms": 0.294,
+    "p95_ms": 0.297,
+    "ops_per_s": 3404.8
+  },
+  "x448_exchange": {
+    "n": 200,
+    "median_ms": 0.405,
+    "mean_ms": 0.407,
+    "p95_ms": 0.423,
+    "ops_per_s": 2457.5
+  },
+  "aesgcm_1MiB_encrypt": {
+    "mb_per_s": 1661.9,
+    "median_ms": 0.6
+  },
+  "aesgcm_1MiB_decrypt": {
+    "mb_per_s": 1867.0,
+    "median_ms": 0.54
+  },
+  "hkdf_derive": {
+    "n": 500,
+    "median_ms": 0.004,
+    "mean_ms": 0.005,
+    "p95_ms": 0.005,
+    "ops_per_s": 212530.8
+  },
+  "full_handshake": {
+    "n": 30,
+    "median_ms": 2.325,
+    "mean_ms": 2.333,
+    "p95_ms": 2.347,
+    "ops_per_s": 428.6
+  },
+  "envelope_encode_256B": {
+    "n": 1000,
+    "median_ms": 0.002,
+    "mean_ms": 0.002,
+    "p95_ms": 0.002,
+    "ops_per_s": 456808.7
+  },
+  "envelope_decode_256B": {
+    "n": 1000,
+    "median_ms": 0.003,
+    "mean_ms": 0.003,
+    "p95_ms": 0.003,
+    "ops_per_s": 309453.8
+  },
+  "sign_verify_transaction": {
+    "n": 100,
+    "median_ms": 1.29,
+    "mean_ms": 1.706,
+    "p95_ms": 3.572,
+    "ops_per_s": 586.2
+  }
+}
