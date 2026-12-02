@@ -202,6 +202,19 @@ class SealTests(SealBase):
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
 
+    def test_non_canonical_signature_hex_refused(self) -> None:
+        # The signature hex must be canonical lowercase: bytes.fromhex is
+        # case-insensitive and sig is excluded from the signed claim, so an
+        # uppercase hex digit would otherwise verify unchanged and leave the
+        # ledger byte-malleable in sig without detection.
+        blocks = self.lines()
+        sig = blocks[0]["sig"]
+        j = next(i for i, c in enumerate(sig) if c in "abcdef")
+        blocks[0]["sig"] = sig[:j] + sig[j].upper() + sig[j + 1:]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

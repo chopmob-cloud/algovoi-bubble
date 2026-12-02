@@ -536,6 +536,9 @@ def verify(
                 canonical = _canonical_bytes(claim)
                 sig_hex = blk["sig"]
                 sig_bytes = bytes.fromhex(sig_hex)
+                if sig_bytes.hex() != sig_hex:
+                    block_ok = False
+                    block_reasons.append(f"non-canonical signature hex at index {idx}")
                 recomputed_hash = _sha512_hex(bytes.fromhex(blk["prev_hash"]) + canonical + sig_bytes)
                 if recomputed_hash != blk["block_hash"]:
                     block_ok = False
