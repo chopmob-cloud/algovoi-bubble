@@ -574,7 +574,7 @@ def verify(
                 try:
                     artifact_bytes = _read_file_bytes(resolved_artifact_path)
                     cur_sha = _sha256_hex(artifact_bytes)
-                    if cur_sha != blk["subject_sha256"]:
+                    if cur_sha != blk.get("subject_sha256"):
                         block_ok = False
                         block_reasons.append(f"artifact hash mismatch at index {idx}")
                 except SealError as exc:

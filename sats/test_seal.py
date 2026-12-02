@@ -192,6 +192,16 @@ class SealTests(SealBase):
         self.assertFalse(r["ok"])
         self.assertTrue(any("non-canonical" in x.lower() for x in r["reasons"]))
 
+    def test_stage_block_missing_subject_sha256_refused_cleanly(self) -> None:
+        # A stage block lacking subject_sha256 must be refused cleanly, not crash
+        # verify() with KeyError: the artifact-hash comparison read the key
+        # directly inside a try that catches only SealError.
+        blocks = self.lines()
+        del blocks[0]["subject_sha256"]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
