@@ -1,10 +1,12 @@
-"""Gate: a recorded gate log with no bytes is not evidence.
+"""Gate: a gate log with no bytes is not evidence, and is refused at seal time.
 
-`verify` compared the hash of each stage's gate log and accepted an empty file
-because an empty file hashes to a known value (e3b0c442...). The shipped
-security stage records exactly that, so a stage whose transcript is 0 bytes is
-accepted as passed. A recorded log must carry output; a path that was never
-recorded is already covered by the null-path branch.
+The dot239 seal refuses an empty (or missing) gate log at the add_stage boundary
+("Refuse at the boundary rather than rely on the reader to notice"), so an empty
+transcript can never be recorded as a passed stage. The shipped 2026-12-01 pack's
+block 4 (security) carries the sha256 of the empty string — the evidence that this
+boundary matters. verify() compares gate-log hashes and would otherwise accept an
+empty file (it hashes to a known value, e3b0c442...); the seal-time refusal is what
+prevents that. A null gate_log_path (no log recorded at all) is unchanged behaviour.
 """
 
 import os
@@ -50,12 +52,34 @@ class EmptyGateLogTests(unittest.TestCase):
             )
 
     def test_empty_gate_log_is_refused(self) -> None:
-        self._seal(empty_stage="security")
-        r = L.verify(self.ledger, self.pub)
-        self.assertFalse(r["ok"])
-        self.assertTrue(any("gate log is empty" in x for x in r["reasons"]), r["reasons"])
-        # refused by name, on the stage that is actually empty
-        self.assertTrue(any("security" in x for x in r["reasons"]), r["reasons"])
+        # dot239 contract: add_stage refuses the empty log at SEAL time, so the
+        # empty security stage can never be sealed. Refused by name, on the stage
+        # that is actually empty.
+        with self.assertRaises(L.SealError) as cm:
+            self._seal(empty_stage="security")
+        msg = str(cm.exception)
+        self.assertIn("gate log is empty", msg)
+        self.assertIn("security", msg)
+
+    def test_missing_gate_log_is_refused(self) -> None:
+        # The sibling boundary: a gate_log_path that does not exist is refused too.
+        art = os.path.join(self.dir, "plan.txt")
+        with open(art, "w", encoding="utf-8") as fh:
+            fh.write("plan 0\n")
+        with self.assertRaises(L.SealError) as cm:
+            L.add_stage(
+                self.ledger,
+                self.priv,
+                stage="plan",
+                artifact_path=art,
+                gate_cmd="gate-plan",
+                gate_rc=0,
+                gate_log_path=os.path.join(self.dir, "logs", "absent.log"),
+                model_id="fixture",
+                host="fixture",
+                residual_risk=0.005,
+            )
+        self.assertIn("gate log does not exist", str(cm.exception))
 
     def test_non_empty_gate_logs_still_pass(self) -> None:
         """The control: the same ledger with every log carrying bytes."""
