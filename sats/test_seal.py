@@ -215,6 +215,22 @@ class SealTests(SealBase):
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
 
+    def test_blank_line_does_not_desync_block_index(self) -> None:
+        # add_stage must index by block count, not raw line count: a blank
+        # line otherwise inflates the stage index and collides with the
+        # reproduction index (which counts parsed blocks).
+        led = os.path.join(self.dir, "blank.jsonl")
+        art = os.path.join(self.dir, "a.txt"); open(art, "w").write("x")
+        gl = os.path.join(self.dir, "g.log"); open(gl, "w").write("ok\n")
+        L.add_stage(led, self.priv, stage="plan", artifact_path=art, gate_cmd="g",
+                    gate_rc=0, gate_log_path=gl, model_id="m", host="h", residual_risk=0.001)
+        with open(led, "a") as f:
+            f.write("\n")
+        L.add_stage(led, self.priv, stage="build", artifact_path=art, gate_cmd="g",
+                    gate_rc=0, gate_log_path=gl, model_id="m", host="h", residual_risk=0.001)
+        blocks = [json.loads(x) for x in open(led) if x.strip()]
+        self.assertEqual([b["index"] for b in blocks], [0, 1])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

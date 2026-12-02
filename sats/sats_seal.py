@@ -291,7 +291,7 @@ def add_stage(
         index = 0
     else:
         with open(ledger_path, "r", encoding="utf-8") as f:
-            index = sum(1 for _ in f)
+            index = sum(1 for line in f if line.strip())
 
     claim: Dict[str, Any] = {
         "index": index,
