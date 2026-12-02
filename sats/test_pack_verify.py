@@ -11,8 +11,8 @@ verify, and a ledger no shipped key can attribute.
     check_blocks(pack_dir, blocks) -> [finding]
     main(argv) -> int          # 0 clean, 1 findings; prints one line per finding with the file
 
-Finding codes: MISSING_MANIFEST, MANIFEST_INVALID, HASH_MISMATCH, EXTRA_FILE, EMPTY_FILE, LOG_HASH,
-REPRO_UNHASHED, SIGNATURE, NO_KEY, LEDGER_INVALID.
+Finding codes: MISSING_MANIFEST, MANIFEST_INVALID, HASH_MISMATCH, ARTIFACT_UNHASHED, EXTRA_FILE,
+EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_KEY, LEDGER_INVALID.
 """
 
 from __future__ import annotations
@@ -120,6 +120,42 @@ class ArtifactTests(unittest.TestCase):
         pack = make_pack(tempfile.mkdtemp(), artifacts={"a.txt": b"", "b.txt": b"beta\n"})
         r = P.verify(pack)
         self.assertIn("EMPTY_FILE", codes(r["findings"]), "an empty file is not evidence")
+
+    def _signed_pack_with_manifest(self, artifacts_entry):
+        """A properly signed pack whose single artifact entry is exactly as given (hash may be absent)."""
+        tmp = tempfile.mkdtemp()
+        pack = os.path.join(tmp, "pack")
+        os.makedirs(os.path.join(pack, "logs"), exist_ok=True)
+        with open(os.path.join(pack, "a.txt"), "wb") as fh:
+            fh.write(b"alpha\n")
+        with open(os.path.join(pack, "logs", "build.log"), "wb") as fh:
+            fh.write(b"gate ran\n")
+        manifest = {"epoch": 1, "artifacts": [artifacts_entry], "file_count": 1, "total_bytes": 6}
+        with open(os.path.join(pack, "manifest.json"), "w", encoding="utf-8") as fh:
+            json.dump(manifest, fh, indent=2, sort_keys=True)
+        priv, pub = S.write_keypair(os.path.join(tmp, "keys"))   # private key never enters the pack
+        shutil.copyfile(pub, os.path.join(pack, "key.pub.pem"))
+        import bubble_sign
+        self.assertTrue(bubble_sign.sign_manifest(pack, priv).get("ok"))
+        return pack
+
+    def test_an_artifact_with_no_recorded_hash_is_refused(self) -> None:
+        # F1: a signed pack whose artifact entry carries no sha256 must not pass — its bytes cannot
+        # be checked, so substituting them would otherwise go unnoticed (Lane B probe P_B).
+        pack = self._signed_pack_with_manifest({"path": "a.txt"})
+        r = P.verify(pack)
+        self.assertFalse(r["ok"], "an artifact nobody hashed cannot be checked, and must not pass")
+        self.assertIn("ARTIFACT_UNHASHED", codes(r["findings"]))
+        self.assertIn("a.txt", [f["file"] for f in r["findings"]])
+        self.assertNotIn("SIGNATURE", codes(r["findings"]),
+                         "the signature is valid; the missing hash is the defect")
+
+    def test_an_artifact_with_an_empty_hash_is_refused(self) -> None:
+        # a falsy sha256 ("") is the same hole as a missing one
+        pack = self._signed_pack_with_manifest({"path": "a.txt", "sha256": ""})
+        r = P.verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("ARTIFACT_UNHASHED", codes(r["findings"]))
 
     def test_furniture_is_not_an_extra_file(self) -> None:
         r = P.verify(make_pack(tempfile.mkdtemp()))

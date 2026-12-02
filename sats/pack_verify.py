@@ -105,7 +105,10 @@ def verify(pack: str, candidates=None) -> dict:
             findings.append(_finding("HASH_MISMATCH", rel, "listed in the manifest but absent from the pack"))
         elif os.path.getsize(full) == 0:
             findings.append(_finding("EMPTY_FILE", rel, "listed artifact is zero bytes"))
-        elif a.get("sha256") and _sha(full) != a["sha256"]:
+        elif not a.get("sha256"):
+            findings.append(_finding("ARTIFACT_UNHASHED", rel,
+                                     "manifest records no sha256 for this artifact, so its bytes cannot be checked"))
+        elif _sha(full) != a["sha256"]:
             findings.append(_finding("HASH_MISMATCH", rel, "recorded %s…, file is %s…"
                                      % (str(a["sha256"])[:12], _sha(full)[:12])))
 
