@@ -33,6 +33,7 @@ ROW = re.compile(r"^\|\s*`([A-Za-z_][A-Za-z0-9_]*\.py)`\s*\|\s*([^|]+?)\s*\|\s*(
 LOCATIONS = (
     "work/",
     "elsewhere in this bundle",
+    "elsewhere on this host",
     "dot239",
     "/opt/",
     "cache/",
@@ -86,6 +87,18 @@ def dead_rows(cited: dict, rows: dict) -> list:
     return sorted(set(rows) - set(cited))
 
 
+# A path written in backticks inside a registry row.
+QUOTED_PATH = re.compile(r"`([^`]*[/\\][^`]*)`")
+
+
+def quoted_paths(rows: dict) -> dict:
+    """name.py -> the host paths its row names, so the claim can be checked rather than read."""
+    out = {}
+    for name, (location, _note) in rows.items():
+        out[name] = QUOTED_PATH.findall(location)
+    return out
+
+
 class DocsReferenceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.cited = cited_names()
@@ -120,6 +133,16 @@ class DocsReferenceTests(unittest.TestCase):
         bare = sorted(name for name, (_loc, note) in self.rows.items() if not note.strip())
         self.assertEqual(bare, [], f"registry rows without a note: {bare}")
 
+    def test_a_row_that_names_a_path_names_one_that_exists(self) -> None:
+        """A disposition that says "it is at X" must be checkable, or it is just prose."""
+        broken = {
+            name: paths
+            for name, paths in quoted_paths(self.rows).items()
+            for p in paths
+            if not os.path.exists(os.path.expanduser(p.strip()))
+        }
+        self.assertEqual(broken, {}, f"registry rows name paths that do not exist: {broken}")
+
     # -- negative controls: the same checks, on a tree built to fail them ----------
     def _fixture(self):
         d = tempfile.mkdtemp()
@@ -145,6 +168,15 @@ class DocsReferenceTests(unittest.TestCase):
     def test_dead_registry_row_is_reported(self) -> None:
         d, docs, registry = self._fixture()
         self.assertEqual(dead_rows(cited_names(docs), registry_rows(registry)), ["never_cited.py"])
+
+    def test_a_path_that_does_not_exist_is_reported(self) -> None:
+        d, docs, registry = self._fixture()
+        with open(registry, "a", encoding="utf-8") as fh:
+            fh.write("| `moved.py` | elsewhere on this host: `%s` | claims a path |\n"
+                     % os.path.join(d, "not_here.py").replace("\\", "/"))
+        rows = registry_rows(registry)
+        self.assertEqual(quoted_paths(rows)["moved.py"], [os.path.join(d, "not_here.py").replace("\\", "/")])
+        self.assertFalse(os.path.exists(quoted_paths(rows)["moved.py"][0]))
 
 
 if __name__ == "__main__":
