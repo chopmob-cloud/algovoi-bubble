@@ -229,6 +229,15 @@ CATALOGUE = [
            "sats_core.py", "sats/test_bounds.py",
            "the cap bounds the count, not the bytes: a single suite name of arbitrary length is still parsed, so the "
            "real bound is 32 x longest-name rather than a byte budget"),
+    Threat("T39", "Two blobs mean the same decision, so a signature covers one and not the other", "T",
+           "evidence", "C1_ciphertext",
+           "a second byte string that decodes to the same fields as one already signed",
+           "the codec has one encoding: the same fields encode to identical bytes, every pinned blob re-encodes to "
+           "itself, and a single-bit sweep of the pinned set finds no mutant that decodes to the original fields "
+           "(12 951 mutations, 0 escapes)",
+           "sats_vectors.py", "sats/test_vectors.py",
+           "the sweep is single-bit over eight pinned shapes; a mutant that changes length and content together is "
+           "only caught where the decoder refuses or the re-encoding differs"),
 ]
 
 

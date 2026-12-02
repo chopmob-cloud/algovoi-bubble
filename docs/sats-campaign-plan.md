@@ -58,8 +58,9 @@ was run and its count; every "PARTIAL" names what the gate does **not** cover. 8
 | T7 domain separation | **DONE** | `test_domain_sep.py` 10/10 (tags distinct, every cross-kind transplant fails, framing unambiguous, unknown kind raises) + `test_domain_wiring.py` 8/8 (a legacy signature cannot be relabelled as domain-signed; each artefact type has its own tag) |
 | T14 operational exposure | **DONE** | `test_ops.py` 10/10 + `ops_audit.py`: no listener, no key material, no dynamic exec in the tree; each is proven by planting the defect and seeing it caught, plus `test_real_tree_if_present` against this tree |
 | T6 known-answer tests | **PARTIAL** | `test_sats_kat.py` 7/7 pins **the sats surface** (canon, shard commitment) with negative controls. The primitive vectors the matrix asks for — HKDF-SHA256, SHA-256/512, AES-256-GCM, ML-KEM/ML-DSA from the standards — are **not** pinned in-tree, so an upgraded `cryptography` could still change what signs without a red gate |
+| T3, T4, T8, T9, T10, T11 | **NOT BUILT** | no `sats_refparse.py`, `test_state.py`, `test_downgrade.py`, `bench_timing.py`, `test_supply.py`, `redteam_<model>.py` on disk. T11's model-diverse half in particular: `test_redteam.py` runs the attacks in-process, not through `phi3` and `bonsai-2:9b` as the matrix states |
 | T5 resource bounds | **DONE** (2026-12-02) | `test_bounds.py` 7/7 + `test_limits.py` 14/14. Three wire cases already held and are now proven rather than assumed: a 4 GiB length prefix is refused before slicing (0.01 ms), a payload over 1 MiB is refused on its declared length (0.3 ms), 100-deep nesting is opaque so depth costs nothing (0.05 ms). The fourth did **not** hold: `server_hello` accepted a hello naming 10 000 suites (2 ms of parse work an unauthenticated peer chose). Fixed by `MAX_SUITES = 32` refused in `client_hello` and `_parse_client_hello` before key generation, gate red first (3 failures), worker `gpt-oss:120b` on .239, 1 attempt, 40.8 s |
-| T2, T3, T4, T8, T9, T10, T11 | **NOT BUILT** | no `sats_vectors.py`, `sats_refparse.py`, `test_state.py`, `test_downgrade.py`, `bench_timing.py`, `test_supply.py`, `redteam_<model>.py` on disk. T11's model-diverse half in particular: `test_redteam.py` runs the attacks in-process, not through `phi3` and `bonsai-2:9b` as the matrix states |
+| T2 wire conformance | **DONE** (2026-12-02) | `test_vectors.py` 9/9. Eight pinned envelopes (empty payload, 1-byte, 4096-byte, 1-byte sig, 8192-byte sig, seq 0, seq 2^64-1, suite 1/32 chars) each still decode to the fields they were pinned for and re-encode to the same bytes; 200 generated envelopes round-trip byte-exact; **12 951 single-bit mutations, 0 keep the original fields**; truncations and a version byte of 2 refused. Worker `gpt-oss:120b`, 1 attempt, 28.7 s, after a first job that failed on my own spec error (I told it the codec accepts non-16-byte txn_ids; it does not) |
 
 ### The defect this table had
 
@@ -71,14 +72,16 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
 
 ### Next, in this order
 
-1. **T6 primitive vectors** — pin HKDF/SHA/AES-GCM/ML-KEM/ML-DSA from the standards so a dependency
-   upgrade cannot silently change what signs. `test_sats_kat.py` pins the sats surface only.
-2. **T2 wire conformance** — golden envelopes, any field byte flip rejected, encode/decode byte-exact
-   over 200 generated envelopes.
-3. **T4 state machine** — replay window, sequence, idempotency under a scripted interleaving.
-4. **T3 differential parser** — an independent parser and 5 000 mutations; the two must agree on
+1. **T4 state machine** — replay window, sequence monotonicity and idempotency under a scripted
+   interleaving; the replay window is already the control for two catalogue rows, so a red gate here
+   is cheap and its absence is the surprise.
+2. **T3 differential parser** — an independent parser and 5 000 mutations; the two must agree on
    accept/reject or the case is flagged. Most expensive, most likely to find something.
-5. **T5 residual** — the suite cap bounds the count, not the bytes; a byte budget on the suite vector
+3. **T6 primitive vectors** — blocked on a decision, not on effort: the standards vectors have to be
+   vendored (HKDF RFC 5869, FIPS 180 SHA, a NIST GCM `.rsp` row) and ML-KEM/ML-DSA key generation is
+   only reproducible if `cryptography` exposes seeding. Until they are vendored, pin the dependency
+   version and hash instead of pretending a KAT exists.
+4. **T5 residual** — the suite cap bounds the count, not the bytes; a byte budget on the suite vector
    is the next tightening if hellos ever cross a network.
 
 Note on T13: the first gate hardcoded function names the model did not have to use; the gate now
