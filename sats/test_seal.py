@@ -181,6 +181,17 @@ class SealTests(SealBase):
         r = L.verify(ledger4, self.pub)
         self.assertFalse(r["ok"])
 
+    def test_non_canonical_line_refused_cleanly(self) -> None:
+        # A non-canonical ledger line (here a duplicate key) must be refused with a
+        # clean ok=False result naming the line, not crash verify() with an internal
+        # UnboundLocalError surfaced as "Failed to read ledger".
+        bad = os.path.join(self.dir, "bad.jsonl")
+        with open(bad, "w", encoding="utf-8") as fh:
+            fh.write('{"a": 1, "a": 2}\n')
+        r = L.verify(bad, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("non-canonical" in x.lower() for x in r["reasons"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

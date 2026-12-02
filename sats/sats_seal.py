@@ -476,9 +476,8 @@ def verify(
                     try:
                         blk = C.loads(raw)
                     except C.CanonError as exc:
-                        block_ok = False
-                        block_reasons.append(f"non-canonical line at index {idx}: {exc}")
-                        continue
+                        return {"ok": False, "checks": [], "risk": 1.0,
+                                "reasons": [f"non-canonical line at line {line_no}: {exc}"]}
                 except json.JSONDecodeError as exc:
                     raise SealError(f"JSON decode error on line {line_no}: {exc}") from exc
                 raw_blocks.append(blk)
