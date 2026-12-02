@@ -31,6 +31,7 @@ Exit code 0 = PASS, 1 = FAIL. Result JSON is written to dot239/results/.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -216,6 +217,97 @@ def _reject_unparseable(workdir: str, written: list[str], n: int) -> list[str]:
     return bad
 
 
+STDLIB = frozenset(getattr(sys, "stdlib_module_names", ()))
+
+
+def _modules_bound_at_import(tree: "ast.Module") -> dict:
+    """Names that refer to a module once the file's top-level imports have run."""
+    import importlib.util
+
+    mods: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                mods[(a.asname or a.name).split(".")[0]] = a.name
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            for a in node.names:
+                if a.name == "*":
+                    continue
+                candidate = f"{node.module}.{a.name}"
+                try:
+                    is_module = importlib.util.find_spec(candidate) is not None
+                except (ImportError, ValueError, AttributeError):
+                    is_module = False
+                if is_module:
+                    mods[a.asname or a.name] = candidate
+    return mods
+
+
+def _rebinds_stdlib(tree: "ast.Module") -> list:
+    """(line, 'module.attr') for every module-level write into an imported stdlib module."""
+    mods = {n: m for n, m in _modules_bound_at_import(tree).items() if m.split(".")[0] in STDLIB}
+    if not mods:
+        return []
+    hits = []
+    for node in tree.body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            call = node.value
+            fn = call.func
+            if (isinstance(fn, ast.Name) and fn.id == "setattr" and len(call.args) >= 2
+                    and isinstance(call.args[0], ast.Name) and call.args[0].id in mods
+                    and isinstance(call.args[1], ast.Constant)):
+                hits.append((node.lineno, f"{mods[call.args[0].id]}.{call.args[1].value}"))
+            continue
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            targets = [node.target]
+        else:
+            continue
+        for target in targets:
+            chain, root = [], target
+            while isinstance(root, ast.Attribute):
+                chain.append(root.attr)
+                root = root.value
+            if isinstance(root, ast.Name) and root.id in mods and chain:
+                hits.append((node.lineno, mods[root.id] + "." + ".".join(reversed(chain))))
+    return hits
+
+
+def _reject_stdlib_rebinding(workdir: str, written: list[str], n: int = 0) -> list[str]:
+    """A module may shadow its own names; it may not replace the attributes of the stdlib.
+
+    The failure this exists for: a worker's file reassigned `os.symlink` and `os.path.islink` at
+    import, so every check that ran afterwards read the stdlib through the worker's version. It
+    compiled, so the compile check passed it. This one parses instead of executing.
+    """
+    refused: list[str] = []
+    prev = f"{workdir}-attempt{n - 1}"
+    for name in written:
+        if not name.endswith(".py"):
+            continue
+        path = os.path.join(workdir, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+        except (SyntaxError, OSError):
+            # unparseable or vanished: the compile check owns that failure, do not delete twice
+            continue
+        hits = _rebinds_stdlib(tree)
+        if not hits:
+            continue
+        line, what = hits[0]
+        refused.append(f"{name}:{line}: rebinds {what} at import")
+        stale = os.path.join(prev, os.path.basename(name))
+        if n >= 1 and os.path.isfile(stale):
+            shutil.copy2(stale, path)
+        else:
+            os.remove(path)
+    return refused
+
+
 def _write_blocks(text: str, workdir: str, hint: str | None = None,
                   forbidden: frozenset = frozenset(), editable: frozenset = frozenset()) -> list[str]:
     # Take the content between successive `file:` fences rather than a
@@ -372,9 +464,15 @@ def dispatch(job: dict) -> dict:
         if written:
             _snapshot(workdir, written, n)
             bad = _reject_unparseable(workdir, written, n)
+            poked = _reject_stdlib_rebinding(workdir, written, n) if not bad else []
             if bad:
                 arc, aout = 1, "worker wrote files that do not parse:\n" + "\n".join(bad) + \
                                 f"\n(the previous compiling version was kept in {workdir})"
+            elif poked:
+                arc, aout = 1, ("worker module rebinds the standard library at import:\n" +
+                                "\n".join(poked) +
+                                f"\n(the previous version was kept in {workdir}; a module may shadow "
+                                "its own names but not the stdlib's)")
             else:
                 arc, aout = _run(accept, workdir, timeout_s)
         else:

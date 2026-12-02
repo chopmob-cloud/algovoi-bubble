@@ -211,6 +211,14 @@ CATALOGUE = [
            "importing the module must leave os.symlink, os.path.islink, os.remove, os.rename and os.replace identical",
            "safe_extract.py", "test_safe_extract.py",
            "the check compares function identity, so a wrapper installed at import of another module is not seen"),
+    Threat("T37", "A lane's module rebinds the stdlib at import, so every later check reads its version", "T",
+           "evidence", "S1_lane",
+           "a worker module that reassigns os.remove, os.path.islink or shutil.rmtree while importing",
+           "the dispatcher parses a written module before accepting it and refuses a module-level write into an "
+           "imported stdlib module; the file is replaced by the previous attempt or removed, and the pass is not accepted",
+           "../dispatch.py", "sats/test_dispatch.py",
+           "the check is static and reads module-level statements only: a rebinding performed inside a function that "
+           "another file calls at import is not seen"),
 ]
 
 
@@ -220,13 +228,9 @@ CATALOGUE = [
 # written down rather than remembered.
 GAPS = [
 
-
-
-    {"id": "G4", "name": "Worker output rebinds standard-library functions", "stride": "E", "asset": "evidence",
-     "adversary": "S1_lane", "prerequisite": "a candidate file the dispatcher accepts",
-     "why": "dispatch restores supplied files and rejects non-compiling code, but nothing refuses a"
-            " module that reassigns os.remove at import",
-     "planned": "test_dispatch.py"},
+    # G4 graduated into T37 on 2026-12-02: `sats/test_dispatch.py` now exists, so the gap rule
+    # fired and the row had to move here with a control, a module, a test and a residual. The
+    # next gap belongs in this list only while its planned control does not exist on disk.
 ]
 
 

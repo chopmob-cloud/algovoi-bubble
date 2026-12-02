@@ -45,11 +45,22 @@ five words, or boilerplate.
 | G1 | archive member path escapes the target | `install` calls `zipfile.extractall` | `safe_extract.py` |
 | G2 | duplicate member names, last write wins | `extractall` overwrites silently | `safe_extract.py` |
 | G3 | symlink member redirects a write outside the tree | member types are never inspected | `safe_extract.py` |
-| G4 | worker output rebinds standard-library functions | `dispatch` restores supplied files and rejects non-compiling code, but nothing refuses a module that reassigns `os.remove` at import | `test_dispatch.py` |
+
+G1–G3 graduated into `CATALOGUE` as T33–T35 when `safe_extract.py` landed; **G4 graduated into T37**
+on 2026-12-02 when `sats/test_dispatch.py` arrived, with the control in `../dispatch.py`:
+
+- `_reject_stdlib_rebinding` parses each written `.py` before the accept step runs and refuses a
+  module-level write into an imported stdlib module — assignment, `AnnAssign`/`AugAssign` target, or
+  `setattr(<module>, "name", …)`. The file is replaced by the previous attempt, or removed if there
+  is none, and the pass is not accepted.
+- It does not execute the module to find out. The failure it guards against is a module that compiles
+  cleanly and makes every later check read the stdlib through its own version.
+- Residual, stated in the row: the check is static and reads module-level statements only. A
+  rebinding performed inside a function that another file calls at import is not seen.
 
 The gate (`test_threat_model.GapTests`) enforces the discipline: a `planned` path that exists on disk
 is a **failure** — the row must graduate into `CATALOGUE` with a residual and a test. A gap cannot be
-declared closed by editing prose.
+declared closed by editing prose. That rule fired on this change and is why T37 exists.
 
 ## Phases
 
@@ -59,7 +70,7 @@ declared closed by editing prose.
 | B | gates for the missing controls, red first | orchestrator | gate fails because the module is absent |
 | C | `safe_extract.py` | lane 8020 | gate green, promoted |
 | D | wire into `deploy_release.install`; G1-G3 graduate to `CATALOGUE` | orchestrator | install refuses an escaping archive, full suite green |
-| E | next round: G4 dispatch guard; manifest entry with no hash accepted by `pack_verify`; adjacent control plane (HMAC transition, hash-chained ledger) modelled in its own repository, not this one | — | — |
+| E | next round: manifest entry with no hash accepted by `pack_verify`; adjacent control plane (HMAC transition, hash-chained ledger) modelled in its own repository, not this one | — | — |
 
 ## Not in scope
 
