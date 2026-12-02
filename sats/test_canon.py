@@ -81,6 +81,25 @@ class CanonicalisationTests(unittest.TestCase):
             with self.assertRaises(C.CanonError, msg=f"accepted {bad}"):
                 C.loads(bad)
 
+    # ---- deep nesting is refused as CanonError, not an uncaught RecursionError ------------
+    def test_deeply_nested_loads_raises_canonerror(self):
+        # F2: past the interpreter recursion limit json.loads raises RecursionError; loads()
+        # must convert it to CanonError so callers catching CanonError get a refusal, not a crash.
+        deep = '{"a":' * 1200 + "0" + "}" * 1200
+        with self.assertRaises(C.CanonError):
+            C.loads(deep)
+
+    def test_deeply_nested_dumps_raises_canonerror(self):
+        obj = 0
+        for _ in range(1200):
+            obj = {"a": obj}
+        with self.assertRaises(C.CanonError):
+            C.dumps(obj)
+
+    def test_deeply_nested_roundtrips_returns_false(self):
+        deep = '{"a":' * 1200 + "0" + "}" * 1200
+        self.assertFalse(C.roundtrips(deep), "deep nesting must round-trip False, not raise")
+
     def test_surrounding_whitespace_is_not_canonical(self):
         self.assertFalse(C.roundtrips(' {"a": 1}'))
         self.assertFalse(C.roundtrips('{"a": 1}\n'))

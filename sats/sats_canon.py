@@ -28,7 +28,10 @@ def dumps(obj) -> str:
     or strings containing lone surrogates.
     """
     # Detect lone surrogates before delegating to json.dumps.
-    _check_no_surrogates(obj)
+    try:
+        _check_no_surrogates(obj)
+    except RecursionError:
+        raise CanonError("JSON nesting too deep") from None
 
     import json
     try:
@@ -43,6 +46,8 @@ def dumps(obj) -> str:
         # json.dumps raises ValueError for NaN/Infinity, TypeError for other
         # non‑serialisable values – both are treated as canonical errors.
         raise CanonError(str(exc)) from None
+    except RecursionError:
+        raise CanonError("JSON nesting too deep") from None
 
 
 def loads(text: str):
@@ -75,6 +80,8 @@ def loads(text: str):
         )
     except json.JSONDecodeError as exc:
         raise CanonError(str(exc)) from None
+    except RecursionError:
+        raise CanonError("JSON nesting too deep") from None
     except CanonError:
         # Propagate our own errors unchanged.
         raise
@@ -84,7 +91,10 @@ def loads(text: str):
         raise CanonError("top level JSON value must be an object")
 
     # Detect lone surrogates in any string value.
-    _check_no_surrogates(result)
+    try:
+        _check_no_surrogates(result)
+    except RecursionError:
+        raise CanonError("JSON nesting too deep") from None
 
     return result
 
