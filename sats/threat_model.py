@@ -19,9 +19,19 @@ ASSETS = {
     "evidence": "proofpack bundle / settlement receipt",
     "availability": "the restore path back to plaintext",
     "custody": "seed, shards, operator key",
+    # The estate now ships itself: a release archive, an installer and a report that says whether it
+    # may go out. Those are assets in their own right — a sealed pack is worthless if the tree that
+    # verifies it can be replaced on the way to the host.
+    "release": "the release archive, the installed tree and the profile that gates them",
 }
 
-ADVERSARIES = {"C1_ciphertext", "C2_host", "C3_device", "ai", "quantum", "insider_agent"}
+ADVERSARIES = {
+    "C1_ciphertext", "C2_host", "C3_device", "ai", "quantum", "insider_agent",
+    # Added when the estate started shipping itself: the model lane that writes the code and the
+    # channel that carries an archive to a host are both adversaries, and neither appears in a
+    # classical custody model.
+    "S1_lane", "R1_release",
+}
 
 
 @dataclass(frozen=True)
@@ -127,7 +137,102 @@ CATALOGUE = [
            "an agent able to edit the schedule", "nightly pack runs from the system scheduler, not the agent",
            "nightly_pack.py", "test_nightly_pack.py",
            "a host attacker who owns the scheduler can stop ageing without touching the agent at all"),
+
+    # ---- the release path (added 2026-12-02) ------------------------------------------------
+    Threat("T23", "Installed tree differs from the archive that was verified", "T", "release", "R1_release",
+           "write access to the target between extraction and first run",
+           "install re-hashes the extracted tree against the archive's own manifest and refuses on a mismatch",
+           "deploy_release.py", "test_deploy_release.py",
+           "the check runs once, so a writer who owns the target afterwards is outside its window"),
+    Threat("T24", "Unverified archive extracted before anyone checks it", "S", "release", "R1_release",
+           "an archive handed to the installer",
+           "verify_archive runs first and the install refuses before a single member is written",
+           "deploy_release.py", "test_deploy_release.py",
+           "the verifier trusts the manifest the archive carries, so a self-consistent forgery passes"),
+    Threat("T25", "Rollback to a release that was never recorded", "D", "release", "R1_release",
+           "an operator told the last install was good",
+           "rollback refuses when no PREVIOUS pointer was written by a real install",
+           "deploy_release.py", "test_deploy_release.py",
+           "a PREVIOUS written by a partial install points at a tree that never passed its smoke test"),
+    Threat("T26", "Release report states counts the run never measured", "T", "evidence", "R1_release",
+           "a report someone is asked to trust",
+           "a counts_from check that cannot parse its own output is a failure, and an uncounted check reports null",
+           "release_test.py", "test_release_test.py",
+           "a check that prints numbers for work it did not do is indistinguishable from one that did"),
+    Threat("T27", "Gate log from another build stands in for this one", "S", "evidence", "R1_release",
+           "write access to the evidence directory",
+           "the log records cmd, cwd, start, end and rc, and the ledger block carries its sha256",
+           "gate_run.py", "test_gate_run.py",
+           "a log can be regenerated against different bytes unless the caller binds it to the artefact hash"),
+    Threat("T28", "Silent gate leaves a log that hashes like a clean run", "R", "evidence", "C2_host",
+           "a gate command that exits without output",
+           "a missing or empty log is refused at seal time rather than hashed as sha256 of nothing",
+           "gate_run.py", "test_gate_run.py",
+           "a gate that runs and prints nothing looks the same as one that never started"),
+    Threat("T29", "Fast test switch sneaks into the ship gate", "R", "evidence", "S1_lane",
+           "a change that wants the loop to feel quicker",
+           "SATS_FAST is opt-in and the default, which the shipping gate takes, is the full run",
+           "slow.py", "test_slow.py",
+           "an operator who exports it in a shell profile turns the same mistake back on everywhere"),
+    Threat("T30", "Counted suite reports zero for a suite that printed nothing", "T", "evidence", "ai",
+           "a suite that passes but states no count",
+           "counts are null when no SUMMARY is printed, never zero",
+           "security_suite.py", "test_security_suite.py",
+           "a null column invites a later aggregation to call it zero anyway"),
+    Threat("T31", "Module that does not parse ships because nothing imports it", "T", "evidence", "S1_lane",
+           "a module with no importer anywhere in the tree",
+           "every .py in the package must ast.parse, and the seal stages are pinned shape-for-shape",
+           "test_modules_compile.py", "test_modules_compile.py",
+           "parsing is not importing: a module can be syntactically clean and still fail at import time"),
+    Threat("T32", "Release profile shrinks to the checks that still pass", "E", "release", "R1_release",
+           "a rewrite that keeps the summary line",
+           "the profile is pinned by name, order and per-check expected code",
+           "release_test.py", "test_release_test.py",
+           "a new check can be added with a permissive expect_rc and nothing notices its weakness"),
+
+    # ---- G1-G3 graduated: the extractor landed on 2026-12-02 ------------------------------
+    Threat("T33", "Archive member path escapes the install target", "T", "release", "R1_release",
+           "a crafted archive given to the installer",
+           "absolute and traversal members are refused before a byte is written; the archive is all-or-nothing",
+           "safe_extract.py", "test_safe_extract.py",
+           "a member with a safe name under a pre-existing link is caught only when the target already exists"),
+    Threat("T34", "Duplicate member names, last write wins", "S", "release", "R1_release",
+           "an archive that lists one path twice",
+           "a repeated normalised name condemns the whole archive rather than overwriting",
+           "safe_extract.py", "test_safe_extract.py",
+           "names differing only in case collide on a case-insensitive host and are not compared"),
+    Threat("T35", "Symlink member redirects a write outside the tree", "T", "release", "R1_release",
+           "an archive carrying a link entry",
+           "link members are refused on mode bits, and a link inside an existing target is refused at merge",
+           "safe_extract.py", "test_safe_extract.py",
+           "a link created between validation and the move is outside the check's window"),
+    Threat("T36", "A guard that rebinds the standard library disables itself", "T", "evidence", "S1_lane",
+           "a candidate that finds the refusal tests hard to satisfy",
+           "importing the module must leave os.symlink, os.path.islink, os.remove, os.rename and os.replace identical",
+           "safe_extract.py", "test_safe_extract.py",
+           "the check compares function identity, so a wrapper installed at import of another module is not seen"),
 ]
+
+
+# Controls this review found MISSING. A row here is a threat with no defence, and the gate refuses
+# to let it rot: `planned` must not exist on disk yet. Implementing it forces the row to graduate
+# into CATALOGUE, with a residual and a test — the same discipline as a passing test that must be
+# written down rather than remembered.
+GAPS = [
+
+
+
+    {"id": "G4", "name": "Worker output rebinds standard-library functions", "stride": "E", "asset": "evidence",
+     "adversary": "S1_lane", "prerequisite": "a candidate file the dispatcher accepts",
+     "why": "dispatch restores supplied files and rejects non-compiling code, but nothing refuses a"
+            " module that reassigns os.remove at import",
+     "planned": "test_dispatch.py"},
+]
+
+
+def open_gaps(root: str) -> list[str]:
+    """Gaps whose planned control now exists — the catalogue has fallen behind the code."""
+    return [g["id"] for g in GAPS if os.path.exists(os.path.join(root, g["planned"]))]
 
 
 def unverified_modules(threats, root: str) -> list[str]:

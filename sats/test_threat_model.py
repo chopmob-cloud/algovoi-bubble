@@ -71,9 +71,14 @@ BOILERPLATE = ("monitoring", "audits", "additional verification", "rate limiting
 REACHABLE = {
     "confidentiality": {"C1_ciphertext", "C2_host", "C3_device", "ai", "quantum"},
     "authority": {"C1_ciphertext", "C2_host", "insider_agent", "ai"},
-    "evidence": {"C1_ciphertext", "C2_host", "insider_agent", "ai", "quantum"},
+    # Evidence is produced by code that came through the release channel and, before that, through a
+    # lane: whoever can substitute either can produce a report or a passing test that never ran.
+    "evidence": {"C1_ciphertext", "C2_host", "insider_agent", "ai", "quantum", "R1_release", "S1_lane"},
     "availability": {"C2_host", "C3_device", "insider_agent", "ai"},
     "custody": {"C2_host", "C3_device", "ai", "quantum"},
+    # The release path is reachable by whoever hands over an archive and by the lane that writes the
+    # code; it is not reachable by a ciphertext thief or a quantum attacker, who never see it.
+    "release": {"R1_release", "S1_lane", "C2_host"},
 }
 
 
@@ -118,7 +123,8 @@ class CoverageTests(unittest.TestCase):
             self.assertGreaterEqual(n, 2, f"stride {letter} has {n} threats")
 
     def test_the_catalogue_has_breadth(self) -> None:
-        self.assertGreaterEqual(len(T.CATALOGUE), 18, "a 12-hour review should find more than 18 threats")
+        self.assertGreaterEqual(len(T.CATALOGUE), 32,
+                                "the catalogue grew past the 22 domain threats once the release path was examined")
 
     def test_coverage_reports_one_hundred_percent(self) -> None:
         cov = T.coverage()
@@ -140,3 +146,51 @@ class ControlExistsTests(unittest.TestCase):
     def test_the_repository_is_where_the_tests_think_it_is(self) -> None:
         self.assertTrue(os.path.isdir(ROOT), ROOT)
         self.assertTrue(os.path.exists(os.path.join(ROOT, "bubble_life.py")))
+
+
+class GapTests(unittest.TestCase):
+    """A gap is a threat with no defence. The list must not rot, and must not become a wish list."""
+
+    def test_every_gap_names_a_known_asset_and_adversary(self) -> None:
+        for g in T.GAPS:
+            self.assertIn(g["asset"], T.ASSETS, g["id"])
+            self.assertIn(g["adversary"], T.ADVERSARIES, g["id"])
+            self.assertIn(g["stride"], set("STRIDE"), g["id"])
+
+    def test_every_gap_explains_why_it_is_uncontrolled(self) -> None:
+        for g in T.GAPS:
+            self.assertGreaterEqual(len(g["why"].split()), 8, f"{g['id']}: '{g['why']}' explains nothing")
+            self.assertGreaterEqual(len(g["prerequisite"].split()), 3, g["id"])
+
+    def test_a_planned_control_that_exists_must_graduate(self) -> None:
+        """When the control lands, its row belongs in CATALOGUE with a residual — not in GAPS."""
+        open_now = T.open_gaps(ROOT)
+        self.assertEqual(open_now, [],
+                         f"planned controls now exist: {open_now} — move these rows into CATALOGUE")
+
+    def test_a_phantom_plan_is_detected(self) -> None:
+        real = list(T.GAPS)
+        try:
+            T.GAPS.append({"id": "G99", "name": "x", "stride": "T", "asset": "release",
+                           "adversary": "R1_release", "prerequisite": "a b c", "why": "w " * 8,
+                           "planned": "threat_model.py"})
+            self.assertIn("G99", T.open_gaps(ROOT), "a planned path that exists must be reported")
+        finally:
+            T.GAPS[:] = real
+
+    def test_gap_ids_do_not_collide_with_threat_ids(self) -> None:
+        ids = {t.id for t in T.CATALOGUE} & {g["id"] for g in T.GAPS}
+        self.assertEqual(ids, set())
+
+
+class ReleasePathTests(unittest.TestCase):
+    """New threats must point at tests that exist — otherwise the model is decoration."""
+
+    def test_every_release_threat_names_an_existing_test(self) -> None:
+        missing = [t.id + ":" + t.test for t in T.CATALOGUE
+                   if t.asset in ("release",) and not os.path.exists(os.path.join(ROOT, t.test))]
+        self.assertEqual(missing, [])
+
+    def test_the_release_asset_has_a_threat_for_each_way_it_breaks(self) -> None:
+        strides = {t.stride for t in T.CATALOGUE if t.asset == "release"}
+        self.assertGreaterEqual(len(strides), 3, f"release covered by only {sorted(strides)}")

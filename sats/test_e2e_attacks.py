@@ -134,6 +134,11 @@ class E2EAttackTests(unittest.TestCase):
         missed = [a for a in res["attacks"] if a["performed"] and not a["caught"]]
         self.assertEqual(missed, [], f"uncaught attacks: {[(a['name'], a['detail']) for a in missed]}")
         self.assertTrue(res["ok"])
+        # The suites report what they measured. Without this line security_suite can say the suite
+        # passed but not how many attacks it threw, and "no count" reads the same as "zero blocked".
+        performed = sum(1 for a in res["attacks"] if a["performed"])
+        blocked = sum(1 for a in res["attacks"] if a["performed"] and a["caught"])
+        print(f"SUMMARY: {blocked}/{performed} blocked")
 
     def test_every_attack_actually_mutated_something(self):
         res = A.run(self.pristine_archive("mutation"), self.pub)
@@ -162,7 +167,11 @@ class E2EAttackTests(unittest.TestCase):
         ledger = build_ledger(os.path.join(self.tmp, "src-identical"), self.priv, tag="same")
         for name in ("b1", "b2"):
             out = os.path.join(root, name)
-            E.emit(ledger, out)
+            # A manifest records `issued_at` to the second, so two emits that straddle a second are
+            # not byte-identical and the transplant stops being vacuous — the test then fails for a
+            # reason that has nothing to do with what it claims. Pin the timestamp: the claim is
+            # about content, not clocks.
+            E.emit(ledger, out, issued_at="2026-01-01T00:00:00Z")
             B.sign_manifest(out, self.priv)
         res = A.run(root, self.pub)
         rec = next(a for a in res["attacks"] if a["name"] == "signature_transplanted")
@@ -210,3 +219,8 @@ class E2EAttackTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from slow import mark_slow_module as _mark_slow
+
+_mark_slow(globals())

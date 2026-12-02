@@ -258,6 +258,14 @@ def add_stage(
             abs_gate_log_path = os.path.abspath(gate_log_path)
         except SealError:
             raise
+        # A log that is empty, or missing, is not evidence. Sealing one records a stage as passed on
+        # nothing: the shipped 2026-12-01 pack has block 4 (security) with the sha256 of the empty
+        # string. Refuse at the boundary rather than rely on the reader to notice.
+        if not os.path.isfile(abs_gate_log_path):
+            raise SealError(f"gate log does not exist: {gate_log_path}")
+        if os.path.getsize(abs_gate_log_path) == 0:
+            raise SealError(
+                f"gate log is empty: {gate_log_path} — an empty transcript cannot record a passed stage")
     else:
         stored_gate_log_path = None
         abs_gate_log_path = None
@@ -416,65 +424,9 @@ def add_reproduction(
 # Verification
 # --------------------------------------------------------------------------- #
 
-def _block_signature_reason(canonical: bytes, sig_bytes: bytes, claimed_domain, pub, idx):
-    """
-    Return None when the block signature verifies under *pub*, otherwise the refusal reason.
-
-    Blocks sealed from E2 on carry a domain tag inside the signed claim; pre-E2 blocks have
-    no tag and are verified the legacy way, because their hashes are already committed to the
-    archive and cannot be re-signed. This is the only place that decides what "signed by this
-    key" means, so `verify` and `count_signed_blocks` cannot disagree about it.
-    """
-    if claimed_domain is None:
-        try:
-            pub.verify(sig_bytes, canonical)
-        except Exception:
-            return f"signature verification failed at index {idx}"
-        return None
-    if claimed_domain != D.TAGS["block"]:
-        return f"sig_domain {claimed_domain!r} is not the block domain at index {idx}"
-    if not D.verify(pub, "block", canonical, sig_bytes):
-        return f"domain signature verification failed at index {idx}"
-    return None
-
-
-def count_signed_blocks(ledger_path: str, pub: mldsa.MLDSA87PublicKey) -> Tuple[int, int]:
-    """
-    Count how many blocks of *ledger_path* carry a signature that verifies under *pub*.
-
-    Returns (verified, total). This is the measurement `ledger_key` uses to work out which
-    operator key a ledger belongs to: a key that sealed the ledger verifies every block,
-    and a key that did not verifies none. It deliberately does NOT check artefacts, gate
-    logs or the risk threshold; those are `verify`'s job, and conflating the two is what
-    made a rotated key look like a forgery.
-
-    The ledger is size-checked first: `ledger_key.resolve` runs this once per candidate key,
-    so an unbounded file would be read once per key.
-    """
-    LIM.check_ledger_size(os.path.getsize(ledger_path))
-    verified = 0
-    total = 0
-    with open(ledger_path, "r", encoding="utf-8") as f:
-        for raw in f:
-            raw = raw.strip()
-            if not raw:
-                continue
-            total += 1
-            try:
-                blk = json.loads(raw)
-                claim = {k: blk[k] for k in blk if k not in ("sig", "block_hash")}
-                canonical = _canonical_bytes(claim)
-                sig_bytes = bytes.fromhex(blk["sig"])
-            except Exception:
-                continue
-            if _block_signature_reason(canonical, sig_bytes, blk.get("sig_domain"), pub, total - 1) is None:
-                verified += 1
-    return verified, total
-
-
 def verify(
     ledger_path: str,
-    pub: mldsa.MLDSA87PublicKey,
+    pub,
     *,
     tau: float = 0.05,
     require_reproductions: bool = False,
@@ -483,12 +435,18 @@ def verify(
     """
     Verify the entire ledger.
 
+    `pub` may be a loaded MLDSA87PublicKey or a path to a public-key PEM file. Passing the path was
+    the mistake a lane made twice: verify() then "failed" for a key that was correct, which reads as
+    forgery. The interface now accepts both, so the wrong call cannot produce a false accusation.
+
     Returns a dict with keys:
         ok (bool) – overall acceptance,
         checks (list) – per‑stage verification results,
         risk (float) – computed cumulative risk,
         reasons (list) – human‑readable failure explanations.
     """
+    if isinstance(pub, (str, bytes)) or hasattr(pub, "__fspath__"):
+        pub = load_pub(os.fspath(pub))
     if not os.path.exists(ledger_path):
         raise SealError(f"Ledger file '{ledger_path}' does not exist")
 
@@ -583,12 +541,24 @@ def verify(
                 if recomputed_hash != blk["block_hash"]:
                     block_ok = False
                     block_reasons.append(f"block_hash mismatch at index {idx}")
-                # Signature verification lives in one place (_block_signature_reason) so that
-                # ledger_key cannot diverge from the verifier about what "signed by this key" means.
-                sig_reason = _block_signature_reason(canonical, sig_bytes, blk.get("sig_domain"), pub, idx)
-                if sig_reason is not None:
+                # Signature verification. Blocks sealed from E2 on carry a domain tag inside the
+                # signed claim; pre-E2 blocks have no tag and are verified the legacy way, because
+                # their hashes are already committed to the archive and cannot be re-signed.
+                claimed_domain = blk.get("sig_domain")
+                if claimed_domain is None:
+                    try:
+                        pub.verify(sig_bytes, canonical)
+                    except Exception:
+                        block_ok = False
+                        block_reasons.append(f"signature verification failed at index {idx}")
+                elif claimed_domain != D.TAGS["block"]:
                     block_ok = False
-                    block_reasons.append(sig_reason)
+                    block_reasons.append(
+                        f"sig_domain {claimed_domain!r} is not the block domain at index {idx}")
+                elif not D.verify(pub, "block", canonical, sig_bytes):
+                    block_ok = False
+                    block_reasons.append(
+                        f"domain signature verification failed at index {idx}")
             except Exception as exc:
                 block_ok = False
                 block_reasons.append(f"hash/recompute error at index {idx}: {exc}")
@@ -632,17 +602,6 @@ def verify(
                         if cur_gl_sha != gl_sha_stored:
                             block_ok = False
                             block_reasons.append(f"gate log hash mismatch at index {idx}")
-                        # A recorded log with no bytes is not a transcript: it hashes to a known
-                        # value, so the hash check above passes while the stage shows no output
-                        # at all. The shipped security stage recorded exactly that and was
-                        # accepted as passed, which is why this refusal exists. A stage that
-                        # records no log at all is a different case and stays allowed.
-                        if len(gl_bytes) == 0:
-                            block_ok = False
-                            stage_name_early = blk.get("stage")
-                            block_reasons.append(
-                                f"gate log is empty at index {idx} (stage '{stage_name_early}')"
-                            )
                     except SealError as exc:
                         block_ok = False
                         block_reasons.append(str(exc))

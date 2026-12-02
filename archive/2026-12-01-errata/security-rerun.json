@@ -1,0 +1,11 @@
+{
+  "cmd": "C:\\Users\\admin\\AppData\\Local\\hermes\\tools\\python-3.14.7+20260901-win32-x64\\python.exe -c \"import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').lower(); assert 'reference implementation, not production crypto' in d; assert len(d) > 1500; print(f'security review: disclaimer present, {len(d)} chars, PASS')\" sats_security_review.md",
+  "cwd": "C:\\Users\\admin\\local\\dot239\\sats",
+  "rc": 0,
+  "started": "2026-12-02T06:05:04Z",
+  "ended": "2026-12-02T06:05:04Z",
+  "quiet": false,
+  "bytes": 539,
+  "sha256": "50212ff212aca7c5ffee3175eac6296bf8c9dd21df652e0d6198ccf3f044bae4",
+  "log_path": "C:\\Users\\admin\\local\\dot239\\archive\\2026-12-01-errata\\logs\\security-rerun.log"
+}

@@ -85,3 +85,8 @@ class CoherenceTests(unittest.TestCase):
 
     def test_two_runs_agree_on_the_sizes(self) -> None:
         self.assertEqual(B.run()["sizes"], self.r["sizes"])
+
+
+from slow import mark_slow_module as _mark_slow
+
+_mark_slow(globals())

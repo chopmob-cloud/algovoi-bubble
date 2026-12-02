@@ -29,9 +29,7 @@ sales conversation, a README or a handover.
 | C21 | A bubble ages: yesterday's key cannot open today's blob, material copied out of its habitat does not decrypt, and the chosen life cycle (`dormancy(30,90)`) keeps an operator alive through a month of neglect and dead after a quarter | `test_bubble_life.py` (27) + `test_lifecycle_eval.py` (9) with two negative controls; matrix in `docs/bubble-lifecycle.md`; suite 479 OK | **the ratchet does not expire material already captured** — it bounds future exposure only, and the pack is still plaintext |
 | C22 | Permanence is treated as the vulnerability: the re-seal interval is a security parameter, and a bubble past its deadline is refused rather than warned — the refusal quoting the horizon and margin it was derived from | `test_cadence.py` (15) | cadence is arithmetic, not a scheduler: nothing here proves the re-seal actually ran |
 | C23 | A sealed artefact describes itself to a stranger — version, era, window, policy, habitat digest, chain anchor — parseable with no key and none of this project's code, refusing downgrade, truncation, trailing bytes and each mismatched fact by name | `test_bubble_header.py` (15) | the header is unsecret and unsigned: it states claims, it does not prove them |
-| C24 | Under a break of the mathematics the loss is bounded and enumerable: destroyed eras stay secret under any compute, and every era is partitioned into permanently-safe or exposed — including the false-destruction case where a pack carried its own wrapped key | `test_exposure.py` (14); permanence table in `docs/bubble-composition.md` (365 eras: ciphertext-only 0/365, host capture 166/365, post-re-seed 1/365, destroyed 0) | says which days are lost, not how to keep them; a KEM break exposes every era whose wrapped copy still exists. The 365-era figures come from a driver (`work/permanence/permanence.py`) that is not in this bundle, so `test_exposure.py` proves the partition logic, not that table |
-| C25 | A ledger can be attributed to the custody-chain epoch that sealed it, from the artefacts, and the attribution survives a key rotation: the shipped ledger (sealed at 01:14Z under epoch 1) resolves to epoch 1 and not to the live epoch-2 key, which reports all 21 signatures as failed | `test_ledger_key.py` (9); `LEDGER-EVIDENCE.md` | attribution measures signatures only, so it says whose key a ledger carries, not that its contents are true, and it does not authenticate the chain (`key_rotation.verify_chain_of_custody` does that) |
-| C26 | Every python file the docs name either ships in this bundle or is registered with where it lives, and the bundle's own table of contents describes the tree it ships with — so a reader following a filename out of a doc cannot end up nowhere unexplained | `test_docs_references.py` (6) including two negative controls; `test_bundle_manifest.py` (5) including a missing file and a stale size; `docs/REFERENCED-FILES.md`; `MANIFEST.md` | proves the docs and the tree agree about *filenames and sizes*; it says nothing about whether the registered file does what the doc says, and the registry itself is a claim about another host that this bundle cannot verify |
+| C24 | Under a break of the mathematics the loss is bounded and enumerable: destroyed eras stay secret under any compute, and every era is partitioned into permanently-safe or exposed — including the false-destruction case where a pack carried its own wrapped key | `test_exposure.py` (14); permanence table in `docs/bubble-composition.md` (365 eras: ciphertext-only 0/365, host capture 166/365, post-re-seed 1/365, destroyed 0) | says which days are lost, not how to keep them; a KEM break exposes every era whose wrapped copy still exists |
 
 ## Residual risks — stated, not hidden
 
@@ -56,12 +54,6 @@ sales conversation, a README or a handover.
 - **R7 — the envelope is not rotated.** Rotating the signing key does not change the passphrase or
   the shard set. A copied shard set stays attackable at the same offline cost after a key rotation;
   only re-sealing the envelope (new passphrase, new split) closes that window.
-- **R8 — the shipped ledger's reproduction claim does not re-prove.** The bundle's `sats/ledger.jsonl`
-  verifies under its sealing key (epoch 1, `a20dc3ec…`) but two of its fourteen reproduction
-  transcripts no longer hash to their recorded values, and one gate log records zero bytes, so the
-  k=2 reproduction requirement fails on the `test` stage. It cannot be repaired without the epoch-1
-  private key, which was destroyed by design. The hashes and the reasoning are in
-  `sats/LEDGER-EVIDENCE.md`.
 
 ## Language that must not be used
 

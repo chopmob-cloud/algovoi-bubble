@@ -1,0 +1,129 @@
+{
+ "updated_at": "2026-11-30T23:14:05Z",
+ "active": null,
+ "policy": "One deliverable at a time. A queued item starts only after the active item PASSES its acceptance gate. A FAIL goes back to the same lane with the failing tail; it does not advance the queue.",
+ "queue": [
+  {
+   "id": "phishsim",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/phishsim/job.json",
+   "acceptance": "node test_phishsim.js",
+   "brief": "PhishSim game derived from ctf-maze/levels/phishsim-01: navigate grid, avoid unsafe emails, scan with E, end after 3 unsafe clicks. Engine: phishsim. No external deps. Must render email tiles as clickable DOM elements. Acceptance is a Node fake-DOM harness: no server, no browser, no login wall. __ctfDbg must be a pure observer - reading state must never mutate it.",
+   "note": "Delivered as phishsim-game: inbox-triage engine, 3 graded cards, live.",
+   "depends_on": null
+  },
+  {
+   "id": "tetris-rebuild",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/tetris-rebuild/job.json",
+   "acceptance": "node test_tetris.js",
+   "brief": "Rebuild ctf-maze levels/cyber-tetris/game.js as a real face-on 10x20 Three.js Tetris. Old file had NaN delta (nothing fell) and a 304-cube wall room (looked like a maze). Harness: fake DOM/THREE + virtual clock, 14 checks incl. animation, gravity, line-clear +50, game over, flat-board volume.",
+   "depends_on": null,
+   "note": "PASS 2x (08:13, 08:21) accept_rc=0, gate re-run independently: 14/14"
+  },
+  {
+   "id": "tetris-visual",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/tetris-visual/job.json",
+   "acceptance": "node test_tetris.js",
+   "brief": "Visual upgrade of levels/cyber-tetris/game.js: lit playfield + 10x20 cell grid, landing ghost, next preview, decaying clear flash; measured live target brightness>=12, non-black>=10%.",
+   "depends_on": null
+  },
+  {
+   "id": "tetris-menu",
+   "lane": "qwen38-3d",
+   "status": "abandoned",
+   "job": "dot239/jobs/tetris-menu/job.json",
+   "acceptance": "node test_tetris.js",
+   "brief": "Start screen + pause menu for the tetris level: #cyber-tetris-menu, Start/Resume/Restart/Levels, Esc toggles, gravity frozen while open.",
+   "depends_on": null,
+   "note": "Level-side menu abandoned after 3 attempts; host-owned menu shipped instead."
+  },
+  {
+   "id": "maze-runner",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/maze-runner/job.json",
+   "acceptance": "node test_maze_runner.js",
+   "brief": "maze-01 becomes a top-down grid game: 3 keycards, patrolling sentry, 3 lives, graded card panels, exit unlock.",
+   "depends_on": null,
+   "note": "Passed after the harness was fixed (all 5 failures were harness bugs). Live: menu, 325-cell grid, arrows move, 3 lives, sentry steps."
+  },
+  {
+   "id": "relay-rush",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/relay-rush/job.json",
+   "acceptance": "node test_relay_rush.js",
+   "brief": "relay-rush becomes a 3-lane timing game: scheduled packets, hit window, lives, graded card per wave, done at 150.",
+   "depends_on": null,
+   "note": "Live and crediting: 150/150, RELAY COMPLETE, player line credited. Root cause of the earlier rejection was /api/submit refusing until an exercise is recorded - __ctfArena.submitAnswer now posts /api/exercise first."
+  },
+  {
+   "id": "relay-credit",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/relay-credit/job.json",
+   "acceptance": "node test_relay_credit.js",
+   "brief": "Fix relay-rush: cards counts cards not index, #relay-done gated on all cards cleared, expose openCard(index).",
+   "depends_on": null,
+   "note": "Node gate 6/6 PASS, artifact installed. Live credit still rejected - see relay-rush."
+  },
+  {
+   "id": "game-kit",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/game-kit/job.json",
+   "acceptance": "node test_game_kit.js",
+   "brief": "Shared level-game frame: mount/panel/hud/done/emit, HUD offset, single click dispatch, telemetry.",
+   "note": "10/10 gate (after the reviewer-driven session fix), reviewed by .239, checked by deepseek, live at /levels/_kit/game-kit.js md5 1f0957b8 on both endpoints."
+  },
+  {
+   "id": "consequence-scenes",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/consequence-scenes/job.json",
+   "acceptance": "node test_level_contract.js",
+   "brief": "Consequence engine on the kit: scene -> action -> consequence -> graded question. First target logic-01.",
+   "note": "Delivered by consequence-kit38 (qwen38-3d with the kit source in the prompt): 7/7, live 150/150."
+  },
+  {
+   "id": "rule-chain",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "job": "dot239/jobs/rule-chain/job.json",
+   "acceptance": "node test_level_contract.js",
+   "brief": "Rule Chain engine (firewall-run): ordered rules, one packet per challenge, pick the deciding rule; kit-based.",
+   "note": "PASS attempt 2; 7/7 on my re-run; live 150/150."
+  },
+  {
+   "id": "logic-polish",
+   "lane": "qwen38-3d",
+   "status": "passed",
+   "acceptance": "node test_level_contract.js",
+   "brief": "Make logic-01 move: ambient animation, consequence beat, animated progress, failure state.",
+   "note": "PASS 1/1 attempt, 653 lines. Installed ec3dbd26. Quality: motion 9.97%, interaction 22.53%, 57 colours."
+  },
+  {
+   "id": "library-move-fix",
+   "lane": "qwen38-3d",
+   "status": "superseded",
+   "note": "Lane failed 3 attempts (778s/662s/233s; wrote breathing.js, then scene.js but its own test failed). Superseded by an orchestrator hotfix the same night: deterministic gaps in shelf generation (2033 books, 2-5 free slots per shelf), verified live - moveBook ok, empties [[2,0]], window 76% air change."
+  },
+  {
+   "id": "pqc-transaction-plan",
+   "lane": "gpt-oss:120b",
+   "status": "PASS",
+   "job": "dot239/jobs/pqc-transaction-plan/job.json",
+   "acceptance": "python -m unittest -q test_plan",
+   "brief": "Owner-initiated (2026-11-30, revised): AI-to-AI secure transaction and communication design plan. Designed by AI for AI (agent principals, attestation, delegation, no human per message). Target NIST category 5 (ML-KEM-1024, ML-DSA-87), hybrid with >=192-bit classical half (X448/P-384), crypto agility, implementation/side-channel hardening, phased delivery, risk register, explicit honest limits ('cannot guarantee'). No homebrew primitives. Deliverable secure-transaction-plan.md.",
+   "depends_on": null,
+   "artifact": "dot239/results/pqc-transaction-plan-20261130.md",
+   "gate": "python -m unittest -v test_plan -> 16/16 OK (clean-room); sha256 763d9f719fcc6fbc",
+   "finished_at": "2026-11-30T23:32:17Z"
+  }
+ ]
+}

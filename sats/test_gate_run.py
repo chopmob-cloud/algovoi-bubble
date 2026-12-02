@@ -1,0 +1,126 @@
+"""Gate for gate_run: a transcript must prove the gate ran, and say when it said nothing.
+
+    run_gate(cmd, log_path, *, cwd=None, timeout=None) -> {"cmd","cwd","rc","started","ended",
+                                                           "quiet","bytes","sha256","log_path"}
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sys
+import tempfile
+import unittest
+
+import gate_run as G
+
+
+def tmp_log() -> str:
+    return os.path.join(tempfile.mkdtemp(), "logs", "gate.log")
+
+
+class RecordTests(unittest.TestCase):
+    def test_the_exit_code_is_carried(self) -> None:
+        self.assertEqual(G.run_gate([sys.executable, "-c", "raise SystemExit(3)"], tmp_log())["rc"], 3)
+
+    def test_the_command_is_recorded_verbatim(self) -> None:
+        cmd = [sys.executable, "-c", "print('hello')"]
+        r = G.run_gate(cmd, tmp_log())
+        self.assertIn("-c", r["cmd"])
+
+    def test_start_and_end_are_recorded(self) -> None:
+        r = G.run_gate([sys.executable, "-c", "print(1)"], tmp_log())
+        self.assertIn("started", r)
+        self.assertTrue(r["started"].endswith("Z"))
+        self.assertTrue(r["ended"].endswith("Z"))
+
+    def test_the_hash_matches_the_file_bytes(self) -> None:
+        log = tmp_log()
+        r = G.run_gate([sys.executable, "-c", "print('x')"], log)
+        self.assertEqual(hashlib.sha256(open(log, "rb").read()).hexdigest(), r["sha256"])
+
+    def test_the_transcript_is_never_empty(self) -> None:
+        log = tmp_log()
+        r = G.run_gate([sys.executable, "-c", "pass"], log)
+        self.assertGreater(os.path.getsize(log), 0, "an empty log is what passed a dead stage")
+        self.assertGreater(r["bytes"], 0)
+
+
+class QuietTests(unittest.TestCase):
+    def test_a_silent_gate_is_flagged(self) -> None:
+        r = G.run_gate([sys.executable, "-c", "pass"], tmp_log())
+        self.assertTrue(r["quiet"], "a gate that prints nothing must say so in the record")
+
+    def test_a_talkative_gate_is_not_flagged(self) -> None:
+        self.assertFalse(G.run_gate([sys.executable, "-c", "print('checked 12 files')"], tmp_log())["quiet"])
+
+    def test_the_flag_is_written_into_the_transcript(self) -> None:
+        log = tmp_log()
+        G.run_gate([sys.executable, "-c", "pass"], log)
+        self.assertIn("quiet: true", open(log, encoding="utf-8").read())
+
+
+class ContentTests(unittest.TestCase):
+    def test_stdout_reaches_the_transcript(self) -> None:
+        log = tmp_log()
+        G.run_gate([sys.executable, "-c", "print('verdict: PASS')"], log)
+        self.assertIn("verdict: PASS", open(log, encoding="utf-8").read())
+
+    def test_stderr_reaches_the_transcript(self) -> None:
+        log = tmp_log()
+        G.run_gate([sys.executable, "-c", "import sys; sys.stderr.write('boom\\n')"], log)
+        self.assertIn("boom", open(log, encoding="utf-8").read())
+
+    def test_the_header_precedes_the_output(self) -> None:
+        log = tmp_log()
+        G.run_gate([sys.executable, "-c", "print('body')"], log)
+        text = open(log, encoding="utf-8").read()
+        self.assertLess(text.index("# cmd:"), text.index("body"))
+
+    def test_a_string_command_is_accepted(self) -> None:
+        r = G.run_gate("%s -c \"print('ok')\"" % sys.executable, tmp_log())
+        self.assertEqual(r["rc"], 0)
+
+    def test_a_string_command_is_not_silently_skipped(self) -> None:
+        """shlex eats the quotes of a -c body; a mis-split argv exits 0 having run nothing."""
+        cmd = '%s -c "print(\'shell-ok\')"' % sys.executable
+        log = tmp_log()
+        r = G.run_gate(cmd, log)
+        self.assertFalse(r["quiet"], "a string command that prints must not be recorded as silent")
+        self.assertIn("shell-ok", open(log, encoding="utf-8").read())
+
+    def test_the_working_directory_is_honoured(self) -> None:
+        d = tempfile.mkdtemp()
+        r = G.run_gate([sys.executable, "-c", "import os; print(os.getcwd())"], tmp_log(), cwd=d)
+        self.assertEqual(os.path.normcase(r["cwd"]), os.path.normcase(d))
+
+    def test_the_log_directory_is_created(self) -> None:
+        log = tmp_log()
+        G.run_gate([sys.executable, "-c", "pass"], log)
+        self.assertTrue(os.path.isfile(log))
+
+
+class InterpreterTests(unittest.TestCase):
+    def test_a_bare_python_is_resolved_to_this_interpreter(self) -> None:
+        self.assertTrue(G._interpreter("python -c \"print(1)\"").startswith(sys.executable))
+
+    def test_python3_is_resolved_too(self) -> None:
+        self.assertTrue(G._interpreter("python3 -m unittest").startswith(sys.executable))
+
+    def test_other_commands_are_left_alone(self) -> None:
+        self.assertEqual(G._interpreter("pytest -q"), "pytest -q")
+
+
+class CliTests(unittest.TestCase):
+    def test_the_cli_returns_the_gate_rc(self) -> None:
+        log = tmp_log()
+        self.assertEqual(G.main([log, sys.executable, "-c", "raise SystemExit(4)"]), 4)
+
+    def test_the_cli_writes_the_log(self) -> None:
+        log = tmp_log()
+        G.main([log, sys.executable, "-c", "print('hi')"])
+        self.assertIn("hi", open(log, encoding="utf-8").read())
+
+
+if __name__ == "__main__":
+    unittest.main()

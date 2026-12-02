@@ -1,0 +1,33 @@
+ATTACK 1 transcript: BLOCKED (DecodeError)
+ATTACK 2 replay: BLOCKED (False)
+ATTACK 3 downgrade: BLOCKED (DowngradeError)
+ATTACK 4 aead: BLOCKED (AuthError)
+ATTACK 5 nonce: BLOCKED (True)
+ATTACK 6 length: BLOCKED (True)
+ATTACK 7 confirm: BLOCKED (AuthError)
+ATTACK 8 signature: BLOCKED (AuthError)
+ATTACK 9 cross_session: BLOCKED (SatsError)
+ATTACK 10 field_substitution: BLOCKED (SatsError)
+SUMMARY: 10/10 blocked
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.017s
+
+OK
+
+HACK STAGE PASS: all attacks executed and blocked; implementation unregressed
+ATTACK 1 transcript: BLOCKED (DecodeError)
+ATTACK 2 replay: BLOCKED (False)
+ATTACK 3 downgrade: BLOCKED (DowngradeError)
+ATTACK 4 aead: BLOCKED (AuthError)
+ATTACK 5 nonce: BLOCKED (True)
+ATTACK 6 length: BLOCKED (True)
+ATTACK 7 confirm: BLOCKED (AuthError)
+ATTACK 8 signature: BLOCKED (AuthError)
+ATTACK 9 cross_session: BLOCKED (SatsError)
+ATTACK 10 field_substitution: BLOCKED (SatsError)
+SUMMARY: 10/10 blocked
+----------------------------------------------------------------------
+Ran 5 tests in 0.021s
+
+OK

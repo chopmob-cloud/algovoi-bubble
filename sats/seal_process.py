@@ -10,7 +10,7 @@ from disk. The verdict is computed, not asserted.
 from __future__ import annotations
 
 import os
-import subprocess
+import gate_run
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +34,9 @@ STAGES = [
     ("validate", "sats/test_seal.py",
      "python -m unittest -q test_seal test_repro test_port", "sats", 0.005),
     ("security", "sats/sats_security_review.md",
-     "python -c \"import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').lower(); assert 'reference implementation, not production crypto' in d; assert len(d) > 1500\" sats_security_review.md",
+     "python -c \"import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_text(encoding='utf-8').lower(); "
+     "assert 'reference implementation, not production crypto' in d; assert len(d) > 1500; "
+     "print(f'security review: disclaimer present, {len(d)} chars, PASS')\" sats_security_review.md",
      "sats", 0.01),
     ("hack", "sats/sats_attacks.py",
      "python -m unittest -q test_hack_gate test_redteam", "sats", 0.005),
@@ -110,24 +112,20 @@ def build() -> int:
 
     for stage, artifact, gate, cwd, risk in STAGES:
         log_path = os.path.join(LOGS, f"{stage}.log")
-        p = subprocess.run(gate, shell=True, cwd=os.path.join(BASE, cwd),
-                           capture_output=True, text=True, timeout=1800)
-        with open(log_path, "w", encoding="utf-8") as fh:
-            fh.write(p.stdout or "")
-            fh.write(p.stderr or "")
+        rec = gate_run.run_gate(gate, log_path, cwd=os.path.join(BASE, cwd), timeout=1800)
         blk = L.add_stage(
             LEDGER, priv,
             stage=stage,
             artifact_path=os.path.join(BASE, artifact),
             gate_cmd=gate,
-            gate_rc=p.returncode,
+            gate_rc=rec["rc"],
             gate_log_path=log_path,
             model_id="gpt-oss:120b",
             host=os.uname().nodename if hasattr(os, "uname") else os.environ.get("COMPUTERNAME", "unknown"),
             residual_risk=risk,
         )
-        tail = (p.stdout or p.stderr or "").strip().splitlines()[-1:] or [""]
-        print(f"  {stage:<10} rc={p.returncode}  {tail[0][:60]}  block={blk['block_hash'][:16]}")
+        tail = open(log_path, encoding="utf-8").read().strip().splitlines()[-1:] or [""]
+        print(f"  {stage:<10} rc={rec['rc']} quiet={rec['quiet']}  {tail[0][:60]}  block={blk['block_hash'][:16]}")
     return verify_only(False)
 
 

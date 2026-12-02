@@ -1,0 +1,186 @@
+"""Acceptance gate for sats_seal.py - the signed evidence ledger that secures the
+whole SATS pipeline (plan -> build -> test -> validate -> security -> hack -> bench).
+
+The property under test: no artifact, verdict or stage can be altered, dropped,
+reordered or self-certified without the mathematical acceptance predicate failing.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+import sats_seal as L
+
+STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
+
+
+class SealBase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = tempfile.mkdtemp(prefix="seal-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.priv_path, self.pub_path = L.write_keypair(os.path.join(self.dir, "keys"))
+        self.priv = L.load_priv(self.priv_path)
+        self.pub = L.load_pub(self.pub_path)
+        self.ledger = os.path.join(self.dir, "ledger.jsonl")
+        self.artifacts = {}
+        for st in STAGES:
+            p = os.path.join(self.dir, f"{st}.txt")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(f"artifact for {st}\n")
+            self.artifacts[st] = p
+        self.blocks = []
+        for st in STAGES:
+            self.blocks.append(
+                L.add_stage(
+                    self.ledger,
+                    self.priv,
+                    stage=st,
+                    artifact_path=self.artifacts[st],
+                    gate_cmd=f"gate-{st}",
+                    gate_rc=0,
+                    gate_log_path=None,
+                    model_id="gpt-oss:120b",
+                    host="cg66",
+                    residual_risk=0.001,
+                )
+            )
+
+    def lines(self) -> list[dict]:
+        with open(self.ledger, encoding="utf-8") as fh:
+            return [json.loads(ln) for ln in fh if ln.strip()]
+
+    def rewrite(self, blocks: list[dict]) -> None:
+        with open(self.ledger, "w", encoding="utf-8") as fh:
+            for b in blocks:
+                fh.write(json.dumps(b, sort_keys=True) + "\n")
+
+
+class SealTests(SealBase):
+    def test_valid_ledger_passes(self) -> None:
+        r = L.verify(self.ledger, self.pub)
+        self.assertTrue(r["ok"], r["reasons"])
+        self.assertEqual(len(r["checks"]), len(STAGES))
+        self.assertLessEqual(r["risk"], 0.05)
+
+    def test_tampered_artifact_fails(self) -> None:
+        with open(self.artifacts["security"], "a", encoding="utf-8") as fh:
+            fh.write("injected\n")
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("artifact" in x.lower() for x in r["reasons"]))
+
+    def test_tampered_claim_fails(self) -> None:
+        blocks = self.lines()
+        blocks[2]["gate_rc"] = 0
+        blocks[2]["stage"] = "validate"
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_dropped_stage_fails(self) -> None:
+        blocks = self.lines()
+        del blocks[3]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_reordered_stages_fail(self) -> None:
+        blocks = self.lines()
+        blocks[1], blocks[2] = blocks[2], blocks[1]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_wrong_key_fails(self) -> None:
+        other = os.path.join(self.dir, "other")
+        L.write_keypair(other)
+        r = L.verify(self.ledger, L.load_pub(os.path.join(other, "key.pub.pem")))
+        self.assertFalse(r["ok"])
+
+    def test_failed_gate_fails(self) -> None:
+        ledger2 = os.path.join(self.dir, "ledger2.jsonl")
+        for i, st in enumerate(STAGES):
+            L.add_stage(
+                ledger2,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=(1 if st == "hack" else 0),
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger2, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("gate" in x.lower() for x in r["reasons"]))
+
+    def test_risk_over_threshold_fails(self) -> None:
+        ledger3 = os.path.join(self.dir, "ledger3.jsonl")
+        for st in STAGES:
+            L.add_stage(
+                ledger3,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.5,
+            )
+        r = L.verify(ledger3, self.pub, tau=0.05)
+        self.assertFalse(r["ok"])
+        self.assertGreater(r["risk"], 0.05)
+
+    def test_gate_log_tamper_fails(self) -> None:
+        log = os.path.join(self.dir, "hack.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("ATTACK 1 transcript: BLOCKED (DecodeError)\nSUMMARY: 8/8 blocked\n")
+        ledger5 = os.path.join(self.dir, "ledger5.jsonl")
+        for st in STAGES:
+            L.add_stage(
+                ledger5,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=(log if st == "hack" else None),
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger5, self.pub)
+        self.assertTrue(r["ok"], r["reasons"])
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write("SUMMARY: 0/8 blocked\n")
+        r = L.verify(ledger5, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_incomplete_pipeline_fails(self) -> None:
+        ledger4 = os.path.join(self.dir, "ledger4.jsonl")
+        for st in STAGES[:4]:
+            L.add_stage(
+                ledger4,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger4, self.pub)
+        self.assertFalse(r["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

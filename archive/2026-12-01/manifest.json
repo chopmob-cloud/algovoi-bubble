@@ -1,0 +1,59 @@
+{
+  "artifacts": [
+    {
+      "path": "secure-transaction-plan.md",
+      "sha256": "763d9f719fcc6fbcbca9bb1a4c97ada44b6a2f82310d4078dfd4a280da8bd389"
+    },
+    {
+      "path": "sats_core.py",
+      "sha256": "696a379e28bbf25ff7d8b255e6c70b924de5513e796f058c49f767208edcf26f"
+    },
+    {
+      "path": "test_sats.py",
+      "sha256": "821653276fc74c159551bd0336c17cdee3bbab6f6301ad3075fa5815f7b23d8a"
+    },
+    {
+      "path": "test_seal.py",
+      "sha256": "94804433c3d2be329a609421fa8d2fd3a484700d46eb7f61779bec343896571a"
+    },
+    {
+      "path": "sats_security_review.md",
+      "sha256": "7fc0870e18dc5f4316d9a2854071fc317a701e47f85f3f52790c4cb5e35d449c"
+    },
+    {
+      "path": "sats_attacks.py",
+      "sha256": "4d43aca72fdd8c610abc7e6e0c6a77eedf8ea378aa91733ba4100087ffd17b49"
+    },
+    {
+      "path": "bench-cg66.json",
+      "sha256": "14455f80ea2ff854acd097906a7a98de0af166765eda29814fa42c107bead5fe"
+    }
+  ],
+  "blocks": 21,
+  "ledger_sha256": "f921cb24e93c80d99c61d86579b044a82cc576ed15f8b3b1a7f264d62d940ce8",
+  "pub_sha256": "cd8d5741c4ba788f187943c7a38664c7a61dcb5153ec47b98994730a2f7eeeb9",
+  "stages": [
+    "plan",
+    "build",
+    "test",
+    "validate",
+    "security",
+    "hack",
+    "bench",
+    "plan",
+    "plan",
+    "build",
+    "build",
+    "test",
+    "test",
+    "validate",
+    "validate",
+    "security",
+    "security",
+    "hack",
+    "hack",
+    "bench",
+    "bench"
+  ],
+  "version": 1
+}

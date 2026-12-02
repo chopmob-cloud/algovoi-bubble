@@ -150,3 +150,8 @@ class FuzzContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from slow import mark_slow_module as _mark_slow
+
+_mark_slow(globals())

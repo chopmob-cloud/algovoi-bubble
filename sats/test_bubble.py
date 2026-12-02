@@ -173,3 +173,8 @@ class BubbleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+from slow import mark_slow_module as _mark_slow
+
+_mark_slow(globals())

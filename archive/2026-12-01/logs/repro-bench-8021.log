@@ -1,0 +1,3 @@
+  sign_verify_transaction    median     1.151 ms      740.3 ops/s
+  full handshake             883.6 handshakes/s
+written bench-gpu-ollama-ai2.json

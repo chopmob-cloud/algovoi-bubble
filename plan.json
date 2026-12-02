@@ -1,0 +1,113 @@
+{
+ "policy": "deepseek orchestrates; qwen38-3d writes the code; one job in flight; two attempts per build, then the orchestrator finishes it; publish flips level.json last.",
+ "lane": "qwen38-3d",
+ "started": "2026-11-26T22:00:00Z",
+ "engines": [
+  {
+   "id": "consequence",
+   "job": "consequence-scenes",
+   "artifact": "ctf-maze/levels/logic-01/game.js",
+   "install_to": [
+    "logic-01"
+   ],
+   "engine": "consequence",
+   "status": "published",
+   "brief": "Scene -> action -> consequence -> graded question. Two-step interaction, no timer.",
+   "covers": [
+    "logic-01",
+    "mario-01",
+    "minecraft-01",
+    "mixed-01",
+    "mixed-03",
+    "mixed-05",
+    "safety-01"
+   ],
+   "note": "logic-01 live with the .239 artifact (consequence-kit38: qwen38-3d + kit source in prompt, PASS 1/1 attempt, 333s, 390 lines). End-to-end proven: hud 150/150, \"Complete \u2014 150 captured.\""
+  },
+  {
+   "id": "rule-chain",
+   "job": "rule-chain",
+   "artifact": "ctf-maze/levels/firewall-run/game.js",
+   "install_to": [
+    "firewall-run"
+   ],
+   "engine": "rule-chain",
+   "status": "published",
+   "brief": "Order/edit rules, run simulated traffic, fix the chain until every packet is decided correctly.",
+   "covers": [
+    "firewall-run",
+    "doom-01",
+    "least-privilege",
+    "backup-bunker",
+    "safety-04"
+   ],
+   "note": "firewall-run live on engine rule-chain (PASS 3 attempts, 415 lines). Live: 5 rules, 3 packet cards, 150/150, \"Complete \u2014 150 captured.\""
+  },
+  {
+   "id": "decode-desk",
+   "job": "decode-desk",
+   "artifact": "ctf-maze/levels/mixed-04/game.js",
+   "install_to": [
+    "mixed-04"
+   ],
+   "engine": "decode-desk",
+   "status": "pending",
+   "brief": "Layered transform desk: decode to a key, type it, server grades.",
+   "covers": [
+    "mixed-04",
+    "cipher-cavern",
+    "safety-02",
+    "safety-05"
+   ]
+  },
+  {
+   "id": "evidence-chain",
+   "job": "evidence-chain",
+   "artifact": "ctf-maze/levels/audit-avenue/game.js",
+   "install_to": [
+    "audit-avenue"
+   ],
+   "engine": "evidence-chain",
+   "status": "pending",
+   "brief": "Assemble a timeline from log fragments in the right order; wrong order fails.",
+   "covers": [
+    "audit-avenue",
+    "mixed-02"
+   ]
+  },
+  {
+   "id": "containment",
+   "job": "containment",
+   "artifact": "ctf-maze/levels/malware-vault/game.js",
+   "install_to": [
+    "malware-vault"
+   ],
+   "engine": "containment",
+   "status": "pending",
+   "brief": "Stop a spreading infection before it reaches the core; five graded cards.",
+   "covers": [
+    "malware-vault"
+   ]
+  },
+  {
+   "id": "triage-desk",
+   "job": "triage-desk",
+   "artifact": "ctf-maze/levels/safety-03/game.js",
+   "install_to": [
+    "safety-03"
+   ],
+   "engine": "triage-desk",
+   "status": "pending",
+   "brief": "Sort a stream of popups/offers/files against a clock.",
+   "covers": [
+    "safety-03",
+    "data-highway"
+   ]
+  }
+ ],
+ "notes": [
+  "relay-rush, maze-01, phishsim-01 and cyber-tetris are already live and credit.",
+  "Each engine lands on its first level, is proven live, then the covered levels are re-pointed one at a time with their own config.",
+  "Nothing is published until the credit path has been observed in a browser."
+ ]
+}

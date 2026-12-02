@@ -1,0 +1,8 @@
+# Evidence files are byte-sensitive: the seal's hashes and signatures incorporate
+# the exact bytes, including CRLF line endings written on the sealing host.
+# git must never normalize EOLs on them. core.autocrlf=true previously stripped
+# CRLF at commit and broke artifact-hash / ledger verification on a foreign host.
+archive/** -text
+*.jsonl -text
+*.sig -text
+*.pem -text
