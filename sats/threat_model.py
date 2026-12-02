@@ -233,11 +233,14 @@ CATALOGUE = [
            "evidence", "C1_ciphertext",
            "a second byte string that decodes to the same fields as one already signed",
            "the codec has one encoding: the same fields encode to identical bytes, every pinned blob re-encodes to "
-           "itself, and a single-bit sweep of the pinned set finds no mutant that decodes to the original fields "
-           "(12 951 mutations, 0 escapes)",
+           "itself, a single-bit sweep of the pinned set finds no mutant that decodes to the original fields "
+           "(12 951 mutations, 0 escapes), and an independent parser written from the format agrees with the codec "
+           "on 5 000 mutated envelopes (0 one-sided verdicts, 0 field mismatches)",
            "sats_vectors.py", "sats/test_vectors.py",
-           "the sweep is single-bit over eight pinned shapes; a mutant that changes length and content together is "
-           "only caught where the decoder refuses or the re-encoding differs"),
+           "the sweep is single-bit over eight pinned shapes, so a mutant that changes length and content together is "
+           "only caught where one side refuses or the re-encoding differs; and the independent parser is independent "
+           "structurally - it cannot import the codec - not provably blind to it, so a shared misreading of the format "
+           "would agree with itself"),
 ]
 
 
