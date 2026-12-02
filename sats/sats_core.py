@@ -12,6 +12,8 @@ from cryptography.hazmat.primitives.asymmetric.x448 import X448PublicKey
 
 SUITE = "sats/1"
 
+# New constant: maximum number of suites a hello may name
+MAX_SUITES = 32
 
 class SatsError(Exception):
     """Base class for all SATS errors."""
@@ -285,6 +287,11 @@ def _parse_client_hello(blob: bytes) -> Tuple[List[str], bytes, bytes, bytes]:
         suites = suites_raw.decode().split(",")
     except UnicodeDecodeError as e:
         raise DecodeError("Invalid suites encoding") from e
+
+    # Enforce suite count bound
+    if len(suites) > MAX_SUITES:
+        raise DecodeError(f"Too many suites offered: {len(suites)} > {MAX_SUITES}")
+
     # x448 public (56 bytes)
     if pos + 56 > len(blob):
         raise DecodeError("Truncated x448 public")
@@ -340,6 +347,10 @@ def _parse_server_hello(blob: bytes) -> Tuple[str, bytes, bytes, bytes, bytes]:
 
 def client_hello(suites: List[str]) -> Tuple[Dict[str, Any], bytes]:
     """Generate a client hello and return state + blob."""
+    # Enforce suite count bound before any expensive work
+    if len(suites) > MAX_SUITES:
+        raise DecodeError(f"Too many suites offered: {len(suites)} > {MAX_SUITES}")
+
     # Generate long‑term keys
     x448_priv = x448.X448PrivateKey.generate()
     mlkem_priv = mlkem.MLKEM1024PrivateKey.generate()

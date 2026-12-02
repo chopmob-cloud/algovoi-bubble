@@ -34,6 +34,12 @@ the artefact that would close it.
 | T30 | T | evidence | ai | counted suite reports zero for a silent suite | counts are null, never zero |
 | T31 | T | evidence | S1_lane | module that does not parse ships | every `.py` must `ast.parse` |
 | T32 | E | release | R1_release | profile shrinks to the checks that pass | profile pinned by name, order and expected code |
+| T33 | T | release | R1_release | archive member path escapes the install target | absolute and traversal members refused before a byte is written; all-or-nothing |
+| T34 | S | release | R1_release | duplicate member names, last write wins | a repeated normalised name condemns the whole archive |
+| T35 | T | release | R1_release | symlink member redirects a write outside the tree | link members refused on mode bits; a link inside an existing target refused at merge |
+| T36 | T | evidence | S1_lane | a guard that rebinds the standard library disables itself | importing the module must leave `os.symlink`, `os.path.islink`, `os.remove`, `os.rename`, `os.replace` identical |
+| T37 | T | evidence | S1_lane | a lane's module rebinds the stdlib at import, so every later check reads its version | the dispatcher parses a written module before accepting it and refuses a module-level write into an imported stdlib module |
+| T38 | D | availability | C2_host | a peer names an unbounded number of suites and the server parses every one | `client_hello` and `_parse_client_hello` refuse more than `MAX_SUITES` (32) before generating keys or parsing further |
 
 Each row's residual is preserved in the module — the gate refuses "none", a label, a sentence under
 five words, or boilerplate.

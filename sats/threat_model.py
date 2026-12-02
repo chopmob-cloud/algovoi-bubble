@@ -219,6 +219,16 @@ CATALOGUE = [
            "../dispatch.py", "sats/test_dispatch.py",
            "the check is static and reads module-level statements only: a rebinding performed inside a function that "
            "another file calls at import is not seen"),
+    Threat("T38", "A peer names an unbounded number of suites and the server parses every one", "D",
+           "availability", "C2_host",
+           "a client hello whose suite vector is tens of kilobytes of names, naming a supported suite first so that "
+           "'no common suite' cannot be the reason it is refused",
+           "`client_hello` and `_parse_client_hello` refuse more than `MAX_SUITES` (32) suites before generating keys "
+           "or parsing the remaining fields, so the work an unauthenticated peer can ask for is bounded by the cap; "
+           "`server_hello` inherits the refusal through `_parse_client_hello`",
+           "sats_core.py", "sats/test_bounds.py",
+           "the cap bounds the count, not the bytes: a single suite name of arbitrary length is still parsed, so the "
+           "real bound is 32 x longest-name rather than a byte budget"),
 ]
 
 

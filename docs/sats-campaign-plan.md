@@ -46,13 +46,40 @@ statement stays "no measurable timing dependence at this sample size".
 
 ## Status
 
+Measured 2026-12-02 against the tree, not against the plan. Every "DONE" below names the gate that
+was run and its count; every "PARTIAL" names what the gate does **not** cover. 853 tests green,
+`release_test` VERDICT PASS (5/5).
+
 | Tranche | State | Evidence |
 |---|---|---|
-| T1 portability | **DONE** | v1.3 (`c900ced5a8b0d48f`); ledger built here verifies on 8020 and 8021 from a tarball with `ok=True risk=0.0442 checks=7 reasons=[]`; `test_seal test_repro test_port` = 27 tests PASS on both workers |
-| T12 runner | **DONE** | `campaign.py` — deploy (hash-gated), gate (transcript per host, fail closed), seal (strict k=2) |
-| T13 red team | **DONE** | 10/10 attacks blocked on both workers; positive controls break under a weakened AEAD and a replay window that accepts twice |
-| T14 operational exposure | next | no listening socket under /opt/sats, no key material in transcripts, dependency pin verified on all three hosts |
-| T2–T11 | queued | per matrix above |
+| T1 portability | **DONE** (2026-12-01) | v1.3 (`c900ced5a8b0d48f`); ledger built here verifies on 8020 and 8021 from a tarball with `ok=True risk=0.0442 checks=7 reasons=[]`; `test_seal test_repro test_port` = 27 tests PASS on both workers |
+| T12 runner | **DONE** | `campaign.py` at the repo root — deploy (hash-gated), gate (transcript per host, fail closed), seal (strict k=2) |
+| T13 red team | **DONE** | `test_redteam.py` 5/5: 10/10 attacks blocked, positive controls break under a weakened AEAD and under a replay window that accepts twice |
+| T7 domain separation | **DONE** | `test_domain_sep.py` 10/10 (tags distinct, every cross-kind transplant fails, framing unambiguous, unknown kind raises) + `test_domain_wiring.py` 8/8 (a legacy signature cannot be relabelled as domain-signed; each artefact type has its own tag) |
+| T14 operational exposure | **DONE** | `test_ops.py` 10/10 + `ops_audit.py`: no listener, no key material, no dynamic exec in the tree; each is proven by planting the defect and seeing it caught, plus `test_real_tree_if_present` against this tree |
+| T6 known-answer tests | **PARTIAL** | `test_sats_kat.py` 7/7 pins **the sats surface** (canon, shard commitment) with negative controls. The primitive vectors the matrix asks for — HKDF-SHA256, SHA-256/512, AES-256-GCM, ML-KEM/ML-DSA from the standards — are **not** pinned in-tree, so an upgraded `cryptography` could still change what signs without a red gate |
+| T5 resource bounds | **DONE** (2026-12-02) | `test_bounds.py` 7/7 + `test_limits.py` 14/14. Three wire cases already held and are now proven rather than assumed: a 4 GiB length prefix is refused before slicing (0.01 ms), a payload over 1 MiB is refused on its declared length (0.3 ms), 100-deep nesting is opaque so depth costs nothing (0.05 ms). The fourth did **not** hold: `server_hello` accepted a hello naming 10 000 suites (2 ms of parse work an unauthenticated peer chose). Fixed by `MAX_SUITES = 32` refused in `client_hello` and `_parse_client_hello` before key generation, gate red first (3 failures), worker `gpt-oss:120b` on .239, 1 attempt, 40.8 s |
+| T2, T3, T4, T8, T9, T10, T11 | **NOT BUILT** | no `sats_vectors.py`, `sats_refparse.py`, `test_state.py`, `test_downgrade.py`, `bench_timing.py`, `test_supply.py`, `redteam_<model>.py` on disk. T11's model-diverse half in particular: `test_redteam.py` runs the attacks in-process, not through `phi3` and `bonsai-2:9b` as the matrix states |
+
+### The defect this table had
+
+As written in the plan, T14 was "next" and T2–T11 were "queued", while `test_ops.py`,
+`test_domain_sep.py` and `test_domain_wiring.py` had been in the tree and green for some time. This
+is the same failure the citations registry had: the document and the runnable evidence spoke
+different languages, and the document was believed because it was the only thing read. A status row
+now carries the command that proves it, and a row that cannot name one is `NOT BUILT`.
+
+### Next, in this order
+
+1. **T6 primitive vectors** — pin HKDF/SHA/AES-GCM/ML-KEM/ML-DSA from the standards so a dependency
+   upgrade cannot silently change what signs. `test_sats_kat.py` pins the sats surface only.
+2. **T2 wire conformance** — golden envelopes, any field byte flip rejected, encode/decode byte-exact
+   over 200 generated envelopes.
+3. **T4 state machine** — replay window, sequence, idempotency under a scripted interleaving.
+4. **T3 differential parser** — an independent parser and 5 000 mutations; the two must agree on
+   accept/reject or the case is flagged. Most expensive, most likely to find something.
+5. **T5 residual** — the suite cap bounds the count, not the bytes; a byte budget on the suite vector
+   is the next tightening if hellos ever cross a network.
 
 Note on T13: the first gate hardcoded function names the model did not have to use; the gate now
 resolves attacks through `ATTACKS`, which is the contract that actually matters.
