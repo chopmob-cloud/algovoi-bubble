@@ -89,10 +89,18 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
    written into the tree, and ML-KEM/ML-DSA key generation is only reproducible if `cryptography`
    exposes seeding. Until then, pin the dependency version and hash rather than pretend a KAT exists —
    T10 now enforces that pin.
-4. **T5 residual** — the suite cap bounds the count, not the bytes; a byte budget on the suite vector
-   is the next tightening if hellos ever cross a network.
-5. **T40 residual** — no minimum accepted suite. A policy floor is a product decision (which suites
-   may be refused outright), so it stays a row until someone sets one.
+4. **T5 residual — measured, tooled, not wired** (2026-12-03). `byte_budget.py` (built by the .239 lane
+   against a 16-test gate, 16/16) encodes the vector as `>I` prefix + joined UTF-8 and refuses on budget.
+   `test_budget_wiring.py` pins it byte-for-byte to what `client_hello` actually writes, and shows the gap
+   with a **real handshake**: 32 suites — legal by count — of ~60 KB each produce a 1.9 MB vector, and
+   `server_hello` completes. `MAX_SUITES` counts entries and nothing counts bytes. Wiring `enforce()` into
+   the decode path is the next tightening; it changes what hellos are accepted, so it is a decision.
+5. **T40 residual — policy built, deliberately unwired** (2026-12-03). `suite_floor.py` (same lane, same
+   shape, 16/16) ranks `sats/0 < sats/1` and refuses a selection below an operator-set floor — with
+   `floor=None` proved indistinguishable from `sats_core.select_suite` over six offer pairs, so adopting it
+   changes nothing until a floor is set. `test_budget_wiring.py` shows a legacy-only client still completes
+   against a server offering both, and that the floor *would* have refused it. Setting a floor refuses
+   legacy clients outright: product decision, left to the operator with both sides proved.
 6. **T41 residual — CLOSED** (2026-12-03) by `test_installed_intact.py` 5/5 on the host and both
    workers: the installer's own `dist-info/RECORD` is recomputed (sha256 per file) and any edited or
    deleted file is named. Negative controls build a distribution whose RECORD does not match its file,
