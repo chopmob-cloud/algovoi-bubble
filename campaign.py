@@ -104,8 +104,10 @@ def cmd_status() -> int:
     if not results:
         print("no dispatch results yet")
         return 0
-    j = json.loads(results[-1].read_text(encoding="utf-8"))
-    print(f"{j['job_id']:<16} {j['status']:<6} attempts={len(j.get('attempts', []))} {results[-1].name}")
+    for path in results[-6:]:
+        j = json.loads(path.read_text(encoding="utf-8"))
+        print(f"{j.get('id', path.stem):<24} {str(j.get('verdict', '?')):<6} "
+              f"attempts={len(j.get('attempts', []))} {float(j.get('wall_s', 0.0)):6.1f}s {path.name}")
     return 0
 
 
