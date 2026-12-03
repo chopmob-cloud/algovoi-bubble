@@ -101,6 +101,15 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
    changes nothing until a floor is set. `test_budget_wiring.py` shows a legacy-only client still completes
    against a server offering both, and that the floor *would* have refused it. Setting a floor refuses
    legacy clients outright: product decision, left to the operator with both sides proved.
+6. **The stateful strand — built and validated, still not called by `nightly.py`** (2026-12-03).
+   `strand.py` (lane, 17/17) carries the era: `advance_to` steps the estate's own `bubble_life.ratchet`
+   once per era crossed, `export`/`resume` is a 40-byte era||key token, and a rollback is refused.
+   `test_strand_wired.py` (10/10) is the validation that matters: thirty nightly runs cost **30** ratchet
+   steps instead of **435** (measured by counting real calls, not a self-reported counter), and the
+   central promise is tested end to end — a blob sealed in era 1 raises `LifeError` in era 5, with the
+   positive control opening, and it stays shut after a `resume` so a restart cannot resurrect an old era.
+   `nightly.py` still does not call it: the strand needs a seed, and where the seed comes from is the
+   custody question (`epoch_store` + shard KEK), not a code question. That is the next action.
 6. **T41 residual — CLOSED** (2026-12-03) by `test_installed_intact.py` 5/5 on the host and both
    workers: the installer's own `dist-info/RECORD` is recomputed (sha256 per file) and any edited or
    deleted file is named. Negative controls build a distribution whose RECORD does not match its file,

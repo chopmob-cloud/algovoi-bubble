@@ -1,0 +1,27 @@
+{
+ "id": "strand",
+ "lane": "gpt-oss:120b",
+ "workdir": "C:\\Users\\admin\\local\\dot239\\work\\strand-20261203-171502",
+ "accept": "python -W ignore -m unittest test_strand",
+ "verdict": "PASS",
+ "attempts": [
+  {
+   "n": 0,
+   "chat_rc": 0,
+   "chat_s": 12.3,
+   "reply_chars": 3138,
+   "reply_head": "```file:strand.py\nimport struct\nfrom typing import Any\n\nimport bubble_life as L\n\n\nclass StrandError(ValueError):\n    \"\"\"Raised for violations of the Strand API (e.g., backward era moves or bad tokens).\"\"\"\n    pass\n\n\nclass Strand:\n    \"\"\"\n    A stateful holder of the current era and its associated 32\u2011byte key.\n\n    The key material is stored in plaintext; callers must treat the result of\n    :meth:`export` as sensitive data.\n    \"\"\"\n\n    era: int\n    key: bytes\n\n    def __init__(self, era: int, key: bytes, steps: int = 0) -> None:\n        self.era = era\n        self.key = key\n        self._step",
+   "prompt_tokens": 2502,
+   "output_tokens": 1465,
+   "files_written": [
+    "strand.py"
+   ],
+   "chat_tail": "        self._steps += 1\n        self.era = target\n        return self\n\n    def export(self) -> bytes:\n        \"\"\"\n        Serialize the strand to 40 bytes: 8\u2011byte big\u2011endian era followed by the\n        32\u2011byte key.\n\n        The key is stored in plaintext; callers must handle the token securely.\n        \"\"\"\n        return struct.pack(\">Q\", self.era) + self.key\n\n    @classmethod\n    def resume(cls, token: Any) -> \"Strand\":\n        \"\"\"\n        Recreate a strand from a token produced by :meth:`export`.\n\n        The token must be exactly 40 bytes; otherwise a ``StrandError`` is raised.\n        The resumed strand starts with a step count of zero.\n        \"\"\"\n        if not isinstance(token, (bytes, bytearray)):\n            raise StrandError(\"token must be bytes\")\n        if len(token) != 40:\n            raise StrandError(\"token must be exactly 40 bytes\")\n        era = struct.unpack(\">Q\", token[:8])[0]\n        if era < 1:\n            raise StrandError(\"era must be >= 1\")\n        key = token[8:]\n        return cls(era=era, key=key, steps=0)\n\n    def steps_taken(self) -> int:\n        \"\"\"Return the number of ratchet calls performed since creation or resume.\"\"\"\n        return self._steps\n```",
+   "accept_rc": 0,
+   "accept_s": 0.3,
+   "accept_out": ".................\n----------------------------------------------------------------------\nRan 17 tests in 0.004s\n\nOK\n"
+  }
+ ],
+ "wall_s": 12.6,
+ "finished_at": "2026-12-03T17:15:15+00:00"
+}
