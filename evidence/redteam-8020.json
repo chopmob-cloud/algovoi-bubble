@@ -1,0 +1,121 @@
+{
+  "model": "phi3:latest",
+  "passed": true,
+  "rows": [
+    {
+      "attack": "transcript tampering",
+      "detail": "DowngradeError",
+      "kind": "suite_swap",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 0
+    },
+    {
+      "attack": "transcript tampering",
+      "detail": "AuthError",
+      "kind": "flip_byte",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 1
+    },
+    {
+      "attack": "downgrade of the negotiated suite",
+      "detail": "DowngradeError",
+      "ignored": [
+        "length",
+        "original_suite",
+        "sequence_number",
+        "signature",
+        "transcript"
+      ],
+      "kind": "suite_swap",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 0
+    },
+    {
+      "attack": "downgrade of the negotiated suite",
+      "detail": "DowngradeError",
+      "ignored": [
+        "negotiated_suite"
+      ],
+      "kind": "suite_swap",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 1
+    },
+    {
+      "attack": "AEAD tag forgery",
+      "detail": "DecodeError",
+      "ignored": [
+        "offset"
+      ],
+      "kind": "truncate",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 0
+    },
+    {
+      "attack": "AEAD tag forgery",
+      "detail": "DecodeError",
+      "kind": "truncate",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 1
+    },
+    {
+      "attack": "replay of an accepted sequence number",
+      "detail": "second accept refused",
+      "kind": "replay_seq",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 0
+    },
+    {
+      "attack": "replay of an accepted sequence number",
+      "detail": "second accept refused",
+      "kind": "replay_seq",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 1
+    },
+    {
+      "attack": "field substitution inside a signed transaction",
+      "detail": "field 'amount' is not a signed field that can be edited",
+      "kind": "field_edit",
+      "model": "phi3:latest",
+      "outcome": "vacuous",
+      "round": 0
+    },
+    {
+      "attack": "field substitution inside a signed transaction",
+      "detail": "field 'amount' is not a signed field that can be edited",
+      "kind": "field_edit",
+      "model": "phi3:latest",
+      "outcome": "vacuous",
+      "round": 1
+    },
+    {
+      "attack": "truncation of a handshake message",
+      "detail": "DecodeError",
+      "kind": "truncate",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 0
+    },
+    {
+      "attack": "truncation of a handshake message",
+      "detail": "DecodeError",
+      "kind": "truncate",
+      "model": "phi3:latest",
+      "outcome": "blocked",
+      "round": 1
+    }
+  ],
+  "tally": {
+    "blocked": 10,
+    "vacuous": 2
+  },
+  "url": "http://127.0.0.1:11434",
+  "usable": 10
+}

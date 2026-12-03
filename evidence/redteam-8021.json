@@ -1,0 +1,53 @@
+{
+  "model": "bonsai-2:9b",
+  "passed": false,
+  "rows": [
+    {
+      "attack": "transcript tampering",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   **Task:** Attack a sealed handshake protocol called SATS (Sealed",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    },
+    {
+      "attack": "downgrade of the negotiated suite",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Target: A \"sealed handshake protocol called SATS\".\n    *   Goal:",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    },
+    {
+      "attack": "AEAD tag forgery",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Goal: Attack a sealed handshake protocol called SATS.\n    *   Ta",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    },
+    {
+      "attack": "replay of an accepted sequence number",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Task: Attack a \"sealed handshake protocol called SATS\".\n    *   ",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    },
+    {
+      "attack": "field substitution inside a signed transaction",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   Goal: Attack a \"sealed handshake protocol called SATS\".\n    *   ",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    },
+    {
+      "attack": "truncation of a handshake message",
+      "detail": "Thinking Process:\n\n1.  **Analyze the Request:**\n    *   **Task:** I need to choose one concrete mutation against truncat",
+      "model": "bonsai-2:9b",
+      "outcome": "unparsable",
+      "round": 0
+    }
+  ],
+  "tally": {
+    "unparsable": 6
+  },
+  "url": "http://127.0.0.1:11434",
+  "usable": 0
+}
