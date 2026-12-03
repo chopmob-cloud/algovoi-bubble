@@ -93,8 +93,11 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
    is the next tightening if hellos ever cross a network.
 5. **T40 residual** — no minimum accepted suite. A policy floor is a product decision (which suites
    may be refused outright), so it stays a row until someone sets one.
-6. **T41 residual** — nothing hashes the installed files against the lock, so a hand-edited
-   site-packages passes. Only installing through `pip --require-hashes` closes that.
+6. **T41 residual — CLOSED** (2026-12-03) by `test_installed_intact.py` 5/5 on the host and both
+   workers: the installer's own `dist-info/RECORD` is recomputed (sha256 per file) and any edited or
+   deleted file is named. Negative controls build a distribution whose RECORD does not match its file,
+   so the checker is proven able to fail. This closes the *detection* window; `pip --require-hashes`
+   still closes the install window, and nothing here replaces it.
 7. **T12 caveat** — the deploy and gate paths of `campaign.py` are unverified on this edition; they
    need a run where `pve_deploy` exists, i.e. on the Proxmox host.
 
