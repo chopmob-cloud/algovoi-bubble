@@ -45,7 +45,6 @@ the path in the location column, so the disposition cannot rot into prose.
 | `test_drill.py` | not built | the drill is implemented and tested as `sats/test_recovery_drill.py` (8/8, 1 POSIX-only skip); this name is the plan's F3 label |
 | `test_kat.py` | not built | the known-answer tests are implemented as `sats/test_sats_kat.py` (11/11); this name is the plan's F5 label |
 | `test_kdf.py` | not built | planned by `sats-campaign-plan.md` T7 (domain separation) |
-| `test_state.py` | not built | planned by `sats-campaign-plan.md` T4 (state machine) |
 | `test_supply.py` | not built | planned by `sats-campaign-plan.md` T10 (supply chain: pinned wheel hash) |
 
 ## Cited by path rather than by module name

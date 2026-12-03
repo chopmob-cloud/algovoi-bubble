@@ -1,6 +1,7 @@
 import os
 import struct
 import hmac
+import threading
 from typing import Any, Dict, List, Tuple
 
 from cryptography.hazmat.primitives import hashes, hmac as crypto_hmac
@@ -104,34 +105,55 @@ class ReplayWindow:
         self.capacity = capacity
         self.seen = set()
         self.highest = -1
+        self._lock = threading.Lock()
 
     def accept(self, seq: int) -> bool:
-        """Return True if seq is fresh and within window, else False."""
-        if seq in self.seen:
+        """Return True if seq is fresh and within window, else False.
+
+        A sequence the wire format cannot carry is refused rather than treated as fresh: `seq` is
+        encoded as a big-endian u64, so a negative or non-integer value is a caller bug that would
+        otherwise enter the window and never collide with anything. The read-modify-write is under a
+        lock because "only once" cannot be left to the GIL: two threads that both see a fresh sequence
+        before either records it is exactly the replay this object exists to stop.
+        """
+        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 0:
             return False
-        if self.highest - seq >= self.capacity and self.highest != -1:
-            return False
-        self.seen.add(seq)
-        if seq > self.highest:
-            self.highest = seq
-        # prune old entries to keep set bounded
-        if len(self.seen) > self.capacity * 2:
-            self.seen = {s for s in self.seen if self.highest - s < self.capacity}
-        return True
+        with self._lock:
+            if seq in self.seen:
+                return False
+            if self.highest - seq >= self.capacity and self.highest != -1:
+                return False
+            self.seen.add(seq)
+            if seq > self.highest:
+                self.highest = seq
+            # prune old entries to keep set bounded
+            if len(self.seen) > self.capacity * 2:
+                self.seen = {s for s in self.seen if self.highest - s < self.capacity}
+            return True
 
 
 class IdempotencyStore:
-    """Simple in‑memory store to guarantee one‑time processing."""
+    """In-memory store to guarantee one-time processing."""
 
     def __init__(self):
         self._store = set()
+        self._lock = threading.Lock()
 
     def check_and_set(self, key: bytes) -> bool:
-        """Return True if key was not present and is now stored."""
-        if key in self._store:
-            return False
-        self._store.add(key)
-        return True
+        """Return True if key was not present and is now stored.
+
+        Keys are transaction ids off the wire, so bytes only: a `str` would hash differently from the
+        same bytes and two forms of one id would both be accepted, which is the failure this object is
+        supposed to make impossible. The check and the insert share a lock for the same reason as the
+        replay window - otherwise "once" is a probability, not a guarantee.
+        """
+        if not isinstance(key, (bytes, bytearray, memoryview)):
+            raise TypeError(f"idempotency keys are bytes, not {type(key).__name__}")
+        with self._lock:
+            if key in self._store:
+                return False
+            self._store.add(bytes(key))
+            return True
 
 
 # Envelope limits
