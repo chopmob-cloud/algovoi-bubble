@@ -17,6 +17,10 @@ import unicodedata
 import unittest
 
 PLAN = "secure-transaction-plan.md"
+
+import checkout  # noqa: E402
+
+checkout.require_plan()   # the plan document sits beside the checkout, not in the deploy
 DASHES = "\u2010\u2011\u2012\u2013\u2014\u2212"
 SPACES = "\u00a0\u2009\u200a\u202f"
 

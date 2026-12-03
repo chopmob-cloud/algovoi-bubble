@@ -33,6 +33,8 @@ import sats_supply as S  # noqa: E402
 
 LOCK = os.path.join(HERE, "requirements.lock")
 
+import checkout  # noqa: E402
+
 
 def write_lock(tmpdir, body, name="requirements.lock"):
     path = os.path.join(tmpdir, name)
@@ -41,6 +43,7 @@ def write_lock(tmpdir, body, name="requirements.lock"):
     return path
 
 
+@unittest.skipUnless(checkout.IS_REPO_ROOT, checkout.NEEDS_ROOT)
 class LockTests(unittest.TestCase):
     def test_the_real_lock_parses_and_every_entry_is_pinned_with_a_hash(self):
         pins = S.parse_lock(LOCK)
@@ -132,6 +135,7 @@ class ImportCoverageTests(unittest.TestCase):
             self.assertFalse(report["ok"])
 
 
+@unittest.skipUnless(checkout.IS_REPO_ROOT, checkout.NEEDS_ROOT)
 class CommandTests(unittest.TestCase):
     def test_the_audit_exits_zero_on_this_tree(self):
         proc = subprocess.run([sys.executable, os.path.join(HERE, "sats_supply.py"),

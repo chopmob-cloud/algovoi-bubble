@@ -8,7 +8,8 @@ correctness - and a gate that goes red for the wrong reason is as useless as one
 
 This wrapper runs discover minus a named, justified exclusion list, and prints both halves: what was
 run, and what was skipped and why. The exclusion list is data, not prose, so the worker gate and the
-plan can be checked against each other.
+plan can be checked against each other. It is empty as of 2026-12-03 because the tests now declare
+their own dependencies; it exists so the next one cannot be silent.
 
     python3 worker_gate.py            # the runnable part
     python3 worker_gate.py --list     # just the exclusions
@@ -24,17 +25,15 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
 
-#: module -> why it cannot run outside a checkout of this repository
-EXCLUDED = {
-    "test_docs_references": "reads docs/ and the path registry; the docs are not part of the deploy",
-    "test_dispatch": "imports dispatch.py from the directory above, the orchestrator's tool",
-    "test_ledger_key": "reads the shipped key material in keys/ and the ledger artefacts",
-    "test_pack_verify": "same ledger and key dependency as test_ledger_key",
-    "test_threat_model": "one control is ../dispatch.py, outside the deployed tree",
-    "test_release_test": "drives release_test.py, which hashes the checkout's own artefacts",
-    "test_plan": "asserts that the plan document exists beside the tree - a checkout artefact",
-    "test_supply": "audits this checkout's own root (docs, dispatch.py, the transport), not the codec",
-}
+#: module -> why it cannot run outside a checkout of this repository.
+#:
+#: Empty since 2026-12-03. The eight modules that used to live here (docs references, dispatch, the
+#: ledger keys, pack verification, the threat catalogue's control paths, the release gate, the plan
+#: document and the supply audit) now skip themselves through `checkout.require_*()`, so the skip
+#: appears in the transcript instead of being hidden in this file - and `test_portability` fails if a
+#: ninth checkout-dependent test appears without one. The mechanism stays: a dead exclusion is worse
+#: than none, and the moment a module genuinely cannot skip itself, it belongs here with a reason.
+EXCLUDED: dict[str, str] = {}
 
 
 def discover_names() -> tuple[list[str], list[str]]:

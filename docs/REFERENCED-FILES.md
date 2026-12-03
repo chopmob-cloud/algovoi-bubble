@@ -82,3 +82,8 @@ never built.
 | `device.txt` | not built | named in an older enrolment note; no file of this name exists |
 | `library/left-out.json` | not built | described as an exclusion list in the library brief; never written |
 | `retired/DESTROYED-epoch1.txt` | not built | described as the epoch-1 destruction receipt; no file of this name exists |
+| `custody_demo.py` | on worker 8020 and 8021 at /opt/sats/custody_demo.py | worker-resident runtime file seen in `/opt/sats` during the Stage 1 survey; never part of this bundle |
+| `live_adversary.py` | on worker 8020 and 8021 at /opt/sats/live_adversary.py | worker-resident red-team driver seen in `/opt/sats`; never part of this bundle |
+| `live1.py` | on worker 8021 at /opt/sats/live1.py | worker-resident experiment seen in `/opt/sats` on AI2 only; never part of this bundle |
+| `live3.py` | on worker 8021 at /opt/sats/live3.py | worker-resident experiment seen in `/opt/sats` on AI2 only; never part of this bundle |
+| `merge_demo.py` | on worker 8021 at /opt/sats/merge_demo.py | worker-resident demo seen in `/opt/sats` on AI2 only; never part of this bundle |

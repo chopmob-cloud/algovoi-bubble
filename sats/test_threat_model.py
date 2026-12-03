@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import unittest
 
+import checkout  # noqa: E402
 import threat_model as T
 
 def _root() -> str:
@@ -132,6 +133,7 @@ class CoverageTests(unittest.TestCase):
             self.assertEqual(pct, 100, f"{asset} coverage is {pct}%")
 
 
+@unittest.skipUnless(checkout.HAVE_DISPATCH, checkout.NEEDS_DISPATCH)
 class ControlExistsTests(unittest.TestCase):
     def test_every_control_module_exists_on_disk(self) -> None:
         missing = T.unverified_modules(T.CATALOGUE, ROOT)

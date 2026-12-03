@@ -29,15 +29,22 @@ import unittest
 
 
 def _estate() -> str:
-    probe = os.getcwd()
-    for _ in range(6):
-        cand = os.path.join(probe, "sats")
+    """The directory this module's own code lives in - never a parent that merely looks like an estate.
+
+    Walking up from the cwd was a trap: with the edition copied to `/opt/sats/stage1`, the walk escaped
+    to `/opt/sats`, appended it to sys.path, and the next test module imported from the *parent* copy -
+    which discovery then rejected as "incorrectly imported". Staying local keeps one tree, one import.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (here, os.path.join(here, "sats")):
         if os.path.isfile(os.path.join(cand, "sats_seal.py")):
             return cand
-        probe = os.path.dirname(probe)
-    raise RuntimeError("cannot find the estate's sats/ directory")
+    return here
 
 
+import checkout  # noqa: E402
+
+checkout.require_keys()   # verifying a pack needs the shipped keys, which a worker does not carry
 sys.path.append(_estate())   # the job's own file must win the import
 
 import pack_verify as P   # noqa: E402

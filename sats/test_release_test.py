@@ -12,6 +12,9 @@ import sys
 import tempfile
 import unittest
 
+import checkout  # noqa: E402
+
+checkout.require_release_artefacts()   # hashes docs/ and MANIFEST.md
 import release_test as R
 
 PY = sys.executable

@@ -18,10 +18,18 @@ import textwrap
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT not in sys.path:
+# Only put the parent on sys.path if the parent is what we came for. Blind insertion made `/opt/sats`
+# win the import over the edition copied to `/opt/sats/stage1`, and discovery then rejected the parent's
+# copy of the next test module as "incorrectly imported".
+if os.path.isfile(os.path.join(ROOT, "dispatch.py")) and ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import dispatch  # noqa: E402
+import checkout  # noqa: E402
+
+try:                                    # dispatch.py lives one directory up, in the checkout
+    import dispatch  # noqa: E402
+except Exception:                       # a worker has no such file, and that is not a codec failure
+    dispatch = None
 
 
 def write(tmp, name, body):
@@ -32,6 +40,7 @@ def write(tmp, name, body):
     return path
 
 
+@unittest.skipUnless(dispatch is not None, checkout.NEEDS_DISPATCH)
 class RebindTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()

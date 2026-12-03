@@ -21,6 +21,10 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DOCS = os.path.join(ROOT, "docs")
+
+import checkout  # noqa: E402
+
+checkout.require_docs()   # a worker has no docs/, and that is not a codec failure
 REGISTRY = os.path.join(DOCS, "REFERENCED-FILES.md")
 
 # A python filename as written in prose, in backticks or bare.
