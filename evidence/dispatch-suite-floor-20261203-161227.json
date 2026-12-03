@@ -1,0 +1,27 @@
+{
+ "id": "suite-floor",
+ "lane": "gpt-oss:120b",
+ "workdir": "C:\\Users\\admin\\local\\dot239\\work\\suite-floor-20261203-161227",
+ "accept": "python -W ignore -m unittest test_suite_floor",
+ "verdict": "PASS",
+ "attempts": [
+  {
+   "n": 0,
+   "chat_rc": 0,
+   "chat_s": 11.1,
+   "reply_chars": 4747,
+   "reply_head": "file:suite_floor.py\n\"\"\"\nsuite_floor \u2013 server\u2011side suite floor policy.\n\nThe module defines the ordering of known suites and provides a thin policy wrapper\naround a suite selector.  The selector decides which suite to use based on the\nclient and server offers; the policy then checks that the chosen suite meets a\nminimum floor required by the operator.\n\nWhy a blank floor is refused\n----------------------------\nAn empty string is not a valid suite name.  Treating it as \u201cno floor\u201d would hide\nconfiguration errors \u2013 a typo that silently disables the floor would be\nindistinguishable from an intentiona",
+   "prompt_tokens": 2402,
+   "output_tokens": 1339,
+   "files_written": [
+    "suite_floor.py"
+   ],
+   "chat_tail": " If *floor* is ``None`` (no policy) \u2013 never raised.\n        If *floor* is an empty string or not in :data:`SUITE_ORDER`.\n\n    FloorError\n        If the selected suite ranks lower than the floor.\n\n    NoCommonSuite\n        Propagated from the default selector when there is no overlap.\n\n    Any exception raised by a custom *selector* propagates unchanged.\n    \"\"\"\n    # Validate floor before any selector work.\n    if floor is not None:\n        if not isinstance(floor, str) or floor == \"\":\n            raise ValueError(\"floor must be a non\u2011empty suite name or None\")\n        # Validation of known suite names.\n        if floor not in SUITE_ORDER:\n            raise ValueError(f\"unknown floor suite {floor!r}\")\n\n    # Choose selector.\n    if selector is None:\n        selector = _default_selector\n\n    # Perform selection.\n    selected = selector(client_suites, server_suites)\n\n    # If no floor policy, simply return the selector's answer.\n    if floor is None:\n        return selected\n\n    # Enforce floor.\n    sel_rank = rank(selected)\n    floor_rank = rank(floor)\n    if sel_rank < floor_rank:\n        raise FloorError(f\"selected suite {selected!r} is below floor {floor!r}\")\n    return selected\n",
+   "accept_rc": 0,
+   "accept_s": 0.2,
+   "accept_out": "................\n----------------------------------------------------------------------\nRan 16 tests in 0.001s\n\nOK\n"
+  }
+ ],
+ "wall_s": 11.3,
+ "finished_at": "2026-12-03T16:12:38+00:00"
+}

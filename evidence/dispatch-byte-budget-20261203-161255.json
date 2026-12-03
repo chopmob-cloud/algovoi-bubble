@@ -1,0 +1,27 @@
+{
+ "id": "byte-budget",
+ "lane": "gpt-oss:120b",
+ "workdir": "C:\\Users\\admin\\local\\dot239\\work\\byte-budget-20261203-161255",
+ "accept": "python -W ignore -m unittest test_byte_budget",
+ "verdict": "PASS",
+ "attempts": [
+  {
+   "n": 0,
+   "chat_rc": 0,
+   "chat_s": 12.5,
+   "reply_chars": 2444,
+   "reply_head": "```file:byte_budget.py\nimport struct\nfrom typing import Sequence\n\nclass LengthBudgetError(ValueError):\n    \"\"\"Raised when the encoded suite vector exceeds the allowed byte budget.\"\"\"\n    pass\n\ndef _validate_suite_name(name: str) -> None:\n    \"\"\"Validate a single suite name according to the module rules.\"\"\"\n    if not isinstance(name, str):\n        raise ValueError(\"suite name must be a string\")\n    if name == \"\":\n        raise ValueError(\"suite name must be non\u2011empty\")\n    if \",\" in name:\n        raise ValueError(\"suite name must not contain commas\")\n    # Individual name size limit (65\u202f535 by",
+   "prompt_tokens": 1924,
+   "output_tokens": 1500,
+   "files_written": [
+    "byte_budget.py"
+   ],
+   "chat_tail": "ites)\n    length = len(raw)\n    # struct.pack will raise if length does not fit in an unsigned 32\u2011bit int,\n    # but we pre\u2011check the budget limit elsewhere.\n    prefix = struct.pack(\">I\", length)\n    return prefix + raw\n\ndef enforce(suites: Sequence[str], *, max_bytes: int) -> bytes:\n    \"\"\"\n    Encode ``suites`` and ensure the resulting byte vector fits within ``max_bytes``.\n\n    Raises:\n        ValueError: if ``max_bytes`` is not a positive int (bool excluded),\n                    or exceeds the 2**31\u20111 limit.\n        LengthBudgetError: if the encoded vector is larger than ``max_bytes``.\n    \"\"\"\n    # Validate max_bytes argument.\n    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int):\n        raise ValueError(\"max_bytes must be a positive integer (bool not allowed)\")\n    if max_bytes <= 0:\n        raise ValueError(\"max_bytes must be a positive integer\")\n    if max_bytes > 2**31 - 1:\n        raise ValueError(\"max_bytes exceeds the maximum encodable length (2**31 - 1)\")\n\n    encoded = encoded_suites(suites)\n    size = len(encoded)\n    if size <= max_bytes:\n        return encoded\n    raise LengthBudgetError(f\"encoded suites size {size} exceeds budget {max_bytes}\")\n```",
+   "accept_rc": 0,
+   "accept_s": 0.2,
+   "accept_out": "................\n----------------------------------------------------------------------\nRan 16 tests in 0.001s\n\nOK\n"
+  }
+ ],
+ "wall_s": 12.7,
+ "finished_at": "2026-12-03T16:13:08+00:00"
+}
