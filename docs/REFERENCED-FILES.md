@@ -3,16 +3,21 @@
 Every `.py` filename cited in `docs/*.md` must resolve in this bundle. Where it does not, the
 reason is recorded here — by name, with where the file actually is. Silence is not an exception:
 `test_docs_references.py` accepts a cited name only if a file of that name exists somewhere in the
-bundle **or** this table carries a row for it, and it fails a row that nothing cites.
+bundle **or** this table carries a row for it, and it fails a row that nothing cites. The table also
+records non-`.py` files the docs cite (json, txt, log, pem); those rows are parsed and classified by
+the same gate.
 
     python -m unittest test_docs_references        # from sats/
 
-Measured 2026-12-02 over the bubble edition: **108** names cited in `docs/`, **404** basenames
-present in the tree, **31** cited names absent from the tree. Dispositions: **14 elsewhere on this
-host**, **1 quoted from a report**, **16 never built**.
+Measured 2026-12-03 over this tree: **132** `.py` names cited in `docs/`, **274** basenames present
+in the tree, **27** cited `.py` names absent from the tree. The table carries **56** rows — **34**
+`.py` and **22** other files. Dispositions: **28 elsewhere on this host**, **18 never built**,
+**5 on worker 8020/8021 under `/opt/`**, **4 key material never shipped**, **1 quoted from a report**.
 
-`elsewhere on this host` rows must name a path that exists — the gate checks `os.path.exists` on
-the path in the location column, so the disposition cannot rot into prose.
+`elsewhere on this host` rows name a path on the machine that wrote them. By default the gate
+checks their disposition, not their existence, so the suite runs on any host. On the machine that
+owns those paths, run with `SATS_VERIFY_FOREIGN=1` and the gate checks `os.path.exists` on them as
+well, so the disposition cannot rot into prose there.
 
 | file | where it lives | what it is |
 |---|---|---|
@@ -77,6 +82,8 @@ never built.
 | `assets/LICENCE-CC0.txt` | elsewhere on this host: `C:/Users/admin/local/ctf-maze/levels/_kit/assets/LICENCE-CC0.txt` | licence of the level kit assets |
 | `vendor/LICENCE-tween.txt` | elsewhere on this host: `C:/Users/admin/local/ctf-maze/levels/_kit/vendor/LICENCE-tween.txt` | licence of the vendored tween library |
 | `requirements.txt` | elsewhere on this host: `C:/Users/admin/local/ctf-maze/requirements.txt` | the only requirements file on this host belongs to the maze project |
+| `dot239/evidence/gameplay-audit.json` | elsewhere on this host: `C:/Bubble/christine-devnet-handover-2026-12-02/dot239/evidence/gameplay-audit.json` | the live gameplay audit the level roadmap is grounded in; previous edition's evidence, not part of the bubble bundle |
+| `level-topics.json` | elsewhere on this host: `C:/Bubble/christine-devnet-handover-2026-12-02/dot239/evidence/level-topics.json` | level topic inventory cited beside the gameplay audit; previous edition's evidence |
 | `challenge.json` | not built | named in an older level brief; no file of this name exists |
 | `device.txt` | not built | named in an older enrolment note; no file of this name exists |
 | `library/left-out.json` | not built | described as an exclusion list in the library brief; never written |
