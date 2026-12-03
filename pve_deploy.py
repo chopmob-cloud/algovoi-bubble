@@ -8,23 +8,36 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import time
 
 import pve
 
 WORKER = {"8020": "AI1", "8021": "AI2"}
 
 
-def guest(vmid: str, cmd: str, timeout: int = 300) -> tuple[int, str]:
+def guest(vmid: str, cmd: str, timeout: int = 300, retries: int = 1) -> tuple[int, str]:
+    """Run a command inside a worker through `qm guest exec`.
+
+    Retries once when the *transport* failed (no exit code came back), not when the command failed.
+    Both gate runs against 8021 returned rc=-1 with an empty transcript on the first attempt and
+    succeeded on an identical retry minutes later, so a single retry is the difference between a real
+    verdict and a flake that masquerades as one.
+    """
     node = WORKER[str(vmid)]
     enc = base64.b64encode(cmd.encode()).decode()
     wrapped = f"qm guest exec {vmid} -- /bin/sh -c 'printf %s {enc} | base64 -d | sh'"
-    r = pve.run(node, wrapped, timeout=timeout)
-    raw = r["out"].strip()
-    try:
-        d = json.loads(raw)
-        return int(d.get("exitcode", -1)), (d.get("out-data") or "") + (d.get("err-data") or "")
-    except Exception:
-        return r["rc"], raw + r["err"]
+    attempt = 0
+    while True:
+        r = pve.run(node, wrapped, timeout=timeout)
+        raw = r["out"].strip()
+        try:
+            d = json.loads(raw)
+            return int(d.get("exitcode", -1)), (d.get("out-data") or "") + (d.get("err-data") or "")
+        except Exception:
+            if attempt >= retries:
+                return r["rc"], raw + r["err"]
+            attempt += 1
+            time.sleep(3)
 
 
 def put(vmid: str, data: bytes, remote: str, mode: str = "644") -> int:

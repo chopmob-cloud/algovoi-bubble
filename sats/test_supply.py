@@ -74,13 +74,22 @@ class LockTests(unittest.TestCase):
         self.assertTrue(report["ok"], report)
 
     def test_a_host_only_dependency_is_named_rather_than_left_unpinned(self):
-        """`pve_deploy` only exists on the Proxmox host. Naming it is honest; hiding it is not."""
+        """`proxmox_connectivity` lives in hermes-christine-mcp and has no version to pin.
+
+        Naming it in HOST_PROVIDED is honest; the allowance is data, and `host_provided` in the report
+        must be exactly what it names.
+        """
         report = S.audit(lock_path=LOCK, root=ROOT)
         self.assertIn("host_provided", report)
-        self.assertIn("pve_deploy", S.HOST_PROVIDED)
-        self.assertNotIn("pve_deploy", report["unpinned"])
-        for name in report["host_provided"]:
-            self.assertIn(name, S.HOST_PROVIDED, "host_provided must be a declared allowance")
+        self.assertEqual(report["host_provided"], sorted(S.HOST_PROVIDED),
+                         "the report's allowance must be the declared allowance, nothing wider")
+        self.assertNotIn("proxmox_connectivity", report["unpinned"])
+
+    def test_the_transport_is_no_longer_host_provided(self):
+        """pve_deploy.py was restored into this tree, so exempting it would hide a real import."""
+        self.assertNotIn("pve_deploy", S.HOST_PROVIDED)
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "pve_deploy.py")),
+                        "if it leaves the tree again, the allowance has to come back deliberately")
 
 
 class ImportCoverageTests(unittest.TestCase):

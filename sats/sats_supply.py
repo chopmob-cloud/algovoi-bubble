@@ -6,7 +6,7 @@ import sys
 import importlib.metadata
 from importlib.metadata import PackageNotFoundError
 
-HOST_PROVIDED = ("pve_deploy",)
+HOST_PROVIDED = ("proxmox_connectivity",)
 
 
 def parse_lock(path):
