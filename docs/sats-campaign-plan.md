@@ -59,7 +59,8 @@ was run and its count; every "PARTIAL" names what the gate does **not** cover. 8
 | T14 operational exposure | **DONE** | `test_ops.py` 10/10 + `ops_audit.py`: no listener, no key material, no dynamic exec in the tree; each is proven by planting the defect and seeing it caught, plus `test_real_tree_if_present` against this tree |
 | T6 known-answer tests | **PARTIAL** | `test_sats_kat.py` 7/7 pins **the sats surface** (canon, shard commitment) with negative controls. The primitive vectors the matrix asks for — HKDF-SHA256, SHA-256/512, AES-256-GCM, ML-KEM/ML-DSA from the standards — are **not** pinned in-tree, so an upgraded `cryptography` could still change what signs without a red gate |
 | T3 differential parser | **DONE** (2026-12-02) | `test_refparse.py` 7/7. `sats_refparse.py` (206 lines, written from the format with `memoryview` and its own bounds) must not import the codec — enforced by AST over the module *and* over `parse()` alone, which also bars a dynamic `__import__`. Over 5 000 seeded 1–3 byte mutations of the pinned set: 3 787 accepted by both with equal fields, 1 213 refused by both, **0 one-sided verdicts, 0 field mismatches**. A 4 GiB length prefix refused. Worker `gpt-oss:120b`; first job failed because its bookkeeping counted differing exception *classes* as disagreement (both sides had refused), corrected spec, 1 attempt, 21.6 s |
-| T4, T8, T9, T10, T11 | **NOT BUILT** | no `test_state.py`, `test_downgrade.py`, `bench_timing.py`, `test_supply.py`, `redteam_<model>.py` on disk. T11's model-diverse half in particular: `test_redteam.py` runs the attacks in-process, not through `phi3` and `bonsai-2:9b` as the matrix states. T4 is the one that needs a decision before a build: there is no session object in the tree to script, only `ReplayWindow` and `IdempotencyStore` |
+| T4, T9, T10, T11 | **NOT BUILT** | no `test_state.py`, `bench_timing.py`, `test_supply.py`, `redteam_<model>.py` on disk. T11's model-diverse half in particular: `test_redteam.py` runs the attacks in-process, not through `phi3` and `bonsai-2:9b` as the matrix states. T4 is the one that needs a decision before a build: there is no session object in the tree to script, only `ReplayWindow` and `IdempotencyStore` |
+| T8 downgrade | **DONE** (2026-12-02) | `test_downgrade.py` 9/9, and **no code change was needed** — this tranche was a proof, not a fix. Selection: only a suite both sides offered can be chosen; no overlap raises `DowngradeError` instead of defaulting; nine near-miss strings (`SATS/1`, `sats/1 `, `sats/1\u00a0`, `sats/1-legacy`, …) all fail to match `sats/1`. Binding: the suite vector is inside the transcript, so stripping the strong suite from a real hello makes the server negotiate the weak one and the *original* client reject its confirm with `AuthError`, while the unstripped handshake completes (positive control). Both halves were proved to have teeth: removing `ch_blob` from the transcript turns the gate red, and case-folding `select_suite` turns `test_matching_is_exact` red. Residual recorded as **T40**: the client's order decides, and there is no server-side floor |
 | T5 resource bounds | **DONE** (2026-12-02) | `test_bounds.py` 7/7 + `test_limits.py` 14/14. Three wire cases already held and are now proven rather than assumed: a 4 GiB length prefix is refused before slicing (0.01 ms), a payload over 1 MiB is refused on its declared length (0.3 ms), 100-deep nesting is opaque so depth costs nothing (0.05 ms). The fourth did **not** hold: `server_hello` accepted a hello naming 10 000 suites (2 ms of parse work an unauthenticated peer chose). Fixed by `MAX_SUITES = 32` refused in `client_hello` and `_parse_client_hello` before key generation, gate red first (3 failures), worker `gpt-oss:120b` on .239, 1 attempt, 40.8 s |
 | T2 wire conformance | **DONE** (2026-12-02) | `test_vectors.py` 9/9. Eight pinned envelopes (empty payload, 1-byte, 4096-byte, 1-byte sig, 8192-byte sig, seq 0, seq 2^64-1, suite 1/32 chars) each still decode to the fields they were pinned for and re-encode to the same bytes; 200 generated envelopes round-trip byte-exact; **12 951 single-bit mutations, 0 keep the original fields**; truncations and a version byte of 2 refused. Worker `gpt-oss:120b`, 1 attempt, 28.7 s, after a first job that failed on my own spec error (I told it the codec accepts non-16-byte txn_ids; it does not) |
 
@@ -73,13 +74,13 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
 
 ### Next, in this order
 
-1. **T8 downgrade** — buildable now, no decision needed: `select_suite` already raises `DowngradeError`,
-   so the gate is a matrix of offers and the property that a peer can never obtain a suite it did not
-   offer, nor one below the strongest both sides hold, nor a silent fallback after an error.
-2. **T4 state machine** — needs a decision before a build. The matrix asks for out-of-order finish,
+1. **T4 state machine** — needs a decision before a build. The matrix asks for out-of-order finish,
    duplicate finish, stale session and concurrent sessions, but the tree has no session object to
    script: only `ReplayWindow(capacity)` and `IdempotencyStore`. Either T4 gates those two objects and
    drops the session language, or a session type is designed first. I would gate the two objects.
+2. **T9, T10 bench and supply** — `bench_timing.py` and `test_supply.py` do not exist; both are
+   buildable now and need no decision. Supply in particular: a signed-off dependency set with hashes
+   is the honest stand-in for the missing T6 KATs.
 3. **T11 model-diverse red team** — blocked on models, not effort: only `gpt-oss:120b` answers on
    .239:11434 today, so `phi3` and `bonsai-2:9b` are not there to run the 10 attacks through.
 4. **T6 primitive vectors** — blocked on vendoring: standards vectors for HKDF/SHA/GCM have to be
@@ -87,6 +88,8 @@ now carries the command that proves it, and a row that cannot name one is `NOT B
    exposes seeding. Until then, pin the dependency version and hash rather than pretend a KAT exists.
 5. **T5 residual** — the suite cap bounds the count, not the bytes; a byte budget on the suite vector
    is the next tightening if hellos ever cross a network.
+6. **T40 residual** — no minimum accepted suite. A policy floor is a product decision (which suites
+   may be refused outright), so it stays a row until someone sets one.
 
 Note on T13: the first gate hardcoded function names the model did not have to use; the gate now
 resolves attacks through `ATTACKS`, which is the contract that actually matters.

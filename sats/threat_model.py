@@ -241,6 +241,16 @@ CATALOGUE = [
            "only caught where one side refuses or the re-encoding differs; and the independent parser is independent "
            "structurally - it cannot import the codec - not provably blind to it, so a shared misreading of the format "
            "would agree with itself"),
+    Threat("T40", "A peer chooses a weaker suite than the one it meant to offer", "S",
+           "confidentiality", "C1_ciphertext",
+           "a client hello edited on the wire so the strong suite is no longer in the vector",
+           "selection returns only a suite both sides offered and matches exactly (no case folding, no trimming), and "
+           "the suite vector is inside the transcript, so stripping it changes the key schedule and the original "
+           "client rejects the server's confirm (proved by stripping a real hello and watching AuthError)",
+           "sats_core.py", "sats/test_downgrade.py",
+           "the client's own preference order decides between suites both sides hold, and the server enforces no "
+           "floor: a client that lists a weak suite first gets it. Only a minimum-accepted-suite policy would stop "
+           "that, and none is defined"),
 ]
 
 

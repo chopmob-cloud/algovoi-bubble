@@ -41,6 +41,7 @@ the artefact that would close it.
 | T37 | T | evidence | S1_lane | a lane's module rebinds the stdlib at import, so every later check reads its version | the dispatcher parses a written module before accepting it and refuses a module-level write into an imported stdlib module |
 | T38 | D | availability | C2_host | a peer names an unbounded number of suites and the server parses every one | `client_hello` and `_parse_client_hello` refuse more than `MAX_SUITES` (32) before generating keys or parsing further |
 | T39 | T | evidence | C1_ciphertext | two blobs mean the same decision, so a signature covers one and not the other | one encoding: same fields give identical bytes, every pinned blob re-encodes to itself, 12 951 single-bit mutants keep no original fields |
+| T40 | S | confidentiality | C1_ciphertext | a peer chooses a weaker suite than the one it meant to offer | selection is exact and both-sided, the suite vector rides in the transcript, and a stripped hello makes the original client reject the server's confirm |
 
 Each row's residual is preserved in the module — the gate refuses "none", a label, a sentence under
 five words, or boilerplate.
