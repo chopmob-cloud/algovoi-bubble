@@ -251,6 +251,17 @@ CATALOGUE = [
            "the client's own preference order decides between suites both sides hold, and the server enforces no "
            "floor: a client that lists a weak suite first gets it. Only a minimum-accepted-suite policy would stop "
            "that, and none is defined"),
+    Threat("T41", "A dependency is upgraded on the host under a green suite", "T", "release", "C2_host",
+           "a dependency is upgraded or replaced on the host, and the suite still passes because it tests "
+           "whatever happens to be installed",
+           "sats/requirements.lock is parsed and audited: every third-party import in the tree is pinned, every "
+           "pin carries at least one hash, and the installed version must equal the locked version, or the audit "
+           "exits non-zero (three tamper cases prove it reports a wrong version, a hashless entry and an "
+           "undeclared import)",
+           "sats_supply.py", "test_supply.py",
+           "the wheel hashes are pip's, not re-verified here: nothing hashes the installed files against the "
+           "lock, so a hand-edited site-packages still passes. Only installing through `pip --require-hashes` "
+           "closes that"),
 ]
 
 

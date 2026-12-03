@@ -21,7 +21,17 @@ import pathlib
 import subprocess
 import sys
 
-import pve_deploy as D
+try:  # drives the Proxmox host; absent from the SATS tree itself
+    import pve_deploy as D
+except ModuleNotFoundError:  # pragma: no cover - exercised by the deploy path only
+    D = None
+
+
+def _deploy():
+    if D is None:
+        raise SystemExit("pve_deploy is not installed: campaign.py drives VMs %s from the Proxmox host"
+                         % (", ".join(WORKERS),))
+    return D
 
 WORKERS = ("8020", "8021")
 REMOTE = "/opt/sats"
@@ -43,11 +53,11 @@ def cmd_deploy(files: list[str]) -> int:
         data = p.read_bytes()
         want = sha(data)
         for w in WORKERS:
-            rc = D.put(w, data, f"{REMOTE}/{p.name}")
+            rc = _deploy().put(w, data, f"{REMOTE}/{p.name}")
             if rc != 0:
                 bad.append((f, w, "push refused"))
                 continue
-            _, out = D.guest(w, f"sha256sum {REMOTE}/{p.name} | cut -d' ' -f1")
+            _, out = _deploy().guest(w, f"sha256sum {REMOTE}/{p.name} | cut -d' ' -f1")
             got = out.strip().splitlines()[-1] if out.strip() else ""
             ok = got == want
             print(f"{'ok' if ok else 'MISMATCH'}  {p.name:<22} {w}  {got[:16] or '(none)'}")
@@ -64,7 +74,7 @@ def cmd_gate(stage: str, command: str) -> int:
     LOGS.mkdir(parents=True, exist_ok=True)
     summary = {}
     for w in WORKERS:
-        rc, out = D.guest(w, command, timeout=1800)
+        rc, out = _deploy().guest(w, command, timeout=1800)
         path = LOGS / f"repro-{stage}-{w}.log"
         if out:
             path.write_text(out, encoding="utf-8")

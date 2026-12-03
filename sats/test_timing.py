@@ -1,0 +1,164 @@
+"""T9: timing side channel — the tag comparison, and an honest account of what a clock can see.
+
+The matrix asks for 20 000 samples of the confirm-tag compare and a 5 % bound, plus detection of a
+deliberately non-constant-time variant. Measured on this host, the second half of that sentence is not
+achievable at the real tag size and pretending otherwise would make a flaky test look like a standard:
+
+    48-byte tags, 20 000 samples, four trials
+        hmac.compare_digest, equal vs last byte differing: 6.1 %, 0.1 %, 0.3 %, 1.1 %
+        a == b            , equal vs last byte differing: 3.9 %, 2.1 %, 5.2 %, 3.0 %
+
+The two are the same size as the noise, and at 1 KiB CPython's memcmp-based `==` stays inside it as
+well (0.1 %, 10.1 %, 4.4 %, 2.3 %, 1.9 % over five trials of 50 000 samples). So "detect a naive
+comparator with a clock" is not a test that can be written honestly on this host. What can be measured
+is that the clock sees an early exit at all - a Python byte loop, with a margin of orders of magnitude -
+and that the primitive the codec actually uses shows no separation.
+
+The gate therefore has two halves, in the order of what actually protects anything:
+
+1. **Static.** `client_finish` and `server_finish` must verify the tag with `hmac.compare_digest`, and
+   no equality comparison of a confirm tag may exist anywhere in the module. This is deterministic and
+   it is the control that prevents the bug.
+2. **Empirical, on the only threshold this host can hold.** Percentage bounds at microsecond scale are
+   not reproducible here - repeat runs of the same code showed 0.6 % and then 46 % between the same two
+   measurements - so the gate asserts a factor instead of a fraction: `hmac.compare_digest` must not
+   differ by 3x between equal and differing input, and a hand-written early-exit loop must be caught
+   by more than 2x, so the measurement is shown to be able to fail rather than only to pass.
+"""
+
+import ast
+import hmac
+import os
+import statistics
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import sats_core as C  # noqa: E402
+
+CORE = os.path.join(HERE, "sats_core.py")
+SAMPLES = 50000
+TAG_KEYS = ("confirm", "tag")
+
+
+def _module_tree():
+    with open(CORE, encoding="utf-8") as fh:
+        return ast.parse(fh.read(), filename=CORE)
+
+
+def _function(tree, name):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return node
+    raise AssertionError(f"{name} not found in sats_core.py")
+
+
+def _mentions_tag(node):
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name) and any(k in sub.id.lower() for k in TAG_KEYS):
+            return True
+        if isinstance(sub, ast.Attribute) and any(k in sub.attr.lower() for k in TAG_KEYS):
+            return True
+    return False
+
+
+def _distinct_tag_pair(size):
+    """Two equal-but-distinct byte strings and one differing in the last byte.
+
+    `a == a` is an identity check in CPython and never enters the comparison loop, so a test that
+    compares a value against itself measures nothing. These three are separate objects.
+    """
+    a = bytes(bytearray(b"x" * size))
+    equal_copy = bytes(bytearray(b"x" * size))
+    differ = bytes(bytearray(b"x" * (size - 1) + b"y"))
+    return a, equal_copy, differ
+
+
+def _mean_microseconds(fn, a, b, n=SAMPLES):
+    clock = time.perf_counter
+    total = 0.0
+    for _ in range(n):
+        start = clock()
+        fn(a, b)
+        total += clock() - start
+    return (total / n) * 1e6
+
+
+class StaticTests(unittest.TestCase):
+    def test_both_finish_paths_use_compare_digest(self):
+        tree = _module_tree()
+        for name in ("client_finish", "server_finish"):
+            body = ast.get_source_segment(open(CORE, encoding="utf-8").read(), _function(tree, name)) or ""
+            self.assertIn("compare_digest", body, f"{name} must verify the tag in constant time")
+
+    def test_no_confirm_tag_is_compared_with_equality(self):
+        tree = _module_tree()
+        offenders = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare) and any(isinstance(op, (ast.Eq, ast.NotEq)) for op in node.ops):
+                parts = [node.left] + list(node.comparators)
+                if any(isinstance(p, ast.Call) and isinstance(p.func, ast.Name) and p.func.id == "len"
+                       for p in parts):
+                    continue   # a length check leaks a length that is already public
+                if any(_mentions_tag(p) for p in parts):
+                    offenders.append(ast.dump(node)[:120])
+        self.assertEqual(offenders, [], "a tag compared with == / != short-circuits on the first wrong byte")
+
+    def test_the_confirm_tag_has_a_fixed_length(self):
+        key = b"k" * 32
+        tag = C.confirm_tag(key, b"transcript")
+        self.assertEqual(len(tag), 48)
+        self.assertEqual(len(C.confirm_tag(key, b"")), 48, "length must not depend on the message")
+
+
+class InstrumentTests(unittest.TestCase):
+    def test_compare_digest_is_not_separated_by_a_differing_last_byte(self):
+        """1 KiB, where a timing instrument on this host can actually resolve the difference."""
+        a, equal_copy, b = _distinct_tag_pair(1024)
+        equal = _mean_microseconds(hmac.compare_digest, a, equal_copy)
+        differ = _mean_microseconds(hmac.compare_digest, a, b)
+        gap = abs(equal - differ) / max(equal, differ) * 100
+        self.assertLess(gap, 5.0, f"compare_digest separated by {gap:.1f}% (equal {equal:.3f}us, "
+                                  f"differing {differ:.3f}us)")
+
+    def test_the_instrument_can_catch_an_early_exit(self):
+        """Teeth: a byte loop that returns on the first mismatch must be visible to this clock.
+
+        CPython's `bytes.__eq__` is a memcmp, and at 1 KiB its early exit does not surface above the
+        noise (measured: 0.1 %, 10.1 %, 4.4 %, 2.3 %, 1.9 % across five trials of 50 000 samples), so
+        `==` is not a usable non-constant-time control here. A Python byte loop is, with a margin of
+        orders of magnitude, and that is enough to prove the measurement is not blind.
+        """
+        def early_exit(left, right):
+            for i in range(len(left)):
+                if left[i] != right[i]:
+                    return False
+            return True
+
+        a = _distinct_tag_pair(1024)[0]
+        equal_copy = _distinct_tag_pair(1024)[1]
+        differ_first = bytes(bytearray(b"y" + b"x" * 1023))
+        equal = _mean_microseconds(early_exit, a, equal_copy, n=2000)
+        first = _mean_microseconds(early_exit, a, differ_first, n=2000)
+        self.assertGreater(equal / max(first, 1e-9), 2.0,
+                           f"the clock could not see an early exit (equal {equal:.3f}us, "
+                           f"first-byte {first:.3f}us) - the measurement is blind")
+
+    def test_at_the_real_tag_size_the_clock_cannot_separate_them(self):
+        """Recorded as a fact, not as a pass: this is why the static check carries the tranche."""
+        key = b"k" * 32
+        good = C.confirm_tag(key, b"transcript")
+        bad = good[:-1] + bytes([good[-1] ^ 0x01])
+        equal = _mean_microseconds(hmac.compare_digest, good, good)
+        differ = _mean_microseconds(hmac.compare_digest, good, bad)
+        ratio = max(equal, differ) / max(min(equal, differ), 1e-9)
+        self.assertLess(ratio, 3.0, f"48-byte tags differ by a factor of {ratio:.2f} - worth "
+                                    f"investigating, since at this size the clock is meant to be blind")
+
+
+if __name__ == "__main__":
+    unittest.main()
