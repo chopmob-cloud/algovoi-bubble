@@ -9,13 +9,21 @@ What is asserted instead:
 - the arithmetic is coherent: seal+open round-trips, AEAD overhead is the documented 28 bytes, a
   header is under 512 bytes, and the ratchet scales linearly in the number of steps;
 - the run is bounded, so the suite cannot hang on someone's slow disk.
+
+The linear-scaling requirement is not ours: `jobs/campaign/bench-bubble.md` line 31 states "the ratchet
+must show linear scaling: 4x the steps costs roughly 4x, and the harness must not fake it by caching",
+and line 6 defines `ratchet_cost(steps)` as the seconds to derive era `steps` from a fresh seed. Both
+are asserted here, one by measurement and one by counting the work, because a timing ratio alone can
+be argued away as machine noise while a call count cannot.
 """
 
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 import bench_bubble as B
+import bubble_life
 
 REQUIRED = {"host", "python", "ops", "ratchet", "sizes", "bounded"}
 OPS = {"seal_per_s", "open_per_s", "ratchet_per_s", "aead_mb_per_s"}
@@ -59,19 +67,33 @@ class CoherenceTests(unittest.TestCase):
     def test_the_ratchet_cost_grows_with_depth_and_stays_bounded(self) -> None:
         """Depth must cost more, and deriving a deep era must stay inside a usable budget.
 
-        This deliberately does not assert a tight linear ratio: measured on this host, 200 steps cost
-        0.14 s and 800 steps cost 2.3 s, which is superlinear even though the loop is plain HKDF. A
-        gate that demanded linearity would fail on a busy machine and teach us to ignore the suite.
-        The measurement is reported instead; the *finding* is that deep eras are expensive and must be
-        advanced statefully rather than re-derived from the seed.
+        The ratio is asserted inside the band the job spec requires, not merely reported. The band is
+        wide enough to survive a busy host and narrow enough to reject quadratic work: 4x the depth
+        costs 4x when linear and 16x when every era is re-derived from the seed. The superlinearity
+        previously observed here was structural, not machine noise: `ratchet_cost` derived every era
+        1..n, so it performed n(n-1)/2 ratchet steps instead of n-1.
         """
         single = B.ratchet_cost(200)
         quad = B.ratchet_cost(800)
         self.assertGreater(quad, single, "more steps must cost more")
         self.assertLess(quad, 15.0, f"deriving 800 eras took {quad:.1f}s, which is not usable")
         ratio = quad / single
-        self.assertGreater(ratio, 1.5, f"ratio {ratio:.1f} suggests the work was skipped")
-        self.assertLess(ratio, 40.0, f"ratio {ratio:.1f} suggests pathological scaling")
+        lo, hi = B.LINEAR_BAND
+        self.assertGreater(ratio, lo, f"ratio {ratio:.2f} suggests the work was skipped")
+        self.assertLess(ratio, hi, f"ratio {ratio:.2f} is not the linear scaling the spec requires")
+
+    def test_ratchet_cost_derives_only_the_era_it_was_asked_for(self) -> None:
+        """The work count, which no amount of machine noise can explain away.
+
+        `key_at(seed, n)` walks n-1 ratchet steps. Deriving every era 1..n instead performs
+        n(n-1)/2 of them, which is the quadratic signature the timing ratio only hints at.
+        """
+        for n in (200, 800):
+            with mock.patch.object(bubble_life, "ratchet", wraps=bubble_life.ratchet) as spy:
+                B.ratchet_cost(n)
+            self.assertEqual(spy.call_count, n - 1,
+                             f"ratchet_cost({n}) performed {spy.call_count} ratchet steps, "
+                             f"expected {n - 1}; {n * (n - 1) // 2} would mean every era was re-derived")
 
     def test_the_ratchet_reports_per_step_cost(self) -> None:
         self.assertGreater(self.r["ratchet"]["per_step_us"], 0)
@@ -79,6 +101,22 @@ class CoherenceTests(unittest.TestCase):
     def test_the_report_exposes_the_scaling_ratio(self) -> None:
         """If deep eras are expensive, the operator must be able to see it in the report."""
         self.assertGreater(self.r["ratchet"].get("scaling_ratio", 0), 0)
+
+    def test_the_scaling_ratio_is_inside_the_band_the_suite_asserts(self) -> None:
+        """The published number and the asserted property must be the same property."""
+        lo, hi = B.LINEAR_BAND
+        self.assertTrue(lo < self.r["ratchet"]["scaling_ratio"] < hi,
+                        f"reported scaling_ratio {self.r['ratchet']['scaling_ratio']} "
+                        f"is outside the asserted band {B.LINEAR_BAND}")
+
+    def test_the_aead_throughput_is_averaged_over_more_than_one_seal(self) -> None:
+        """A single cold 1 MiB seal is a latency sample, not a throughput figure.
+
+        The 4 KiB rate loop implies more MB/s than one cold 1 MiB seal reports, which is backwards
+        for a bulk metric and is the tell that n=1 was measuring first-touch cost.
+        """
+        self.assertGreater(self.r["samples"]["aead"], 1,
+                           "aead_mb_per_s must be averaged over repeated seals")
 
     def test_the_run_is_bounded(self) -> None:
         self.assertTrue(self.r["bounded"], "the harness must declare its own time bound")

@@ -78,14 +78,26 @@ def _distinct_tag_pair(size):
     return a, equal_copy, differ
 
 
-def _mean_microseconds(fn, a, b, n=SAMPLES):
+def _mean_microseconds(fn, a, b, n=SAMPLES, blocks=5):
+    """Median of `blocks` independent means, each over `n` calls.
+
+    A single mean over one block lets one scheduler interruption decide the result:
+    a 1 ms hiccup inside a ~26 ms window shifts a 0.5 us measurement by about 4%,
+    which is the whole budget of the 5% bound below. Three consecutive gate runs on
+    2026-12-04 failed that way (12.8%, 5.4%, 5.6%) while a quiet window measured at
+    most 4.49%. The median rejects a spiked block; it does not relax the bound, and
+    `test_the_instrument_still_sees_a_real_early_exit` proves it is not blind.
+    """
     clock = time.perf_counter
-    total = 0.0
-    for _ in range(n):
-        start = clock()
-        fn(a, b)
-        total += clock() - start
-    return (total / n) * 1e6
+    per_block = []
+    for _ in range(blocks):
+        total = 0.0
+        for _ in range(n):
+            start = clock()
+            fn(a, b)
+            total += clock() - start
+        per_block.append((total / n) * 1e6)
+    return statistics.median(per_block)
 
 
 class StaticTests(unittest.TestCase):
@@ -158,6 +170,82 @@ class InstrumentTests(unittest.TestCase):
         ratio = max(equal, differ) / max(min(equal, differ), 1e-9)
         self.assertLess(ratio, 3.0, f"48-byte tags differ by a factor of {ratio:.2f} - worth "
                                     f"investigating, since at this size the clock is meant to be blind")
+
+
+class InstrumentRobustnessTests(unittest.TestCase):
+    """The clock must reject a single interrupted sampling block.
+
+    Three consecutive clean-room gate runs on 2026-12-04 failed the 5% bound below
+    with gaps of 12.8%, 5.4% and 5.6%, while a quiet window on the same host measured
+    a maximum of 4.49% across 12 trials. The mechanism is arithmetic: one scheduler
+    interruption inside a ~26 ms sampling window adds ~1 ms to a total spread over
+    50 000 calls, about 20 ns per call, about 4% of a 0.5 us operation. Averaging a
+    single block lets one hiccup decide the result; the median of several blocks
+    does not.
+    """
+
+    def test_one_scheduling_hiccup_does_not_move_the_measurement(self):
+        """Deterministic: a fake clock with a known per-call cost and one 1 ms hiccup.
+
+        No wall-clock noise enters this assertion, so it distinguishes the two
+        instruments exactly: a single mean reports 1.0 us, the median reports 0.5 us.
+        """
+        from unittest import mock
+
+        step = 0.5e-6          # each clock invocation advances half a microsecond
+
+        def fresh_clock():
+            state = {"n": 0, "t": 0.0, "offset": 0.0}
+
+            def hiccup_clock():
+                state["n"] += 1
+                if state["n"] == 100:
+                    state["offset"] = 0.001   # one 1 ms interruption, permanent thereafter
+                state["t"] += step
+                return state["t"] + state["offset"]
+
+            return hiccup_clock
+
+        def noop(left, right):
+            return True
+
+        a = b"x" * 1024
+        # Each instrument gets its own fresh clock: the hiccup must land inside the
+        # measured window for both, or the comparison is not like for like.
+        with mock.patch.object(time, "perf_counter", fresh_clock()):
+            got = _mean_microseconds(noop, a, a, n=2000)
+        with mock.patch.object(time, "perf_counter", fresh_clock()):
+            one = _mean_microseconds(noop, a, a, n=2000, blocks=1)
+        # start->end is one clock invocation, so the true cost is exactly `step`.
+        self.assertAlmostEqual(
+            got, step * 1e6, places=6,
+            msg=f"a single 1 ms interruption moved the measurement to {got:.4f}us "
+                f"against a true cost of {step * 1e6:.4f}us; the instrument averages "
+                f"one block and lets one hiccup decide the result",
+        )
+        # Both halves of the docstring's claim are asserted here, not just in prose:
+        # the single-mean instrument absorbs the whole hiccup, the median rejects it.
+        self.assertAlmostEqual(
+            one, step * 1e6 + 0.5, places=6,
+            msg=f"the single-mean instrument should report {step * 1e6 + 0.5:.4f}us "
+                f"(true cost plus the 1 ms spread over 2000 calls), got {one:.4f}us",
+        )
+
+    def test_the_instrument_still_sees_a_real_early_exit(self):
+        """Teeth for the robustness change: rejecting noise must not blind the clock."""
+        def early_exit(left, right):
+            for i in range(len(left)):
+                if left[i] != right[i]:
+                    return False
+            return True
+
+        a, equal_copy, _ = _distinct_tag_pair(1024)
+        differ_first = bytes(bytearray(b"y" + b"x" * 1023))
+        equal = _mean_microseconds(early_exit, a, equal_copy, n=2000)
+        first = _mean_microseconds(early_exit, a, differ_first, n=2000)
+        self.assertGreater(equal / max(first, 1e-9), 2.0,
+                           f"the robust instrument cannot see an early exit "
+                           f"(equal {equal:.3f}us, first-byte {first:.3f}us)")
 
 
 if __name__ == "__main__":

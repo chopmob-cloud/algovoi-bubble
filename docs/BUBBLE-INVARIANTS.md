@@ -62,13 +62,16 @@ different keys and cannot merge`, and no output directory was created.
 
 ## I6 — The envelope evolves; it is not a fixed algorithm
 
-Each era's key comes from a ratchet, and the ratchet cost is measured rather than assumed: 200
-generations in 0.14 s, 800 in 2.3 s (super-linear, inside the 15 s budget). Evolution is what keeps the
-design a living envelope instead of a static scheme whose compromise is permanent.
+Each era's key comes from a ratchet, and the ratchet cost is measured rather than assumed. Deriving
+era 200 from a fresh seed is 199 ratchet operations: the committed run in
+`evidence/bench-bubble-20261204.json` records 3.9865 µs per step and a scaling ratio of 4.13 for 4x
+the depth, inside the asserted band (2.5, 6.5). Evolution is what keeps the design a living envelope
+instead of a static scheme whose compromise is permanent.
 
 * Enforced: `bubble_life.ratchet` / `key_at` / `advance`.
-* Checked: `bench_bubble` records the numbers; the suite asserts the bound, not a machine-specific
-  timing.
+* Checked: `bench_bubble` records the numbers; `test_bench_bubble` asserts the linear band and the
+  exact work count, not a machine-specific timing. `test_benchmarks_doc` asserts that the figures
+  quoted in `docs/BENCHMARKS.md` still equal that JSON.
 
 ## I7 — Evidence, not confidence
 
@@ -77,7 +80,7 @@ directory, start and end timestamps, exit code and an explicit `quiet` flag; an 
 transcript is refused at seal time.
 
 * Enforced: `gate_run.run_gate`, `sats_seal.add_stage`, `pack_verify` (`EMPTY_FILE`, `REPRO_UNHASHED`).
-* Checked: `test_gate_run` (20 tests), `test_pack_verify` (23 tests), and the live errata in
+* Checked: `test_gate_run` (20 tests), `test_pack_verify` (32 tests), and the live errata in
   `archive/2026-12-01-errata/PACK-ERRATA.md`.
 
 ## I8 — Do not collapse bubble into the standard model

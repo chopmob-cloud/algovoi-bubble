@@ -7,33 +7,47 @@ from typing import Dict, Any
 import bubble_life
 import bubble_header
 
+# The scaling band the job spec requires: jobs/campaign/bench-bubble.md line 31, "4x the steps costs
+# roughly 4x". Wide enough to survive a busy host, narrow enough to reject quadratic work (16x).
+# Exported so the suite asserts the same band the published document quotes.
+LINEAR_BAND = (2.5, 6.5)
+
 # ----------------------------------------------------------------------
 # Helper: measure how many operations per second can be performed.
 # ----------------------------------------------------------------------
-def _measure_ops(func, *args, target_seconds: float = 0.2, **kwargs) -> float:
+def _measure_ops(func, *args, target_seconds: float = 0.2, **kwargs):
     """Run *func* repeatedly until at least *target_seconds* have elapsed.
-    Return the number of operations per second."""
+
+    Return (operations per second, sample count, last result). The count is reported so a reader can
+    tell an averaged rate from a single cold sample, which is not a throughput measurement.
+    """
     count = 0
+    last: Any = None
     start = time.perf_counter()
     elapsed = 0.0
     while elapsed < target_seconds:
-        func(*args, **kwargs)
+        last = func(*args, **kwargs)
         count += 1
         elapsed = time.perf_counter() - start
     # Guard against division by zero (should never happen)
-    return count / elapsed if elapsed > 0 else 0.0
+    return (count / elapsed if elapsed > 0 else 0.0), count, last
 
 # ----------------------------------------------------------------------
 # Ratchet cost measurement
 # ----------------------------------------------------------------------
 def ratchet_cost(steps: int) -> float:
-    """Return the time (in seconds) required to derive *steps* keys from a fresh seed.
-    Derivation starts at epoch 1 (the first valid epoch)."""
+    """Seconds to derive era *steps* from a fresh seed (jobs/campaign/bench-bubble.md line 6).
+
+    One `key_at` call, so the cost is linear in *steps* and the harness performs exactly steps-1
+    ratchet operations. Deriving every era 1..steps instead performs steps(steps-1)/2 of them: that
+    measures repeated random access from the seed, not the ratchet, and it is what made the reported
+    scaling ratio quadratic while the spec required linear.
+    """
+    if steps < 1:
+        raise ValueError("steps must be >= 1")
     seed = os.urandom(32)
     start = time.perf_counter()
-    # Derive keys for epochs 1 .. steps (inclusive)
-    for i in range(1, steps + 1):
-        bubble_life.key_at(seed, i)
+    bubble_life.key_at(seed, steps)
     return time.perf_counter() - start
 
 # ----------------------------------------------------------------------
@@ -81,7 +95,7 @@ def run() -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # Seal / Open rate (4 KiB payload)
     # ------------------------------------------------------------------
-    seal_rate = _measure_ops(
+    seal_rate, seal_samples, _ = _measure_ops(
         bubble_life.seal,
         key,
         b"a" * payload_rate,
@@ -97,7 +111,7 @@ def run() -> Dict[str, Any]:
         habitat=habitat,
     )
 
-    open_rate = _measure_ops(
+    open_rate, open_samples, _ = _measure_ops(
         bubble_life.open_,
         key,
         sealed_blob,
@@ -116,23 +130,21 @@ def run() -> Dict[str, Any]:
     # ------------------------------------------------------------------
     # AEAD throughput (1 MiB payload)
     # ------------------------------------------------------------------
-    # Measure seal time for the large payload
-    start_seal = time.perf_counter()
-    sealed_large = bubble_life.seal(
+    # Averaged over repeated seals of the same fixed payload. One cold 1 MiB seal is a latency
+    # sample: first-touch page faults and key-schedule setup dominate it, which is why n=1 reported
+    # less throughput than the warm 4 KiB loop implied.
+    aead_ops_per_s, aead_samples, sealed_large = _measure_ops(
+        bubble_life.seal,
         key,
         b"a" * payload_aead,
         epoch=epoch,
         habitat=habitat,
     )
-    seal_elapsed = time.perf_counter() - start_seal
 
     # Verify overhead is exactly 28 bytes (tests will assert this)
     aead_overhead = len(sealed_large) - payload_aead
 
-    aead_mb_per_s = (
-        (payload_aead / (1024 * 1024)) / seal_elapsed
-        if seal_elapsed > 0 else 0.0
-    )
+    aead_mb_per_s = aead_ops_per_s * (payload_aead / (1024 * 1024))
 
     # ------------------------------------------------------------------
     # Assemble report
@@ -147,9 +159,14 @@ def run() -> Dict[str, Any]:
             "aead_mb_per_s": aead_mb_per_s,
         },
         "ratchet": {
-        "scaling_ratio": round(ratchet_cost(800) / max(ratchet_cost(200), 1e-9), 2),
+            "scaling_ratio": round(ratchet_cost(800) / max(ratchet_cost(200), 1e-9), 2),
             "steps": ratchet_steps,
             "per_step_us": per_step_us,
+        },
+        "samples": {
+            "seal": seal_samples,
+            "open": open_samples,
+            "aead": aead_samples,
         },
         "sizes": {
             "header_bytes": header_len,
