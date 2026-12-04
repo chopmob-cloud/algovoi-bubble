@@ -23,7 +23,7 @@ against a `git archive` of the committed tree. Raw results:
 | wrong exception type / crash | 0 |
 | honest positive controls | 6 / 6 |
 | mutation controls with teeth | 4 / 4 |
-| full suite (run twice) | 1066 / 1066, 0 failed, 0 errored, 0 excluded |
+| full suite (run twice) | 1065 / 1066, 0 failed, 0 errored, 1 skipped, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
 | benchmark scaling controls (NC3 quadratic, NC4 faked cost) | 2 / 2 re-reddened their own tests |
 | benchmark-document controls (D1-D5) | 5 / 5 re-reddened their own tests |
@@ -31,6 +31,21 @@ against a `git archive` of the committed tree. Raw results:
 | run-to-run variance gate (D7) | `test_benchmarks_doc` re-reddened when the quoted largest delta was planted below the value the two committed artefacts give |
 | secret sweep | 299 files, planted control fired, 5 hits (all attributed below) |
 | `release_test.py` (5 checks) | rc=0, 5/5 ok (`evidence/release-test-public-20261204.json`) |
+
+**Suite row corrected, raw log preserved.** `evidence/cleanroom-public-20261204.txt`
+records `Ran 1066 tests` with `OK (skipped=1)`, but its `WORKER GATE` line reports
+`1066/1066 passed ... 0 excluded`. That tally counted the skip as a pass. The
+corrected row is arithmetic on the published log, not a claim about private code:
+1066 collected minus 1 skipped is 1065 passed. The log is kept unedited because it
+is the evidence. The same correction is applied in `README.md`.
+
+The retained history log `evidence/cleanroom-public-20261203.txt` carries the same
+defect: `Ran 1049 tests`, `OK (skipped=1)`, and a `WORKER GATE` line reading
+`1049/1049 passed ... 0 excluded`. Its correct reading is **1048 passed, 1 skipped**.
+Both logs predate the tally correction, which we report was made in the
+implementation's `worker_gate.py`. That correction is a self-report and is not
+evidenced in this edition; neither raw log has been edited, and no figure quoted
+here depends on the self-report.
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
 means the documented refusal, not an accidental `TypeError`.

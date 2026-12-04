@@ -1,0 +1,40 @@
+AlgoVoi Bubble
+Copyright 2026 Chris Hopley <chris@algovoi.co.uk> (AlgoVoi, www.algovoi.co.uk)
+
+This edition publishes documentation, evidence logs and media produced at AlgoVoi
+(https://www.algovoi.co.uk/).
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+this file except in compliance with the License. You may obtain a copy of the
+License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
+
+--------------------------------------------------------------------------------
+Scope of this edition
+
+This repository contains documentation, evidence and media only. The
+implementation, its tests, its gates and the attack harness are not included.
+No permission to reuse that code is granted or implied by this notice.
+
+The figures quoted in README.md and docs/ are measurements taken on the private
+implementation. Each is attributable to a raw log committed under evidence/, and
+a reader can check that the figure matches the log. A reader cannot re-run the
+suite, the harness or the gates from this repository, because the code that
+produces them is not published here.
+
+--------------------------------------------------------------------------------
+Third-party material
+
+No third-party source is vendored into this repository, and no font file is
+redistributed with it.
+
+The explainer video under media/ is rendered with Manim Community using the
+Consolas system font. Manim is a render-time tool, not a dependency of the
+implementation, and neither it nor the font is redistributed here. Their own
+licences govern that material.

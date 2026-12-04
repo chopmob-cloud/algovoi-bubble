@@ -92,6 +92,14 @@ and a policy interface.
 
 ## S8_Evidence (line 281)
 
+> **Superseded caption, transcript left verbatim.** The rendered video states
+> `1066 / 1066` and `zero excluded`. That figure came from a tally which counted a
+> skipped test as a pass; the correct reading of the same committed log is
+> **1065 / 1066, 1 skipped**. The lines below are a transcript of what the video
+> actually says and are deliberately not rewritten. The video has not been
+> re-rendered. `README.md` and `docs/SECURITY-VALIDATION.md` carry the corrected
+> figure, and where they differ from the video, the documents are right.
+
 - L284: Measured, not asserted
 - L286: 1066 / 1066
 - L286: tests, twice, zero excluded

@@ -83,7 +83,7 @@ checkout.
 
 | gate | result |
 |---|---|
-| Full test suite, run twice | **1066 / 1066** passed, 0 failed, 0 errored, **0 excluded** |
+| Full test suite, run twice | **1065 / 1066** passed, 0 failed, 0 errored, **1 skipped**, 0 excluded |
 | Deterministic attack harness | **32 attacks, 32 blocked, 0 landed, 0 wrong-type** |
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
@@ -91,6 +91,22 @@ checkout.
 | Secret sweep | 299 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok ([raw JSON](evidence/release-test-public-20261204.json)) |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
+
+**The suite row is corrected here; the raw log is not.** The committed
+[`evidence/cleanroom-public-20261204.txt`](evidence/cleanroom-public-20261204.txt)
+records `Ran 1066 tests` with `OK (skipped=1)`, yet its `WORKER GATE` line reports
+`1066/1066 passed, 0 failed, 0 errored, 0 excluded`. That tally counted the skipped
+test as a pass and reported nothing excluded.
+
+The row above does not depend on taking our word for any of this. It is arithmetic
+you can do on the published log yourself: 1066 collected minus 1 skipped is
+**1065 passed**. The log is preserved unedited, because rewriting a raw log would
+destroy the evidence.
+
+We also report that the tally defect was subsequently fixed in the implementation's
+`worker_gate.py`. That is a self-report: the post-fix gate log is not published in
+this edition, so you cannot check it here, and it is not the basis for the corrected
+row. A skip is not a pass, and a coverage row that hides one is not a coverage claim.
 
 Details, the full attack catalogue and reproduction commands:
 [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md).
@@ -201,11 +217,28 @@ The commands that produced these artefacts are listed in
 | `docs/` | claims register, invariants, benchmarks, security validation |
 | `evidence/` | machine-readable results and the raw logs they were scored from |
 | `media/` | the explainer video and its poster frame |
+| `LICENSE` | the canonical Apache License 2.0 text |
+| `NOTICE` | attribution notice, and the scope of this edition |
 
 The implementation, its tests, its gates and the attack harness are not included.
 
 ## Licence
 
-**Not declared.** No licence file is committed, and the implementation is private. These
-documents and evidence files are published for scrutiny; no permission to reuse the
-underlying code is granted or implied.
+**Apache License 2.0.** The canonical text is in [`LICENSE`](LICENSE) and the
+attribution notice is in [`NOTICE`](NOTICE).
+
+Copyright 2026 Chris Hopley <chris@algovoi.co.uk> (AlgoVoi, www.algovoi.co.uk).
+
+**What this covers.** The documentation, evidence files and media published in this
+repository are licensed under Apache 2.0 and may be reused under its terms.
+
+**What it does not cover.** The implementation, its tests, its gates and the attack
+harness are not published here. No permission to reuse that code is granted or
+implied by this notice.
+
+**What you can verify from this edition, and what you cannot.** Every figure quoted
+above is attributable to a raw log committed under [`evidence/`](evidence/), and you
+can check that the figure matches the log. You cannot re-run the suite, the attack
+harness or the gates from this repository, because the code that produces them is
+not here. These are measurements reported by us, not results you can reproduce
+yourself. That limit is stated rather than left for the reader to discover.
