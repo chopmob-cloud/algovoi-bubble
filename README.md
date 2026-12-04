@@ -24,10 +24,13 @@ SATS/1 (`sats/1`) is the sealed handshake and transaction protocol underneath it
 
 ## What is Bubble? — the 92-second video
 
-[![What is Bubble?](media/what-is-bubble-poster.png)](media/what-is-bubble.mp4)
+[![What is Bubble?](media/what-is-bubble-poster.png)](https://chopmob-cloud.github.io/algovoi-bubble/video.html)
 
-**[Watch `media/what-is-bubble.mp4`](media/what-is-bubble.mp4)** — 1920×1080, 60 fps, 92 s, H.264,
-3.9 MB. Captions are burned in, so it plays with sound off.
+**[Watch the video](https://chopmob-cloud.github.io/algovoi-bubble/video.html)** — 1920×1080, 60 fps,
+92 s, H.264, 3.98 MB. Captions are burned in, so it plays with sound off.
+
+GitHub's file viewer refuses to render an MP4 of this size, so the player is served by GitHub Pages
+from this same repository. [Download the MP4](media/what-is-bubble.mp4) directly if you prefer.
 
 Nine scenes: the single-key blast radius, risk per era, the bubble as a bundle, threshold sharing,
 permanent death, the standard primitives it composes, and the measured evidence. Every figure on

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is Bubble?</title>
+<meta name="description" content="A 92-second explainer for Bubble: self-verifying seals that merge, compound, and can be permanently destroyed.">
+<style>
+  :root { --bg:#1C1C1C; --primary:#58C4DD; --secondary:#83C167; --dim:#B0B0B0; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:2rem 1.25rem 3rem; background:var(--bg); color:#EDEDED;
+         font-family:Consolas,"SF Mono",Menlo,monospace; line-height:1.6; }
+  main { max-width:1100px; margin:0 auto; }
+  h1 { color:var(--primary); font-size:1.6rem; margin:0 0 .25rem; font-weight:600; }
+  p.sub { color:var(--dim); margin:0 0 1.5rem; font-size:.95rem; }
+  video { width:100%; height:auto; display:block; background:#000;
+          border:1px solid #333; border-radius:4px; }
+  p.spec { color:var(--dim); font-size:.85rem; margin:.75rem 0 1.5rem; }
+  a { color:var(--secondary); }
+  nav { margin-top:1.5rem; font-size:.9rem; }
+  nav a { margin-right:1.25rem; }
+  footer { margin-top:2.5rem; color:var(--dim); font-size:.8rem;
+           border-top:1px solid #333; padding-top:1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>What is Bubble?</h1>
+  <p class="sub">Self-verifying seals that merge, compound, and can be permanently destroyed.</p>
+  <video controls preload="metadata" playsinline
+         poster="media/what-is-bubble-poster.png"
+         src="media/what-is-bubble.mp4">
+    Your browser cannot play this video.
+    <a href="media/what-is-bubble.mp4">Download the MP4</a>.
+  </video>
+  <p class="spec">1920×1080, 60 fps, 92 s, H264, 3.98 MB &middot; captions are burned in, so it plays with sound off.</p>
+  <nav>
+    <a href="https://github.com/chopmob-cloud/algovoi-bubble">Repository</a>
+    <a href="https://github.com/chopmob-cloud/algovoi-bubble/blob/main/README.md">Overview</a>
+    <a href="https://github.com/chopmob-cloud/algovoi-bubble/tree/main/evidence">Evidence</a>
+    <a href="media/what-is-bubble.mp4" download>Download MP4</a>
+  </nav>
+  <footer>
+    Every figure on screen is read from a file in the repository's <code>evidence/</code> directory.
+    The implementation is private; this repository publishes documentation and scored evidence only.
+  </footer>
+</main>
+</body>
+</html>
