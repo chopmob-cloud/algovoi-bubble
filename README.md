@@ -62,12 +62,12 @@ checkout.
 
 | gate | result |
 |---|---|
-| Full test suite, run twice | **1040 / 1040** passed, 0 failed, 0 errored, **0 excluded** |
+| Full test suite, run twice | **1049 / 1049** passed, 0 failed, 0 errored, **0 excluded** |
 | Deterministic attack harness | **32 attacks, 32 blocked, 0 landed, 0 wrong-type** |
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
-| Secret sweep | 290 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
+| Secret sweep | 292 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
 

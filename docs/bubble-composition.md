@@ -23,7 +23,7 @@ mathematics, and nobody would trust it if it were.
 | era key custody | ML-KEM-1024 wrap / Shamir-Feldman split | IND-CCA2 of ML-KEM / threshold secrecy | *where* the only copy lives |
 | habitat binding | SHA-256 commitment over `chain｜anchor｜caller` | collision resistance | the commitment is inside the AAD, so it is enforced |
 | freshness | monotone epoch counter over the HMAC hash chain | unforgeability of the chain | the counter gates decryption, not just logging |
-| permanent destruction | key erasure (crypto-shredding) | **none — it holds under any compute** | a tombstone that proves it happened |
+| permanent destruction | key erasure (crypto-shredding) | **none against key recovery** — a break of the bulk cipher itself still exposes the ciphertext | a tombstone that proves it happened |
 | durability of evidence | ML-DSA-65 / Falcon-1024 signatures + RFC 3161 | EUF-CMA of the signature scheme | evidence is exempted from the ratchet |
 | re-seal cadence | arithmetic | nothing | turns a policy into a refusal |
 
@@ -56,8 +56,10 @@ model does today, except that the standard model has no idea *which* of its hist
    partitions every era into permanently-safe and exposed for a given break kind. A school can tell a
    regulator, a parent or an insurer which days of history are gone and which are still secret. No
    standard-model deployment can do that; it can only say "everything".
-2. **The destroyed fraction is permanent.** That is the only unbounded-compute-safe property in the
-   system, so the design rule follows: keep the retained window short, destroy aggressively, and make
+2. **The destroyed fraction is permanent against key recovery.** No wrap remains to unwrap, so no
+   amount of computation recovers the era key. That is not a claim about the bulk cipher: if AES-GCM
+   itself falls, destroyed-era ciphertext is exposed like any other ciphertext. It is the strongest
+   permanence property in the system, so the design rule follows: keep the retained window short, destroy aggressively, and make
    sure the only copy of an era key lives in the store.
 3. **Authority survives too.** Expiry, habitat and scope are enforced by *refusal*, not by secrecy. A
    broken cipher does not re-enable an authorisation that the verifier refuses.

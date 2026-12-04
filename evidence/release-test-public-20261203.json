@@ -17,8 +17,8 @@
       "name": "unit suite",
       "ok": true,
       "rc": 0,
-      "seconds": 24.930145978927612,
-      "tail": "/tmp/vall-m4fpzhke/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0"
+      "seconds": 25.068362951278687,
+      "tail": "/tmp/vall-pksyehmy/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0"
     },
     {
       "argv": [
@@ -37,7 +37,7 @@
       "name": "pack verify",
       "ok": true,
       "rc": 1,
-      "seconds": 0.05226874351501465,
+      "seconds": 0.05336904525756836,
       "tail": "}"
     },
     {
@@ -56,7 +56,7 @@
       "name": "stage view",
       "ok": true,
       "rc": 1,
-      "seconds": 0.016222715377807617,
+      "seconds": 0.016869068145751953,
       "tail": "{\"ok\": false, \"counts\": {\"stages\": 7, \"not_evidenced\": 1}, \"stages\": [{\"stage\": \"plan\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"build\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"test\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"validate\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"security\", \"ok\": false, \"quiet\": true, \"problems\": [\"transcript is empty\"]}, {\"stage\": \"hack\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"bench\", \"ok\": true, \"quiet\": false, \"problems\": []}]}"
     },
     {
@@ -79,7 +79,7 @@
       "name": "citations",
       "ok": true,
       "rc": 0,
-      "seconds": 0.029583215713500977,
+      "seconds": 0.030488252639770508,
       "tail": "}"
     },
     {
@@ -100,7 +100,7 @@
       "name": "security",
       "ok": true,
       "rc": 0,
-      "seconds": 2.130431890487671,
+      "seconds": 2.143035411834717,
       "tail": "{\"counted\": true, \"counts\": {\"attempted\": 18, \"blocked\": 18, \"green\": 2, \"red\": 0, \"suites\": 2}, \"ok\": true, \"suites\": [{\"attempted\": 8, \"blocked\": 8, \"ok\": true, \"rc\": 0, \"suite\": \"e2e attacks\"}, {\"attempted\": 10, \"blocked\": 10, \"ok\": true, \"rc\": 0, \"suite\": \"hack gate\"}]}"
     }
   ],

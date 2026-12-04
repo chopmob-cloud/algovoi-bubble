@@ -15,9 +15,9 @@ against a `git archive` of the committed tree. Raw results:
 | wrong exception type / crash | 0 |
 | honest positive controls | 6 / 6 |
 | mutation controls with teeth | 4 / 4 |
-| full suite (run twice) | 1040 / 1040, 0 failed, 0 errored, 0 excluded |
+| full suite (run twice) | 1049 / 1049, 0 failed, 0 errored, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
-| secret sweep | 290 files, planted control fired, 5 hits (all attributed below) |
+| secret sweep | 292 files, planted control fired, 5 hits (all attributed below) |
 | `release_test.py` (5 checks) | rc=0, 5/5 ok |
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
@@ -27,9 +27,10 @@ means the documented refusal, not an accidental `TypeError`.
 
 The file count is of the staged tree at gate time, including the run's own log directory. It is
 not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
-289 before that directory existed. Both logs shipped here count 290. A bare invocation of
-`sh validation/secvalidate.sh` with no environment set was also run and scored identically
-(32/32, 6/6, 4/4); its log is `evidence/secvalidate-clone-20261203.txt`.
+289 before that directory existed. The explicit-`WORK` log shipped here counts **292**; a bare
+invocation of `sh validation/secvalidate.sh` with no environment set counts **293**, because it
+writes its own `validation-logs/` directory inside the tree. Both scored identically
+(32/32, 6/6, 4/4); the bare log is `evidence/secvalidate-clone-20261203.txt`.
 
 The clean-room log also reports two carriage-return counts, and they are meant to differ:
 `CR bytes in LIVE .py (must be 0): 0` and `CR bytes in archive/ (235 expected…): 235`.
@@ -185,7 +186,7 @@ runs are retained because deleting an inconvenient result is not validation.
 
 ## Suite stability, measured
 
-The full suite is 1040 tests. One of them is a host timing-resolution assertion,
+The full suite is 1049 tests. One of them is a host timing-resolution assertion,
 `test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte`,
 which requires `hmac.compare_digest` to stay within 5% between an equal pair and a
 differing-last-byte pair at 1 KiB. It is noise-sensitive by construction.
