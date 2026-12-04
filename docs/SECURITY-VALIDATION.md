@@ -17,7 +17,7 @@ against a `git archive` of the committed tree. Raw results:
 | mutation controls with teeth | 4 / 4 |
 | full suite (run twice) | 1040 / 1040, 0 failed, 0 errored, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
-| secret sweep | 289 files, planted control fired, 5 hits (all attributed below) |
+| secret sweep | 290 files, planted control fired, 5 hits (all attributed below) |
 | `release_test.py` (5 checks) | rc=0, 5/5 ok |
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
@@ -25,11 +25,18 @@ means the documented refusal, not an accidental `TypeError`.
 
 ## Secret sweep, with every hit attributed
 
-The file count is of the staged tree at gate time. It is not an invariant: run artefacts
-written into the tree change it. A bare clone invocation of `sh validation/secvalidate.sh`
-with no environment set was also run and scored identically (32/32, 6/6, 4/4); its log is
-`evidence/secvalidate-clone-20261203.txt`, and it counted 290 files because it writes its
-own log directory inside the repository.
+The file count is of the staged tree at gate time, including the run's own log directory. It is
+not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
+289 before that directory existed. Both logs shipped here count 290. A bare invocation of
+`sh validation/secvalidate.sh` with no environment set was also run and scored identically
+(32/32, 6/6, 4/4); its log is `evidence/secvalidate-clone-20261203.txt`.
+
+The clean-room log also reports two carriage-return counts, and they are meant to differ:
+`CR bytes in LIVE .py (must be 0): 0` and `CR bytes in archive/ (235 expected…): 235`.
+`.gitattributes` marks `archive/** -text` because the seal's hashes incorporate those exact CRLF
+bytes, so archive CR is correct and must be preserved. Only the live tree must be LF. An earlier
+revision of the harness printed a single combined count under a "must be 0" label, which made a
+correct archive look like a violated invariant; the log shipped here is from the corrected harness.
 
 
 The scanner reports `file:line:pattern`. A scanner that cannot find a planted secret is

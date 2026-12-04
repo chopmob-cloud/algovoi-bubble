@@ -2,30 +2,31 @@
 Python 3.12.16
 cryptography 50.0.1
 staged .py files: 179
-CR bytes in staged .py (must be 0): 235
-3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-pub7/src/sats/sats_core.py
-f500ffe517f6fbaa453643432118a2770e21376d73c95dc814456908c43c9759  /work-pub7/src/sats/test_helper_contracts.py
-tree under test: /work-pub7/src   baseline: /work-pub7/base
+CR bytes in LIVE .py (must be 0): 0
+CR bytes in archive/ (235 expected, preserved by .gitattributes -text): 235
+3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-pub9/src/sats/sats_core.py
+f500ffe517f6fbaa453643432118a2770e21376d73c95dc814456908c43c9759  /work-pub9/src/sats/test_helper_contracts.py
+tree under test: /work-pub9/src   baseline: /work-pub9/base
 === STAGE build ===
 PASS  compileall (sats + root)
 PASS  pip check (offline install closure)
 No broken requirements found.
 FINDING  lockfile --require-hashes in a FRESH venv rc=0 (non-zero = the pin gap is real)
-Processing /work-pub7/artefacts/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from -r sats/requirements.lock (line 17))
-Processing /work-pub7/artefacts/pycparser-3.12-py3-none-any.whl (from -r sats/requirements.lock (line 19))
+Processing /work-pub9/artefacts/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from -r sats/requirements.lock (line 17))
+Processing /work-pub9/artefacts/pycparser-3.12-py3-none-any.whl (from -r sats/requirements.lock (line 19))
 Installing collected packages: pycparser, cffi, cryptography
 === STAGE validate: the repo's own documented gate ===
 PASS  full suite, run 1
+Ran 25 tests in 0.015s
+OK
+OK 2026-12-01
+Ran 1040 tests in 24.622s
+OK (skipped=1)
+PASS  full suite, run 2 (their doc says twice)
 Ran 25 tests in 0.017s
 OK
 OK 2026-12-01
-Ran 1040 tests in 24.601s
-OK (skipped=1)
-PASS  full suite, run 2 (their doc says twice)
-Ran 25 tests in 0.014s
-OK
-OK 2026-12-01
-Ran 1040 tests in 24.625s
+Ran 1040 tests in 24.504s
 OK (skipped=1)
 PASS  worker_gate.py (their named-exclusion gate)
 WORKER GATE  PASS  1040/1040 passed, 0 failed, 0 errored, 0 excluded
@@ -36,7 +37,7 @@ PASS  security_suite.py (their two red-team suites)
 === STAGE negative controls: prove this gate can fail ===
 MUTATED
 PASS  NC1 gate goes red when the V8 bound is removed
-Ran 6 tests in 0.000s
+Ran 6 tests in 0.001s
 FAILED (failures=1)
 MUTATED
 PASS  NC2 gate goes red when the epoch AAD binding is removed
@@ -51,3 +52,4 @@ OK
 === RESULT ===
 failed stages: 0
 CLEANROOM GREEN
+CLEANROOM_RC=0

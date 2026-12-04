@@ -67,7 +67,7 @@ checkout.
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
-| Secret sweep | 289 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
+| Secret sweep | 290 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
 
