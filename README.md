@@ -1,4 +1,4 @@
-# Bubble
+# AlgoVoi Bubble
 
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
