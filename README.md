@@ -178,13 +178,33 @@ hashes. No wheel is committed to this repository.
 
 ## Layout
 
-| path | contents |
-|---|---|
-| `sats/` | protocol, bubble lifecycle, custody, gates, benchmarks, tests |
-| `docs/` | design notes, claims register, invariants, threat model, validation reports |
-| `evidence/` | machine-readable benchmark and red-team results |
-| `validation/` | the deterministic attack harness, its mutation controls, the secret sweep |
-| `MANIFEST.md` | byte-and-path manifest of the estate |
+| path | contents | in the public edition |
+|---|---|---|
+| `sats/` | protocol, bubble lifecycle, custody, gates, benchmarks, tests | no |
+| `docs/` | design notes, claims register, invariants, threat model, validation reports | six notes |
+| `evidence/` | machine-readable benchmark and red-team results | yes |
+| `validation/` | the deterministic attack harness, its mutation controls, the secret sweep | no |
+| `MANIFEST.md` | byte-and-path manifest of the estate | no |
+
+### Two editions, one source of truth
+
+The implementation is private. The public edition of this repository publishes
+documentation and evidence only: the README, six notes under `docs/`, the `evidence/`
+artefacts they quote, and the explainer video under `media/`. No protocol source, no
+test source and no harness source is published, and no licence is needed for an
+edition that grants no reuse of code.
+
+Every figure in the public notes is read from a committed `evidence/` artefact, and the
+gates that enforce that (`sats/test_benchmarks_doc.py`, `sats/test_doc_suite_counts.py`)
+run in the private tree before anything is published. The reproduction commands above
+therefore run against the private implementation; they are printed so a reader can see
+exactly what was run, not as an invitation to run them on a checkout that lacks the
+source.
+
+Because the source is absent, most `.py` names cited in the notes do not resolve in the
+public edition. `docs/REFERENCED-FILES.md` lists every one of them with its disposition,
+so a dead reference reads as *not published* rather than *does not exist*. Its contents
+differ by edition; its job does not: say where a cited file lives.
 
 ## Licence
 
