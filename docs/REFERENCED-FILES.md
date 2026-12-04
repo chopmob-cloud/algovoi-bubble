@@ -9,7 +9,7 @@ the same gate.
 
     python -m unittest test_docs_references        # from sats/
 
-Measured 2026-12-03 over this tree: **132** `.py` names cited in `docs/`, **274** basenames present
+Measured 2026-12-03 over this tree: **138** `.py` names cited in `docs/`, **292** basenames present
 in the tree, **27** cited `.py` names absent from the tree. The table carries **56** rows — **34**
 `.py` and **22** other files. Dispositions: **28 elsewhere on this host**, **18 never built**,
 **5 on worker 8020/8021 under `/opt/`**, **4 key material never shipped**, **1 quoted from a report**.

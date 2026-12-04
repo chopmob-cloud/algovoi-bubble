@@ -1,0 +1,22 @@
+[
+ {
+  "control": "habitat swap with habitat dropped from AAD",
+  "attack_lands_without_guard": true,
+  "detail": "opened under a different habitat: b'control plaintext'"
+ },
+ {
+  "control": "era swap with epoch dropped from AAD",
+  "attack_lands_without_guard": true,
+  "detail": "era-3 blob opened as era 2: b'control plaintext'"
+ },
+ {
+  "control": "resurrect destroyed era with put guard removed",
+  "attack_lands_without_guard": true,
+  "detail": "era file written again: True; get still refuses (era has been destroyed) -- the destroyed set is a second guard"
+ },
+ {
+  "control": "sequence 2**64 with the u64 bound removed",
+  "attack_lands_without_guard": true,
+  "detail": "window accepted=True; u64 packing: NOT encodable: 'Q' format requires 0 <= number <= 18446744073709551615"
+ }
+]

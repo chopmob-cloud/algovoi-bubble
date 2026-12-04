@@ -1,0 +1,114 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "/v/bin/python",
+        "-W",
+        "ignore",
+        "-m",
+        "unittest",
+        "discover",
+        "-p",
+        "test_*.py"
+      ],
+      "counts": null,
+      "cwd": "sats",
+      "expect_rc": 0,
+      "name": "unit suite",
+      "ok": true,
+      "rc": 0,
+      "seconds": 25.301971912384033,
+      "tail": "/tmp/vall-tfka704_/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0"
+    },
+    {
+      "argv": [
+        "/v/bin/python",
+        "sats/pack_verify.py",
+        "archive/2026-12-01",
+        "--json"
+      ],
+      "counts": {
+        "artifacts": 7,
+        "findings": 5,
+        "ledger_blocks": 21
+      },
+      "cwd": ".",
+      "expect_rc": 1,
+      "name": "pack verify",
+      "ok": true,
+      "rc": 1,
+      "seconds": 0.05590462684631348,
+      "tail": "}"
+    },
+    {
+      "argv": [
+        "/v/bin/python",
+        "sats/stage_manifest.py",
+        "archive/2026-12-01/ledger.jsonl",
+        "--json"
+      ],
+      "counts": {
+        "not_evidenced": 1,
+        "stages": 7
+      },
+      "cwd": ".",
+      "expect_rc": 1,
+      "name": "stage view",
+      "ok": true,
+      "rc": 1,
+      "seconds": 0.01711869239807129,
+      "tail": "{\"ok\": false, \"counts\": {\"stages\": 7, \"not_evidenced\": 1}, \"stages\": [{\"stage\": \"plan\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"build\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"test\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"validate\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"security\", \"ok\": false, \"quiet\": true, \"problems\": [\"transcript is empty\"]}, {\"stage\": \"hack\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"bench\", \"ok\": true, \"quiet\": false, \"problems\": []}]}"
+    },
+    {
+      "argv": [
+        "/v/bin/python",
+        "sats/referenced_files.py",
+        "--exceptions",
+        "docs/REFERENCED-FILES.md",
+        "--json",
+        ".",
+        "docs/*.md"
+      ],
+      "counts": {
+        "excepted": 58,
+        "missing": 0,
+        "present": 179
+      },
+      "cwd": ".",
+      "expect_rc": 0,
+      "name": "citations",
+      "ok": true,
+      "rc": 0,
+      "seconds": 0.0301821231842041,
+      "tail": "}"
+    },
+    {
+      "argv": [
+        "/v/bin/python",
+        "security_suite.py",
+        "--json"
+      ],
+      "counts": {
+        "attempted": 18,
+        "blocked": 18,
+        "green": 2,
+        "red": 0,
+        "suites": 2
+      },
+      "cwd": "sats",
+      "expect_rc": 0,
+      "name": "security",
+      "ok": true,
+      "rc": 0,
+      "seconds": 2.1872949600219727,
+      "tail": "{\"counted\": true, \"counts\": {\"attempted\": 18, \"blocked\": 18, \"green\": 2, \"red\": 0, \"suites\": 2}, \"ok\": true, \"suites\": [{\"attempted\": 8, \"blocked\": 8, \"ok\": true, \"rc\": 0, \"suite\": \"e2e attacks\"}, {\"attempted\": 10, \"blocked\": 10, \"ok\": true, \"rc\": 0, \"suite\": \"hack gate\"}]}"
+    }
+  ],
+  "counted": 5,
+  "counts": {
+    "checks": 5,
+    "failed": 0,
+    "ok": 5
+  },
+  "ok": true
+}

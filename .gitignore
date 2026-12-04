@@ -13,8 +13,8 @@ packs/
 *packs-live/
 releases/
 
-# Key material. The operator private key lives at C:/Users/admin/sats-custody/key.priv.pem,
-# outside this tree, by design. Nothing in here may ever be a secret.
+# Key material. The operator private key lives outside this tree, by design.
+# Nothing in here may ever be a secret.
 *.priv.pem
 *.key
 *.pem
@@ -26,3 +26,5 @@ jobs/*/job.json
 
 # local proof artefacts: run logs, reviewer packets, mutation harness
 .proof/
+.hermes/
+validation-logs/

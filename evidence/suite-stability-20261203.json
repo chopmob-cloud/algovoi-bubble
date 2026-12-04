@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-03",
+  "test": "test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte",
+  "assertion": "hmac.compare_digest equal vs differing-last-byte at 1 KiB must stay within 5%",
+  "test_file_sha256": "3931db0ce36e3f5c0d449196cbba4acd1ee93699e7950c647409a2dbc016dc20",
+  "test_file_identical_between_trees": true,
+  "commits_touching_test_timing_py": [],
+  "measurements": {
+    "full_suite_consecutive_runs_this_tree": {
+      "runs": 6,
+      "pass": 5,
+      "fail": 1
+    },
+    "single_test_12_trials_this_tree": {
+      "trials": 12,
+      "pass": 10,
+      "fail": 2
+    },
+    "single_test_12_trials_pristine_sequential": {
+      "trials": 12,
+      "pass": 12,
+      "fail": 0
+    },
+    "interleaved_ab_20_trials_each_same_window": {
+      "pristine_pre_fix_tree": {
+        "trials": 20,
+        "pass": 18,
+        "fail": 2
+      },
+      "this_tree": {
+        "trials": 20,
+        "pass": 19,
+        "fail": 1
+      }
+    }
+  },
+  "attribution": "pre-existing host timing noise; present in both trees at the same order under interleaved A/B",
+  "note": "the sequential 12/12 pristine result was not load-controlled; the interleaved A/B is the attribution of record"
+}
