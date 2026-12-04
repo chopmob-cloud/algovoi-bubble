@@ -1,9 +1,12 @@
 # Security validation
 
-Run 2026-12-03 in a clean room on Linux x86_64, Python 3.12.16, `cryptography` 50.0.1,
+Run 2026-12-04 in a clean room on Linux x86_64, Python 3.12.16, `cryptography` 50.0.1,
 against a `git archive` of the committed tree. Raw results:
-`evidence/redteam-cleanroom-20261203.json` and
-`evidence/redteam-controls-cleanroom-20261203.json`.
+`evidence/cleanroom-public-20261204.txt` and
+`evidence/secvalidate-public-20261204.txt`. The red-team JSON from the earlier
+2026-12-03 run is retained at `evidence/redteam-cleanroom-20261203.json` and
+`evidence/redteam-controls-cleanroom-20261203.json`; the suite count it reports
+(1049) predates the benchmark fix and is not the current figure.
 
 > **Scope.** This repository publishes the evidence, not the implementation. The attack
 > harness, its mutation controls and the secret sweep live in the private source tree under
@@ -20,10 +23,14 @@ against a `git archive` of the committed tree. Raw results:
 | wrong exception type / crash | 0 |
 | honest positive controls | 6 / 6 |
 | mutation controls with teeth | 4 / 4 |
-| full suite (run twice) | 1049 / 1049, 0 failed, 0 errored, 0 excluded |
+| full suite (run twice) | 1066 / 1066, 0 failed, 0 errored, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
-| secret sweep | 292 files, planted control fired, 5 hits (all attributed below) |
-| `release_test.py` (5 checks) | rc=0, 5/5 ok |
+| benchmark scaling controls (NC3 quadratic, NC4 faked cost) | 2 / 2 re-reddened their own tests |
+| benchmark-document controls (D1-D5) | 5 / 5 re-reddened their own tests |
+| suite-count gate (D6) | `test_doc_suite_counts` re-reddened when `test_pack_verify` was quoted as 23 instead of 32 |
+| run-to-run variance gate (D7) | `test_benchmarks_doc` re-reddened when the quoted largest delta was planted below the value the two committed artefacts give |
+| secret sweep | 299 files, planted control fired, 5 hits (all attributed below) |
+| `release_test.py` (5 checks) | rc=0, 5/5 ok (`evidence/release-test-public-20261204.json`) |
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
 means the documented refusal, not an accidental `TypeError`.
@@ -32,10 +39,15 @@ means the documented refusal, not an accidental `TypeError`.
 
 The file count is of the staged tree at gate time, including the run's own log directory. It is
 not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
-289 before that directory existed. The explicit-`WORK` log shipped here counts **292**; a bare
-invocation of `sh validation/secvalidate.sh` with no environment set counts **293**, because it
+289 before that directory existed, and 292 before the benchmark-document gate and its evidence
+file were added. The current explicit-`WORK` log counts **299**.
+The bare-invocation comparison is from the 2026-12-03 run and is dated here so it is not read
+as a current measurement: `sh validation/secvalidate.sh` with no environment set counted
+**293** there, beside an explicit count of **292** in the same run, because the bare invocation
 writes its own `validation-logs/` directory inside the tree. Both scored identically
-(32/32, 6/6, 4/4); the bare log is `evidence/secvalidate-clone-20261203.txt`.
+(32/32, 6/6, 4/4); the bare log is `evidence/secvalidate-clone-20261203.txt` and the explicit
+one is `evidence/secvalidate-public-20261203.txt`. The one-file difference is the mechanism;
+it has not been re-measured on the current tree.
 
 The clean-room log also reports two carriage-return counts, and they are meant to differ:
 `CR bytes in LIVE .py (must be 0): 0` and `CR bytes in archive/ (235 expected…): 235`.
@@ -187,15 +199,16 @@ JSON ships in `evidence/`.
   cases fail on the authoring host under Python 3.14.9 / `cryptography` 50.0.2;
   attribution to the interpreter and dependency mismatch is **unproven** and would be
   settled by a 3.14 venv with the locked versions.
-- One test is a host timing-resolution assertion and is noise-sensitive. It failed
-  2 of 12 isolated trials on this tree, and in an interleaved A/B over 20 trials each
-  in the same time window the pristine pre-change tree failed 2 and this tree failed 1.
-  The flake is therefore pre-existing host timing noise, not a property of this change.
-  The measurements are in `evidence/suite-stability-20261203.json`.
+- One test was a host timing-resolution assertion and was noise-sensitive. It failed
+  2 of 12 isolated trials, and in an interleaved A/B over 20 trials each in the same time
+  window the pristine pre-change tree failed 2 and this tree failed 1
+  (`evidence/suite-stability-20261203.json`). On 2026-12-04 it then failed three
+  consecutive clean-room gate runs (12.8%, 5.4%, 5.6%). The instrument was root-caused
+  and fixed rather than the bound relaxed; see "Suite stability, measured" below.
 
 ## Suite stability, measured
 
-The full suite is 1049 tests. One of them is a host timing-resolution assertion,
+The full suite is 1066 tests. One of them is a host timing-resolution assertion,
 `test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte`,
 which requires `hmac.compare_digest` to stay within 5% between an equal pair and a
 differing-last-byte pair at 1 KiB. It is noise-sensitive by construction.
@@ -208,12 +221,39 @@ Measured, not assumed:
 | the single test, 12 trials on this tree | 10 pass, 2 fail |
 | **interleaved A/B, 20 trials each, same time window** | pristine pre-fix tree **18/20**, this tree **19/20** |
 
-`sats/test_timing.py` is byte-identical between the two trees
-(sha256 `3931db0ce36e3f5c…`), and no commit in this change touches it or its module.
-The interleaved run puts the failure rate in both trees at the same order, so the flake
-is **pre-existing host timing noise**, not a property of this change. It is reported
-rather than hidden, and it is the reason a single green suite run is a checkpoint and
-not a stopping point.
+Those measurements are from 2026-12-03, when `sats/test_timing.py` was byte-identical
+between the two trees (sha256 `3931db0ce36e3f5c…`). They established that the flake was
+pre-existing host timing noise rather than a property of the change.
+
+### Root cause and fix, 2026-12-04
+
+The flake then failed three consecutive clean-room gate runs on the current tree:
+
+| gate run | stage that failed | measured gap | equal / differing |
+|---|---|---|---|
+| `/work-fixP` | full suite, run 1 | 12.8% | 0.520 us / 0.597 us |
+| `/work-fixQ` | full suite, run 1 | 5.4% | 0.520 us / 0.550 us |
+| `/work-fixR` | full suite, run 2 | 5.6% | 0.560 us / 0.528 us |
+
+A quiet window on the same host, at the test's real sample count of 50 000, measured
+12 trials with a maximum gap of 4.49% and a median of 1.45%, none over the bound.
+
+The cause is arithmetic. One scheduler interruption inside a ~26 ms sampling window adds
+about 1 ms to a total spread over 50 000 calls: about 20 ns per call, about 4% of a 0.5 us
+operation. A single mean lets one hiccup decide the result.
+
+`sats/test_timing.py` now takes the **median of five independent blocks**. The 5% bound is
+unchanged, and the sample count per block is unchanged. Two tests were added first and shown
+red against the single-mean implementation:
+
+| control | result |
+|---|---|
+| deterministic fake clock, known 0.5 us cost, one 1 ms hiccup | single mean reports **1.0 us**; median reports **0.5 us** |
+| the robust instrument must still see a real early exit | passes, so rejecting noise has not blinded the clock |
+
+Removing the median alone re-reddens the fake-clock test; restoring it returns the suite to
+green. The static checks, `compare_digest` present in both finish paths, carry the security
+weight regardless of the clock.
 
 ## Raw logs
 
@@ -221,10 +261,14 @@ The scored JSON above is derived from these run logs, which are committed alongs
 
 | file | what it is |
 |---|---|
-| `evidence/cleanroom-public-20261203.txt` | the build/test gate: identity, compileall, offline lock closure, suite twice, worker gate, negative controls, byte-identical restore |
-| `evidence/secvalidate-public-20261203.txt` | the security stage: sweep, attack pass, mutation controls, each scored from its own JSON |
+| `evidence/cleanroom-public-20261204.txt` | the current build/test gate: identity, compileall, offline lock closure, suite twice, worker gate, negative controls, byte-identical restore, the re-measured benchmark and its two scaling controls |
+| `evidence/cleanroom-public-20261203.txt` | the previous gate run, retained as history (1049 tests, before the ratchet-scaling fix) |
+| `evidence/secvalidate-public-20261204.txt` | the current security stage: sweep, attack pass, mutation controls, each scored from its own JSON |
+| `evidence/secret-sweep-public-20261204.txt` | the current sweep: every hit as `file:line:pattern`, plus the planted-control result |
+| `evidence/secvalidate-public-20261203.txt` | the previous security stage, retained as history |
 | `evidence/secret-sweep-public-20261203.txt` | every sweep hit as `file:line:pattern`, plus the planted-control result |
-| `evidence/release-test-public-20261203.json` | the five release checks with their argv, rc and expectations |
+| `evidence/release-test-public-20261204.json` | the five release checks from the current run, with their argv, rc and expectations |
+| `evidence/release-test-public-20261203.json` | the same five checks from the previous run, retained as history |
 | `evidence/suite-stability-20261203.json` | the flake measurements quoted above |
 | `evidence/secvalidate-clone-20261203.txt` | the same security stage run as a bare clone invocation, with no environment variables set |
 

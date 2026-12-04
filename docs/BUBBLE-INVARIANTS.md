@@ -63,14 +63,16 @@ window the child carries that window; the test suite exercises the unequal case 
 
 ## I6 — The envelope evolves; it is not a fixed algorithm
 
-Each era's key comes from a ratchet, and the ratchet cost is measured rather than assumed. The committed
-run in `evidence/bench-bubble-20261203.json` records 200 steps at 314.241 µs per step, a scaling ratio of
-15.37, and `bounded: true`. Evolution is what keeps the design a living envelope instead of a static
-scheme whose compromise is permanent.
+Each era's key comes from a ratchet, and the ratchet cost is measured rather than assumed. Deriving
+era 200 from a fresh seed is 199 ratchet operations: the committed run in
+`evidence/bench-bubble-20261204.json` records 3.9865 µs per step and a scaling ratio of 4.13 for 4x
+the depth, inside the asserted band (2.5, 6.5). Evolution is what keeps the design a living envelope
+instead of a static scheme whose compromise is permanent.
 
 * Enforced: `bubble_life.ratchet` / `key_at` / `advance`.
-* Checked: `bench_bubble` records the numbers; the suite asserts the bound, not a machine-specific
-  timing. The figures above are read from that JSON, not transcribed.
+* Checked: `bench_bubble` records the numbers; `test_bench_bubble` asserts the linear band and the
+  exact work count, not a machine-specific timing. `test_benchmarks_doc` asserts that the figures
+  quoted in `docs/BENCHMARKS.md` still equal that JSON.
 
 ## I7 — Evidence, not confidence
 
@@ -79,8 +81,8 @@ directory, start and end timestamps, exit code and an explicit `quiet` flag; an 
 transcript is refused at seal time.
 
 * Enforced: `gate_run.run_gate`, `sats_seal.add_stage`, `pack_verify` (`EMPTY_FILE`, `REPRO_UNHASHED`).
-* Checked: `test_gate_run` (20 tests) and `test_pack_verify` (23 tests), both inside the 1049-test suite
-  reported in `evidence/cleanroom-public-20261203.txt`. The errata record they exercise lives in the
+* Checked: `test_gate_run` (20 tests) and `test_pack_verify` (32 tests), both inside the 1066-test suite
+  reported in `evidence/cleanroom-public-20261204.txt`. The errata record they exercise lives in the
   private source tree and is not part of this bundle.
 
 ## I8 — Do not collapse bubble into the standard model

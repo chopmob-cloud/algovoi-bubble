@@ -77,19 +77,19 @@ it and the check that fails if it is removed.
 
 ### Current validation state
 
-Measured 2026-12-03 on a clean-room Linux x86_64 host, Python 3.12.16,
+Measured 2026-12-04 on a clean-room Linux x86_64 host, Python 3.12.16,
 `cryptography` 50.0.1, from a `git archive` of the committed tree — not from a working
 checkout.
 
 | gate | result |
 |---|---|
-| Full test suite, run twice | **1049 / 1049** passed, 0 failed, 0 errored, **0 excluded** |
+| Full test suite, run twice | **1066 / 1066** passed, 0 failed, 0 errored, **0 excluded** |
 | Deterministic attack harness | **32 attacks, 32 blocked, 0 landed, 0 wrong-type** |
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
-| Secret sweep | 292 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
-| `release_test.py` | rc=0, 5 / 5 checks ok |
+| Secret sweep | 299 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
+| `release_test.py` | rc=0, 5 / 5 checks ok ([raw JSON](evidence/release-test-public-20261204.json)) |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
 
 Details, the full attack catalogue and reproduction commands:
@@ -101,13 +101,18 @@ A blocked attack is only counted when the harness also proves the guard has teet
 that guard alone must let the same attack land. An attack that "fails" because the artefact
 went missing is not a catch, and the gate rejects it.
 
-**One known flake, stated plainly.** `test_timing` asserts that `hmac.compare_digest` stays
-within 5% between an equal pair and a differing-last-byte pair at 1 KiB. That is a host
-timing-resolution measurement and it is noise-sensitive. In an interleaved A/B of 20 trials
-each in the same time window, the pristine pre-fix tree passed 18/20 and this tree 19/20;
-the test file is byte-identical between them. The flake is pre-existing host noise, not a
-property of this change, and a single green suite run is treated as a checkpoint rather
-than a stopping point.
+**One timing instrument, measured and then made robust.** `test_timing` asserts that
+`hmac.compare_digest` stays within 5% between an equal pair and a differing-last-byte pair
+at 1 KiB. On 2026-12-04 three consecutive clean-room gate runs failed that bound (12.8%,
+5.4%, 5.6%), while a quiet window on the same host measured at most 4.49% across 12 trials.
+The cause is arithmetic rather than the property: one scheduler interruption inside a ~26 ms
+sampling window adds about 20 ns per call, about 4% of a 0.5 us operation, and a single mean
+lets that one hiccup decide the result. The instrument now takes the median of five
+independent blocks. The 5% bound is unchanged. A deterministic fake-clock test proves the
+difference (a single mean reports 1.0 us, the median reports 0.5 us against a known 0.5 us
+cost), and a second test proves the robust instrument still sees a real early exit, so
+rejecting noise has not blinded it. The static checks, `compare_digest` present in both
+finish paths, carry the security weight regardless of the clock.
 
 ---
 
@@ -171,7 +176,8 @@ that produced it.
 | `evidence/bench-bubble-20261203.json` | bubble seal/open, ratchet, AEAD throughput, scaling |
 | `evidence/redteam-cleanroom-20261203.json` | all 32 attacks, each with its outcome and exception type |
 | `evidence/redteam-controls-cleanroom-20261203.json` | the four mutation controls and whether each guard has teeth |
-| `evidence/cleanroom-public-20261203.txt` | the full clean-room gate log, including both suite runs |
+| `evidence/cleanroom-public-20261204.txt` | the current clean-room gate log, including both suite runs and the benchmark controls |
+| `evidence/cleanroom-public-20261203.txt` | the previous gate log, retained as history |
 | `evidence/secvalidate-public-20261203.txt` | the security stage log, scored from its own JSON |
 | `evidence/secvalidate-clone-20261203.txt` | the same stage run with no environment variables set |
 | `evidence/secret-sweep-public-20261203.txt` | every sweep hit, with the planted-control result |
