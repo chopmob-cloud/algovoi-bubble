@@ -1,5 +1,6 @@
 import os
 import platform
+import statistics
 import sys
 import time
 from typing import Dict, Any
@@ -49,6 +50,21 @@ def ratchet_cost(steps: int) -> float:
     start = time.perf_counter()
     bubble_life.key_at(seed, steps)
     return time.perf_counter() - start
+
+
+def ratchet_cost_median(steps: int, blocks: int = 5) -> float:
+    """Median of *blocks* independent timings of `ratchet_cost(steps)`.
+
+    A single call at 200 steps is under a millisecond, so one scheduling hiccup dominates it
+    and the 800/200 quotient built from two such calls is not a stable measurement: a gate
+    run reported 6.99 against the asserted upper bound of 6.5. The median rejects a spiked
+    block without relaxing `LINEAR_BAND`, and it still reports genuinely quadratic work as
+    quadratic because every block is then slow. Both halves are asserted in
+    `test_bench_bubble.RatchetInstrumentTests`.
+    """
+    if blocks < 1:
+        raise ValueError("blocks must be >= 1")
+    return statistics.median(ratchet_cost(steps) for _ in range(blocks))
 
 # ----------------------------------------------------------------------
 # Main benchmark harness
@@ -123,7 +139,7 @@ def run() -> Dict[str, Any]:
     # Ratchet measurement (use 200 steps as baseline)
     # ------------------------------------------------------------------
     ratchet_steps = 200
-    ratchet_seconds = ratchet_cost(ratchet_steps)
+    ratchet_seconds = ratchet_cost_median(ratchet_steps)
     ratchet_per_s = ratchet_steps / ratchet_seconds if ratchet_seconds > 0 else 0.0
     per_step_us = (ratchet_seconds / ratchet_steps) * 1_000_000 if ratchet_steps else 0.0
 
@@ -159,7 +175,7 @@ def run() -> Dict[str, Any]:
             "aead_mb_per_s": aead_mb_per_s,
         },
         "ratchet": {
-            "scaling_ratio": round(ratchet_cost(800) / max(ratchet_cost(200), 1e-9), 2),
+            "scaling_ratio": round(ratchet_cost_median(800) / max(ratchet_cost_median(200), 1e-9), 2),
             "steps": ratchet_steps,
             "per_step_us": per_step_us,
         },

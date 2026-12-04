@@ -62,14 +62,19 @@ checkout.
 
 | gate | result |
 |---|---|
-| Full test suite, run twice | **1066 / 1066** passed, 0 failed, 0 errored, **0 excluded** |
+| Full test suite, run twice | **1078 / 1079** passed, 0 failed, 0 errored, **1 skipped**, **0 excluded** |
 | Deterministic attack harness | **32 attacks, 32 blocked, 0 landed, 0 wrong-type** |
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
-| Secret sweep | 299 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
+| Secret sweep | 301 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok ([raw JSON](evidence/release-test-public-20261204.json)) |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
+
+The single skip is `test_custody.LocationTests.test_windows_case_variants_of_the_tree_are_not_a_bypass`:
+it asserts a Windows filesystem property and cannot run on the Linux gate host. `worker_gate.py`
+counts skips separately from passes and prints each one with its reason, so the pass figure above
+is never inflated by a test that did not run.
 
 Details, the full attack catalogue and reproduction commands:
 [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md).
@@ -147,7 +152,7 @@ risk attached). The claims register does not support any of them.
 # full suite and the named-exclusion gate
 cd sats
 python -W ignore -m unittest discover -s . -p 'test_*.py'
-python worker_gate.py         # reports passed / failed / errored / excluded
+python worker_gate.py         # reports passed / failed / errored / skipped / excluded
 cd ..
 
 # deterministic attack harness and its mutation controls, from the repository root

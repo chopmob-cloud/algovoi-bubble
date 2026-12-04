@@ -82,5 +82,73 @@ class DocSuiteCountTests(unittest.TestCase):
         self.assertNotEqual(real + 1, real)
 
 
+def collected_total() -> int:
+    """The total unittest would report as `Ran N tests`, without running anything.
+
+    Loading is used rather than a real discovery run because this module is itself part
+    of the discovered suite: executing discovery here would recurse into itself. The
+    loader's countTestCases() is the same number the runner prints, and load errors are
+    surfaced rather than silently reducing the count.
+    """
+    loader = unittest.TestLoader()
+    suite = loader.discover(str(SATS), pattern="test_*.py")
+    if loader.errors:
+        raise AssertionError("the suite does not load cleanly:\n"
+                             + "\n".join(str(e) for e in loader.errors))
+    return suite.countTestCases()
+
+
+# "the full suite is 1075 today" / "The full suite is 1075 tests."
+TOTAL_CLAIM = re.compile(r"full suite is (\d+)")
+# "**1073 / 1074** passed" / "1073 / 1074 passed"
+GATE_ROW = re.compile(r"(\d+)\s*/\s*(\d+)\*{0,2}\s*passed")
+
+
+class DocTotalCountTests(unittest.TestCase):
+    """D9: the published suite TOTAL is a coverage claim too, and D6 did not check it.
+
+    D6 verifies each per-module count cited as `test_foo (N)`. The documents also state a
+    whole-suite total and a `passed / total` gate row; adding one test moved the total from
+    1074 to 1075 and every D6 test stayed green. The denominator is host-independent (a
+    skipped test is still collected), so it can be asserted here; the numerator is not,
+    because which tests self-skip depends on the platform.
+    """
+
+    def test_the_quoted_total_equals_the_collected_total(self) -> None:
+        real = collected_total()
+        wrong = []
+        for doc in DOCS:
+            if not doc.is_file():
+                continue
+            text = doc.read_text(encoding="utf-8")
+            for m in TOTAL_CLAIM.finditer(text):
+                if int(m.group(1)) != real:
+                    wrong.append(f"{doc.name}: 'full suite is {m.group(1)}', unittest collects {real}")
+            # Scope the gate row to lines that actually state the suite result. The
+            # documents also quote the mutant's `2/2 passed` and the superseded
+            # `1066 / 1066 passed` as history; those are not claims about this suite.
+            for line in text.splitlines():
+                if "suite" not in line.lower():
+                    continue
+                for m in GATE_ROW.finditer(line):
+                    if int(m.group(2)) != real:
+                        wrong.append(f"{doc.name}: gate row denominator {m.group(2)}, "
+                                     f"unittest collects {real}")
+        self.assertEqual(wrong, [], "stale suite totals:\n" + "\n".join(wrong))
+
+    def test_the_documents_state_a_total_at_all(self) -> None:
+        """A gate that finds nothing to check is not a gate."""
+        found = 0
+        for d in DOCS:
+            if not d.is_file():
+                continue
+            text = d.read_text(encoding="utf-8")
+            found += len(TOTAL_CLAIM.findall(text))
+            found += sum(len(GATE_ROW.findall(ln)) for ln in text.splitlines()
+                         if "suite" in ln.lower())
+        self.assertGreaterEqual(found, 3,
+                                "expected the published docs to state the suite total several times")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -54,6 +54,43 @@ def build_suite(names: list[str]) -> tuple[unittest.TestSuite, list[str]]:
     return suite, broken
 
 
+def tally(result: unittest.TestResult, total: int) -> dict[str, int]:
+    """Outcome counts that add up to `total`. A skip is not a pass.
+
+    `total - failures - errors` counts every skipped test inside the numerator, which publishes an
+    N/N figure that the runner's own `OK (skipped=1)` line, printed just above it, contradicts.
+    """
+    failed = len(result.failures)
+    errored = len(result.errors)
+    skipped = len(result.skipped)
+    return {"total": total, "passed": total - failed - errored - skipped,
+            "failed": failed, "errored": errored, "skipped": skipped}
+
+
+def summary(result: unittest.TestResult, total: int, excluded: dict[str, str],
+            ok: bool | None = None) -> str:
+    """The published line: passes, failures, errors, skips and exclusions, each stated separately.
+
+    `ok` lets the caller fold in conditions the result object cannot see (import failures, dead
+    exclusions, an empty suite) so the printed verdict and the exit code never disagree.
+    """
+    t = tally(result, total)
+    if ok is None:
+        ok = not (t["failed"] or t["errored"])
+    return (f"WORKER GATE  {'PASS' if ok else 'FAIL'}  {t['passed']}/{t['total']} passed, "
+            f"{t['failed']} failed, {t['errored']} errored, "
+            f"{t['skipped']} skipped, {len(excluded)} excluded")
+
+
+def skip_reasons(result: unittest.TestResult) -> list[tuple[str, str]]:
+    """Every test that skipped itself, with the reason it gave.
+
+    `EXCLUDED` covers only modules dropped before the run. A case that skips itself through
+    `checkout.require_*()` or a platform `skipIf` is visible only here.
+    """
+    return [(test.id(), reason) for test, reason in result.skipped]
+
+
 def main(argv: list[str]) -> int:
     sys.path.insert(0, str(HERE))
     names, dead = discover_names()
@@ -73,12 +110,12 @@ def main(argv: list[str]) -> int:
     result = unittest.TextTestRunner(verbosity=1, stream=sys.stdout).run(suite)
 
     for module, reason in EXCLUDED.items():
-        print(f"skipped  {module:<24} {reason}")
+        print(f"excluded {module:<24} {reason}")
+    for name, why in skip_reasons(result):
+        print(f"self-skipped  {name}: {why}")
 
     ok = not broken and not dead and result.wasSuccessful() and total > 0
-    print(f"WORKER GATE  {'PASS' if ok else 'FAIL'}  "
-          f"{total - len(result.failures) - len(result.errors)}/{total} passed, "
-          f"{len(result.failures)} failed, {len(result.errors)} errored, {len(EXCLUDED)} excluded")
+    print(summary(result, total, EXCLUDED, ok))
     return 0 if ok else 1
 
 

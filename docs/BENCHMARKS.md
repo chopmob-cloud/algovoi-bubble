@@ -50,20 +50,20 @@ Source: `evidence/bench-bubble-20261204.json`, produced by `sats/bench_bubble.py
 
 | metric | value |
 |---|---|
-| `seal_per_s` | 291852.1 |
-| `open_per_s` | 309202.2 |
-| `ratchet_per_s` | 250846.0 |
-| `aead_mb_per_s` | 8582.1 |
+| `seal_per_s` | 310728.1 |
+| `open_per_s` | 337868.9 |
+| `ratchet_per_s` | 334378.8 |
+| `aead_mb_per_s` | 8718.1 |
 | ratchet steps | 200 |
-| ratchet per-step µs | 3.9865 |
-| ratchet scaling ratio | 4.13 |
+| ratchet per-step µs | 2.9906 |
+| ratchet scaling ratio | 4.1 |
 | `header_bytes` | 110 |
 | `sealed_bytes` | 1048604 |
 | `payload_bytes` | 1048576 |
 | `aead_overhead` | 28 |
-| seal samples | 58373 |
-| open samples | 61841 |
-| AEAD samples | 1717 |
+| seal samples | 62146 |
+| open samples | 67574 |
+| AEAD samples | 1744 |
 | bounded (finished inside the declared budget) | True |
 
 ### What these rates do and do not cover
@@ -79,17 +79,19 @@ Seal and open rates use a 4 KiB payload; the AEAD throughput figure uses 1 MiB.
 plus a 16-byte tag. The header is 110 bytes and is unsecret and unsigned. It states
 claims, it does not prove them.
 
-The two AEAD figures measure nearly the same work and now agree: `bench_sats` times raw
+The two AEAD figures measure nearly the same work and are close: `bench_sats` times raw
 AES-GCM over 1 MiB (8065.0 MB/s) and `bench_bubble` times the seal path over 1 MiB
-(8582.1 MB/s), averaged over 1717 seals. They are separate runs on the same container,
-so the small difference is run-to-run variation, not a property of the seal path.
+(8718.1 MB/s), averaged over 1744 seals. They are separate measurements on the same
+container. The gap is small and is **not attributed here**: it could be the extra work in
+the seal path, host load, or both, and cross-run variance on this host is unmeasured, so
+calling it noise would be a claim without a measurement behind it.
 
 ### What the ratchet figures measure
 
 `ratchet_cost(steps)` is the time to derive era `steps` from a fresh seed, which is one
 `bubble_life.key_at` call and therefore `steps - 1` ratchet operations. `ratchet_per_s`
-and per-step µs are computed from that single derivation, so they describe the marginal
-cost of advancing the chain.
+and per-step µs are computed from the **median of five** such derivations, so they describe
+the marginal cost of advancing the chain without letting one scheduling hiccup decide it.
 
 Random access is a different operation and is not what these two figures report.
 `key_at(seed, n)` walks forward from the seed, so reaching an arbitrary era costs n-1
@@ -102,19 +104,33 @@ cheap path, and re-deriving from the seed is the expensive one.
   sample counts. No absolute throughput assertion anywhere in the harness. It measures,
   it does not promise.
 - The ratchet must scale linearly and must not fake it by caching. Both halves are
-  asserted by `test_bench_bubble.py` (14 tests): the 800/200 timing ratio must fall inside
+  asserted by `test_bench_bubble.py` (17 tests): the 800/200 timing ratio must fall inside
   `bench_bubble.LINEAR_BAND` = (2.5, 6.5), and the number of ratchet operations performed
   must equal `steps - 1` exactly. The count is what catches a faked linear cost, which a
-  timing ratio alone cannot distinguish from honest work.
-- The gate re-runs this benchmark on every run, so the log in `evidence/` and the JSON
-  tabulated above are two measurements of the same code, not one. The four figures both
-  artefacts report (`per_step_us`, `ratchet_per_s`, `aead_mb_per_s`, `scaling_ratio`) must
-  agree to within 10% across those two runs; `sats/test_benchmarks_doc.py` recomputes every
-  delta from the two committed files, prints them, and fails if the bound is broken (D7).
-  That test prints the exact per-figure deltas on every run, and they are recorded in the
-  gate's own suite log. They are deliberately not transcribed into prose here, because the
-  gate re-runs the benchmark each time and the deltas move with host load. The table quotes
-  `evidence/bench-bubble-20261204.json` and nothing else.
+  timing ratio alone cannot distinguish from honest work. Each depth is timed as the
+  **median of five blocks**: a single sub-millisecond sample let one scheduling hiccup
+  report a ratio of 6.99 against the 6.5 upper bound on a gate run, and the band was not
+  widened to absorb it. `RatchetInstrumentTests` proves the median rejects that spike and
+  still reports genuinely quadratic work as quadratic.
+- The gate writes `evidence/bench-bubble-20261204.json` from one `bench_bubble.run()` call,
+  then prints the benchmark block in the gate log by **reading that same JSON back**. That
+  block is in `evidence/cleanroom-public-20261204.txt` (`scaling_ratio`, `per_step_us`,
+  `ratchet_per_s`, `aead_mb_per_s`). The cleanroom harness that does this is not part of
+  the published tree, so the readback step is reported from the run and is not reproducible
+  from this repo alone. The two committed artefacts are therefore one measurement and its
+  readback, not two independent runs. What D7 asserts is that they are **paired**:
+  the four figures both carry (`per_step_us`, `ratchet_per_s`, `aead_mb_per_s`,
+  `scaling_ratio`) must agree to within 10%, a tolerance that absorbs the log's rounding
+  (4 decimal places on `per_step_us`, 1 on the rates). Refreshing one artefact without the
+  other breaks the bound and reddens the gate; mutating the committed JSON's `per_step_us`
+  by +25% produced `19.999… not less than 10.0`.
+  **This is not a host-load variance measurement.** An earlier version of this page and of
+  the test's docstring described it as one, which was wrong: when both artefacts come from
+  the same gate run the deltas are 0.00% by construction, and the non-zero deltas previously
+  reported here came from a JSON and a log committed from *different* gates. Genuine
+  run-to-run variance on this host is **unmeasured** — one container, one benchmark execution
+  per gate — and establishing it is the next phase's N-run task, not a claim made here.
+  The table quotes `evidence/bench-bubble-20261204.json` and nothing else.
 - These are single-host, single-process figures on one container. They are not a
   capacity plan, not a multi-host result, and not a comparison against any other
   implementation.

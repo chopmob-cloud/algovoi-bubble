@@ -18,24 +18,38 @@ against a `git archive` of the committed tree. Raw results:
 | wrong exception type / crash | 0 |
 | honest positive controls | 6 / 6 |
 | mutation controls with teeth | 4 / 4 |
-| full suite (run twice) | 1066 / 1066, 0 failed, 0 errored, 0 excluded |
+| full suite (run twice) | 1078 / 1079 passed, 0 failed, 0 errored, 1 skipped, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
 | benchmark scaling controls (NC3 quadratic, NC4 faked cost) | 2 / 2 re-reddened their own tests |
 | benchmark-document controls (D1-D5) | 5 / 5 re-reddened their own tests |
 | suite-count gate (D6) | `test_doc_suite_counts` re-reddened when `test_pack_verify` was quoted as 23 instead of 32 |
-| run-to-run variance gate (D7) | `test_benchmarks_doc` re-reddened when the quoted largest delta was planted below the value the two committed artefacts give |
-| secret sweep | 299 files, planted control fired, 5 hits (all attributed below) |
+| artefact-pairing gate (D7) | `test_benchmarks_doc` re-reddened when the committed JSON's `per_step_us` was mutated +25% against the gate log's readback of it (20.00% > the 10% bound) |
+| gate-summary arithmetic control | restoring `total - failures - errors` re-reddened 5 of the 7 tests in `test_worker_gate`, including `2/2 passed` beside `1 skipped` |
+| prose-figure gate (D8) | `test_benchmarks_doc` re-reddened when `BENCHMARKS.md` prose quoted 8582.1 MB/s, a figure no committed artefact reports |
+| suite-total gate (D9) | `test_doc_suite_counts` re-reddened when the docs quoted a total of 1074 while `unittest` collects 1079 |
+| ratchet-instrument control | `RatchetInstrumentTests`: on a fixture whose first 800-step block spikes 8x, a single sample reports 32.00 (outside the band) while the median of five blocks reports 4.00 (inside); a fixture that is 16x on every block stays outside the band under the median |
+| secret sweep | 301 files, planted control fired, 5 hits (all attributed below) |
 | `release_test.py` (5 checks) | rc=0, 5/5 ok (`evidence/release-test-public-20261204.json`) |
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
 means the documented refusal, not an accidental `TypeError`.
+
+### Which run the published figures come from
+
+Every figure in this document and in `BENCHMARKS.md` is read from the committed evidence
+files, which are the artefacts of a single cleanroom gate run. The tree that lands is then
+gated again on the same host with those evidence files present, and that verification run
+must report the same suite result. The verification run's own log is not republished:
+publishing it would change the tree it describes, and the next run would need publishing in
+turn. What is committed is therefore one run's evidence plus a re-gate of the landed tree,
+not a claim that the committed log is itself the last command executed.
 
 ## Secret sweep, with every hit attributed
 
 The file count is of the staged tree at gate time, including the run's own log directory. It is
 not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
 289 before that directory existed, and 292 before the benchmark-document gate and its evidence
-file were added. The current explicit-`WORK` log counts **299**.
+file were added. The current explicit-`WORK` log counts **301**.
 The bare-invocation comparison is from the 2026-12-03 run and is dated here so it is not read
 as a current measurement: `sh validation/secvalidate.sh` with no environment set counted
 **293** there, beside an explicit count of **292** in the same run, because the bare invocation
@@ -150,6 +164,35 @@ re-reddened its own test; every restore was byte-identical (`MUTATION_MATRIX_PAS
 | M6 | parser re-narrowed to `.py` | TEETH |
 | M7 | "key material" disposition removed | TEETH |
 
+## The gate's own summary line — a skip is not a pass
+
+Found on 2026-12-04 while triaging superseded background gate logs.
+`worker_gate.py` computed its pass figure as `total - failures - errors`, which
+counts a skipped test as a pass, and printed `0 excluded` from `len(EXCLUDED)` —
+the *module* exclusions, which are empty. The suite's own unittest line in the
+same log read `OK (skipped=1)`. The published figure `1066 / 1066 passed,
+0 excluded` was therefore false: one test had not run, and the gate said it had.
+
+The skip is
+`test_custody.LocationTests.test_windows_case_variants_of_the_tree_are_not_a_bypass`,
+which asserts a Windows filesystem property and cannot run on the Linux gate host.
+
+Fixed by three tested functions in `sats/worker_gate.py`:
+
+| function | what it guarantees |
+|---|---|
+| `tally(result, total)` | `passed = total - failed - errored - skipped`, and the four parts sum to `total` |
+| `summary(result, total, excluded, ok)` | states passes, failed, errored, skipped and excluded separately; takes the caller's `ok`, so the line can never say PASS while `main` returns 1 |
+| `skip_reasons(result)` | every self-skip printed with its test id and its reason |
+
+Module exclusions are now labelled `excluded` and self-skips `self-skipped`, so
+the two words no longer name the same thing.
+
+Mutation control: restoring the old formula alone re-reddened **5 of the 7** tests
+in `sats/test_worker_gate.py`, including `2/2 passed` printed beside `1 skipped`
+— the exact published defect. The restore was byte-identical and the suite
+returned to GREEN.
+
 ## Independent review
 
 Two independent models reviewed the same bytes (post-image sha256
@@ -199,7 +242,7 @@ runs are retained because deleting an inconvenient result is not validation.
 
 ## Suite stability, measured
 
-The full suite is 1066 tests. One of them is a host timing-resolution assertion,
+The full suite is 1079 tests. One of them is a host timing-resolution assertion,
 `test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte`,
 which requires `hmac.compare_digest` to stay within 5% between an equal pair and a
 differing-last-byte pair at 1 KiB. It is noise-sensitive by construction.

@@ -72,9 +72,13 @@ class CoherenceTests(unittest.TestCase):
         costs 4x when linear and 16x when every era is re-derived from the seed. The superlinearity
         previously observed here was structural, not machine noise: `ratchet_cost` derived every era
         1..n, so it performed n(n-1)/2 ratchet steps instead of n-1.
+
+        Each depth is timed as the median of five blocks. A single sub-millisecond sample let
+        one scheduling hiccup report 6.99 against this band on a gate run; the band itself is
+        unchanged, and `RatchetInstrumentTests` proves the median still rejects quadratic work.
         """
-        single = B.ratchet_cost(200)
-        quad = B.ratchet_cost(800)
+        single = B.ratchet_cost_median(200)
+        quad = B.ratchet_cost_median(800)
         self.assertGreater(quad, single, "more steps must cost more")
         self.assertLess(quad, 15.0, f"deriving 800 eras took {quad:.1f}s, which is not usable")
         ratio = quad / single
@@ -94,6 +98,19 @@ class CoherenceTests(unittest.TestCase):
             self.assertEqual(spy.call_count, n - 1,
                              f"ratchet_cost({n}) performed {spy.call_count} ratchet steps, "
                              f"expected {n - 1}; {n * (n - 1) // 2} would mean every era was re-derived")
+
+    def test_seal_and_open_round_trip(self) -> None:
+        """The module docstring lists this as asserted, so assert it explicitly.
+
+        A positive `open_per_s` only proves `open_` did not raise on the harness's own blob. The
+        round-trip property is stronger and different: the plaintext comes back byte-identical.
+        """
+        seed = b"\x11" * 32
+        habitat = b"gate-round-trip"
+        payload = b"the quick brown fox jumps over the lazy dog" * 64
+        key = bubble_life.key_at(seed, 7)
+        blob = bubble_life.seal(key, payload, epoch=7, habitat=habitat)
+        self.assertEqual(bubble_life.open_(key, blob, epoch=7, habitat=habitat), payload)
 
     def test_the_ratchet_reports_per_step_cost(self) -> None:
         self.assertGreater(self.r["ratchet"]["per_step_us"], 0)
@@ -123,6 +140,51 @@ class CoherenceTests(unittest.TestCase):
 
     def test_two_runs_agree_on_the_sizes(self) -> None:
         self.assertEqual(B.run()["sizes"], self.r["sizes"])
+
+
+class RatchetInstrumentTests(unittest.TestCase):
+    """The scaling ratio is a quotient of two sub-millisecond timings.
+
+    `ratchet_cost(200)` is about 0.8 ms and `ratchet_cost(800)` about 3 ms on the gate
+    container. One scheduling hiccup during either call moves the quotient a long way: a
+    gate run measured 6.99 against the asserted upper bound of 6.5 while both full-suite
+    runs in the same gate passed. The band is not widened to absorb that. The instrument is
+    changed to the median of several blocks, the same fix already proven in `test_timing`,
+    and these tests show the fixture is hostile enough to tell the two instruments apart.
+    """
+
+    @staticmethod
+    def _fake(samples):
+        calls = {200: 0, 800: 0}
+
+        def cost(steps):
+            i = calls[steps]
+            calls[steps] += 1
+            return samples[steps][i]
+        return cost
+
+    def test_one_scheduling_hiccup_does_not_move_the_scaling_ratio(self) -> None:
+        lo, hi = B.LINEAR_BAND
+        # First 800-step block spikes 8x; every other block is honest.
+        samples = {200: [0.0008] * 5, 800: [0.0256] + [0.0032] * 4}
+        single = samples[800][0] / samples[200][0]
+        self.assertFalse(lo < single < hi,
+                         f"the fixture must defeat a single sample: ratio {single:.2f}")
+        with mock.patch.object(B, "ratchet_cost", side_effect=self._fake(samples)):
+            ratio = B.ratchet_cost_median(800) / B.ratchet_cost_median(200)
+        self.assertTrue(lo < ratio < hi,
+                        f"median of blocks reports {ratio:.2f}, outside {B.LINEAR_BAND}; "
+                        "one hiccup must not decide the result")
+
+    def test_the_median_instrument_still_rejects_quadratic_work(self) -> None:
+        """A robust instrument must not become a permissive one."""
+        lo, hi = B.LINEAR_BAND
+        samples = {200: [0.0008] * 5, 800: [0.0128] * 5}   # 16x on every block
+        with mock.patch.object(B, "ratchet_cost", side_effect=self._fake(samples)):
+            ratio = B.ratchet_cost_median(800) / B.ratchet_cost_median(200)
+        self.assertFalse(lo < ratio < hi,
+                         f"genuine quadratic work reports {ratio:.2f} and must stay outside "
+                         f"{B.LINEAR_BAND}")
 
 
 from slow import mark_slow_module as _mark_slow

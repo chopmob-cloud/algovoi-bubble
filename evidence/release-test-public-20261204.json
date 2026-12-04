@@ -17,8 +17,8 @@
       "name": "unit suite",
       "ok": true,
       "rc": 0,
-      "seconds": 27.583441972732544,
-      "tail": "/tmp/vall-ol9s5a_5/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0"
+      "seconds": 27.763200521469116,
+      "tail": "/tmp/vall-rjg6xqyb/archive/b2: FAIL artifact hash mismatch: artifacts/plan.txt; artifact hash mismatch at index 0"
     },
     {
       "argv": [
@@ -37,7 +37,7 @@
       "name": "pack verify",
       "ok": true,
       "rc": 1,
-      "seconds": 0.0537109375,
+      "seconds": 0.052411556243896484,
       "tail": "}"
     },
     {
@@ -56,7 +56,7 @@
       "name": "stage view",
       "ok": true,
       "rc": 1,
-      "seconds": 0.017123699188232422,
+      "seconds": 0.017315387725830078,
       "tail": "{\"ok\": false, \"counts\": {\"stages\": 7, \"not_evidenced\": 1}, \"stages\": [{\"stage\": \"plan\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"build\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"test\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"validate\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"security\", \"ok\": false, \"quiet\": true, \"problems\": [\"transcript is empty\"]}, {\"stage\": \"hack\", \"ok\": true, \"quiet\": false, \"problems\": []}, {\"stage\": \"bench\", \"ok\": true, \"quiet\": false, \"problems\": []}]}"
     },
     {
@@ -72,14 +72,14 @@
       "counts": {
         "excepted": 58,
         "missing": 0,
-        "present": 188
+        "present": 190
       },
       "cwd": ".",
       "expect_rc": 0,
       "name": "citations",
       "ok": true,
       "rc": 0,
-      "seconds": 0.030191421508789062,
+      "seconds": 0.03029942512512207,
       "tail": "}"
     },
     {
@@ -100,7 +100,7 @@
       "name": "security",
       "ok": true,
       "rc": 0,
-      "seconds": 2.2067227363586426,
+      "seconds": 2.1489710807800293,
       "tail": "{\"counted\": true, \"counts\": {\"attempted\": 18, \"blocked\": 18, \"green\": 2, \"red\": 0, \"suites\": 2}, \"ok\": true, \"suites\": [{\"attempted\": 8, \"blocked\": 8, \"ok\": true, \"rc\": 0, \"suite\": \"e2e attacks\"}, {\"attempted\": 10, \"blocked\": 10, \"ok\": true, \"rc\": 0, \"suite\": \"hack gate\"}]}"
     }
   ],

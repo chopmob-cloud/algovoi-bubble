@@ -1,12 +1,12 @@
 === STAGE identity ===
 Python 3.12.16
 cryptography 50.0.1
-staged .py files: 183
+staged .py files: 184
 CR bytes in LIVE .py (must be 0): 0
 CR bytes in archive/ (235 expected, preserved by .gitattributes -text): 235
-3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-fixU/src/sats/sats_core.py
-f500ffe517f6fbaa453643432118a2770e21376d73c95dc814456908c43c9759  /work-fixU/src/sats/test_helper_contracts.py
-tree under test: /work-fixU/src   baseline: /work-fixU/base
+3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-fixAB/src/sats/sats_core.py
+f500ffe517f6fbaa453643432118a2770e21376d73c95dc814456908c43c9759  /work-fixAB/src/sats/test_helper_contracts.py
+tree under test: /work-fixAB/src   baseline: /work-fixAB/base
 === STAGE build ===
 PASS  compileall (sats + root)
 PASS  pip check (offline install closure)
@@ -14,19 +14,19 @@ No broken requirements found.
 FINDING  lockfile --require-hashes in a FRESH venv rc=1 (non-zero = the pin gap is real)
 === STAGE validate: the repo's own documented gate ===
 PASS  full suite, run 1
+Ran 25 tests in 0.016s
+OK
+OK 2026-12-01
+Ran 1079 tests in 27.372s
+OK (skipped=1)
+PASS  full suite, run 2 (their doc says twice)
 Ran 25 tests in 0.017s
 OK
 OK 2026-12-01
-Ran 1066 tests in 27.300s
-OK (skipped=1)
-PASS  full suite, run 2 (their doc says twice)
-Ran 25 tests in 0.015s
-OK
-OK 2026-12-01
-Ran 1066 tests in 27.331s
+Ran 1079 tests in 27.444s
 OK (skipped=1)
 PASS  worker_gate.py (their named-exclusion gate)
-WORKER GATE  PASS  1066/1066 passed, 0 failed, 0 errored, 0 excluded
+WORKER GATE  PASS  1078/1079 passed, 0 failed, 0 errored, 1 skipped, 0 excluded
 PASS  release_test.py (5 checks)
 VERDICT: PASS
 PASS  security_suite.py (their two red-team suites)
@@ -48,29 +48,29 @@ Ran 33 tests in 0.002s
 OK
 === STAGE benchmark: the fixed harness produces the evidence ===
 PASS  bench_bubble.run() produces a report
-scaling_ratio 4.01 asserted band (2.5, 6.5)
-per_step_us 3.9511
-ratchet_per_s 253094.1
-aead_mb_per_s 8731.4
-samples {'aead': 1747, 'open': 66376, 'seal': 61331}
+scaling_ratio 4.1 asserted band (2.5, 6.5)
+per_step_us 2.9906
+ratchet_per_s 334378.8
+aead_mb_per_s 8718.1
+samples {'aead': 1744, 'open': 67574, 'seal': 62146}
 bounded True
 PASS  report reads back with the band and sample counts
 === STAGE negative controls on the ratchet fix ===
 MUTATED
 PASS  NC3 gate goes red when every era is re-derived (quadratic)
 AssertionError: 19900 != 199 : ratchet_cost(200) performed 19900 ratchet steps, expected 199; 19900 would mean every era was re-derived
-AssertionError: 16.432523555646043 not less than 6.5 : ratio 16.43 is not the linear scaling the spec requires
-AssertionError: False is not true : reported scaling_ratio 16.4 is outside the asserted band (2.5, 6.5)
-Ran 14 tests in 6.439s
+AssertionError: 15.349994103614073 not less than 6.5 : ratio 15.35 is not the linear scaling the spec requires
+AssertionError: False is not true : reported scaling_ratio 16.37 is outside the asserted band (2.5, 6.5)
+Ran 17 tests in 23.888s
 MUTATED
 PASS  NC4 gate goes red when the cost is faked with no work
 AssertionError: 0 != 199 : ratchet_cost(200) performed 0 ratchet steps, expected 199; 19900 would mean every era was re-derived
-AssertionError: 8.300048648379743e-08 not greater than 9.900031727738678e-08 : more steps must cost more
-Ran 14 tests in 1.803s
-FAILED (failures=2)
+AssertionError: 4.500179784372449e-08 not greater than 5.099718691781163e-08 : more steps must cost more
+AssertionError: False is not true : reported scaling_ratio 1.0 is outside the asserted band (2.5, 6.5)
+Ran 17 tests in 1.804s
 PASS  bench_bubble.py restored byte-identical
 PASS  restored tree: benchmark tests green
-Ran 14 tests in 1.827s
+Ran 17 tests in 1.886s
 OK
 === RESULT ===
 failed stages: 0
