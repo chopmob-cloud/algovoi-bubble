@@ -100,6 +100,34 @@ def _mean_microseconds(fn, a, b, n=SAMPLES, blocks=5):
     return statistics.median(per_block)
 
 
+def _paired_gap_percent(fn, a, equal_copy, differ, n=SAMPLES, blocks=5):
+    """Median of `blocks` per-block gaps, equal and differing calls interleaved.
+
+    Measuring the two operands in separate phases lets host drift between the phases
+    masquerade as a timing side channel: the median of each phase faithfully reports
+    the slowdown. Interleaving makes the drift common mode, so it cancels inside each
+    block's gap before the median is taken. The bound this feeds is unchanged, and
+    `test_the_paired_instrument_still_sees_a_real_early_exit` proves the cancellation
+    does not blind the clock to a genuine per-call difference.
+    """
+    clock = time.perf_counter
+    gaps = []
+    for _ in range(blocks):
+        total_equal = 0.0
+        total_differ = 0.0
+        for _ in range(n):
+            start = clock()
+            fn(a, equal_copy)
+            total_equal += clock() - start
+            start = clock()
+            fn(a, differ)
+            total_differ += clock() - start
+        equal = total_equal / n
+        differing = total_differ / n
+        gaps.append(abs(equal - differing) / max(equal, differing, 1e-12) * 100)
+    return statistics.median(gaps)
+
+
 class StaticTests(unittest.TestCase):
     def test_both_finish_paths_use_compare_digest(self):
         tree = _module_tree()
@@ -129,13 +157,15 @@ class StaticTests(unittest.TestCase):
 
 class InstrumentTests(unittest.TestCase):
     def test_compare_digest_is_not_separated_by_a_differing_last_byte(self):
-        """1 KiB, where a timing instrument on this host can actually resolve the difference."""
+        """1 KiB, where a timing instrument on this host can actually resolve the difference.
+
+        Paired, not sequential: a clean-room gate on 2026-12-04 measured 6.27% between
+        two separately-timed phases (equal 0.519us, differing 0.554us) with no early
+        exit anywhere in `compare_digest`. The bound is unchanged at 5%.
+        """
         a, equal_copy, b = _distinct_tag_pair(1024)
-        equal = _mean_microseconds(hmac.compare_digest, a, equal_copy)
-        differ = _mean_microseconds(hmac.compare_digest, a, b)
-        gap = abs(equal - differ) / max(equal, differ) * 100
-        self.assertLess(gap, 5.0, f"compare_digest separated by {gap:.1f}% (equal {equal:.3f}us, "
-                                  f"differing {differ:.3f}us)")
+        gap = _paired_gap_percent(hmac.compare_digest, a, equal_copy, b)
+        self.assertLess(gap, 5.0, f"compare_digest separated by {gap:.1f}% across paired blocks")
 
     def test_the_instrument_can_catch_an_early_exit(self):
         """Teeth: a byte loop that returns on the first mismatch must be visible to this clock.
@@ -246,6 +276,83 @@ class InstrumentRobustnessTests(unittest.TestCase):
         self.assertGreater(equal / max(first, 1e-9), 2.0,
                            f"the robust instrument cannot see an early exit "
                            f"(equal {equal:.3f}us, first-byte {first:.3f}us)")
+
+
+class PairedInstrumentTests(unittest.TestCase):
+    """The median rejects a spiked block; it cannot reject drift between two runs.
+
+    `_mean_microseconds` is called twice in sequence: all the equal-tag blocks, then
+    all the differing-tag blocks. If the host slows down between those two phases —
+    frequency scaling, cache pressure, a neighbour on the box — every equal block is
+    measured fast and every differing block slow, and the median of each faithfully
+    reports the drift as if it were a timing side channel. On 2026-12-04 a clean-room
+    gate failed that way at 6.27% (equal 0.519us, differing 0.554us) with the
+    median-of-five instrument already in place.
+
+    The fix is to pair the measurements: interleave equal and differing calls inside
+    each block, so drift is common mode and cancels in that block's gap, then take the
+    median of the per-block gaps. The 5% bound is unchanged.
+    """
+
+    def test_common_mode_drift_between_phases_is_not_a_side_channel(self):
+        """Deterministic: a fake clock whose per-invocation cost ramps steadily upward.
+
+        No wall-clock noise enters this assertion. The sequential instrument measures
+        the equal operand thousands of invocations before the differing one, so it reads
+        the host's slowdown as a gap; the paired instrument interleaves them and reads
+        none. Both halves are asserted, so the test distinguishes the instruments rather
+        than merely agreeing with the new one.
+        """
+        from unittest import mock
+
+        def drifting_clock(rate):
+            # A monotonic ramp, not a single step: a hard switch lands in one block and
+            # the median discards it, which would leave this test unable to tell the two
+            # instruments apart. A ramp makes every block see the same drift.
+            state = {"n": 0, "t": 0.0}
+
+            def clock():
+                state["n"] += 1
+                state["t"] += 0.5e-6 * (1.0 + rate * state["n"])
+                return state["t"]
+
+            return clock
+
+        def noop(left, right):
+            return True
+
+        a = b"x" * 1024
+        # The host slows by 10% per 1000 clock invocations. Measured in separate phases,
+        # the differing phase sits ~20000 invocations later than the equal one and reads
+        # roughly twice the cost. Interleaved, the two operands are two invocations apart
+        # and read the same cost to within a hundredth of a percent.
+        with mock.patch.object(time, "perf_counter", drifting_clock(1e-4)):
+            equal = _mean_microseconds(noop, a, a, n=2000)
+            differ = _mean_microseconds(noop, a, a, n=2000)
+        sequential_gap = abs(equal - differ) / max(equal, differ) * 100
+        with mock.patch.object(time, "perf_counter", drifting_clock(1e-4)):
+            paired_gap = _paired_gap_percent(noop, a, a, a, n=2000)
+        self.assertGreater(sequential_gap, 10.0,
+                           f"the fixture no longer separates the instruments: the sequential "
+                           f"gap is only {sequential_gap:.2f}%")
+        self.assertLess(paired_gap, 1.0,
+                        f"the paired instrument reported {paired_gap:.2f}% for two identical "
+                        f"operations under common-mode drift; it is measuring the host, not the call")
+
+    def test_the_paired_instrument_still_sees_a_real_early_exit(self):
+        """Teeth: cancelling drift must not cancel a genuine per-call difference."""
+        def early_exit(left, right):
+            for i in range(len(left)):
+                if left[i] != right[i]:
+                    return False
+            return True
+
+        a, equal_copy, _ = _distinct_tag_pair(1024)
+        differ_first = bytes(bytearray(b"y" + b"x" * 1023))
+        gap = _paired_gap_percent(early_exit, a, equal_copy, differ_first, n=2000)
+        self.assertGreater(gap, 50.0,
+                           f"the paired instrument cannot see an early exit (gap {gap:.2f}%); "
+                           f"rejecting drift has blinded the clock")
 
 
 if __name__ == "__main__":

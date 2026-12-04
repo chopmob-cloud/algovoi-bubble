@@ -1,0 +1,34 @@
+trial  1  paired  0.443%   sequential  0.504%
+trial  2  paired  0.188%   sequential  0.476%
+trial  3  paired  0.728%   sequential  0.320%
+trial  4  paired  0.473%   sequential  0.120%
+trial  5  paired  0.126%   sequential  0.613%
+trial  6  paired  0.435%   sequential  3.242%
+trial  7  paired  0.440%   sequential  0.288%
+trial  8  paired  0.376%   sequential  0.068%
+trial  9  paired  0.701%   sequential  2.293%
+trial 10  paired  0.282%   sequential  0.018%
+trial 11  paired  0.563%   sequential  0.854%
+trial 12  paired  0.133%   sequential  4.444%
+trial 13  paired  0.987%   sequential  4.707%
+trial 14  paired  0.514%   sequential  1.399%
+trial 15  paired  0.182%   sequential  1.038%
+trial 16  paired  0.218%   sequential  3.053%
+trial 17  paired  0.153%   sequential  3.802%
+trial 18  paired  0.378%   sequential  0.527%
+trial 19  paired  0.470%   sequential  0.569%
+trial 20  paired  0.735%   sequential  1.496%
+trial 21  paired  0.593%   sequential  1.600%
+trial 22  paired  0.187%   sequential  1.513%
+trial 23  paired  0.606%   sequential  0.809%
+trial 24  paired  0.263%   sequential  6.120%
+trial 25  paired  0.304%   sequential  1.493%
+trial 26  paired  0.498%   sequential  1.441%
+trial 27  paired  0.218%   sequential  3.280%
+trial 28  paired  0.217%   sequential  0.532%
+trial 29  paired  0.238%   sequential  3.012%
+trial 30  paired  0.145%   sequential  4.449%
+
+trials              30
+paired   max 0.987%  median 0.377%  over 5.0%: 0/30
+sequential max 6.120%  median 1.420%  over 5.0%: 1/30

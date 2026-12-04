@@ -11,10 +11,14 @@ cryptography==50.0.1 \
 # The offline closure is not cryptography alone: pip resolves cffi and pycparser too, and
 # --require-hashes refuses any requirement it cannot find pinned with == and hashed here.
 # These hashes are of the wheels the gate harness stages beside the tree; no .whl is
-# committed (git ls-files carries none). The cffi pin is the cp312 manylinux x86_64 wheel
-# the clean room installs, so this closure is Linux/x86_64/cp312-specific; pycparser is
-# py3-none-any. cryptography keeps its nine platform hashes.
+# committed (git ls-files carries none). Two cffi wheels are pinned, one per platform, so the
+# lock installs on the gate host and on a developer host without either one weakening the
+# pin: c1453022 is the cp312 manylinux x86_64 wheel the clean room installs, f53e442b is the
+# cp312 win_amd64 wheel a Windows host installs. Both were checked against PyPI's own index
+# for cffi 2.1.1, not copied from a pip error line. pycparser is py3-none-any, so it needs
+# one hash for every platform. cryptography keeps its nine platform hashes.
 cffi==2.1.1 \
-    --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf
+    --hash=sha256:c1453022f490d2459a11819d83ad1d586e9ff65a12ac3e705ffebd46d3685dcf \
+    --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
 pycparser==3.12 \
     --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e

@@ -1,0 +1,11 @@
+{
+  "verdict": "block",
+  "findings": [
+    {
+      "file": "sats/bench_bubble.py",
+      "line": 67,
+      "why": "ratchet_cost_median returns `return ratchet_cost(steps)` \u2014 a single sample, not the median of `blocks` timings the docstring (line 56) promises. The noise-robustness the change exists to provide is absent, so test_one_scheduling_hiccup_does_not_move_the_scaling_ratio gets ratio 8.0, not 4.0, and its band assertion fails."
+    }
+  ],
+  "advice": "Enumeration: LINEAR_BAND=(2.5,6.5) (line 14); ratchet_cost_median (lines 55-67) body is only `return ratchet_cost(steps)` with no statistics.median call despite the docstring 'Median of *blocks* independent timings' and the import of statistics; fixture 200->[0.0008]*5, 800->[0.0256,0.0032,0.0032,0.0032,0.0032]. Derivation: the mocked ratchet_cost_median(800) returns samples[800][0]=0.0256 and ratchet_cost_median(200) returns samples[200][0]=0.0008, so ratio=0.0256/0.0008=8.0, which is NOT inside (2.5,6.5) \u2014 the assertion at the hiccup test fails. With a real median the 800 value would be 0.0032 and the ratio 4.0, inside the band, so the median is the documented and required behavior. The 16x fixture (0.0128/0.0008=16.0) happens to stay outside the band, but only by coincidence of the single-sample path. Fix: compute the median over `blocks` independent calls (e.g. sorted(...)[len//2] or statistics.median) in ratchet_cost_median."
+}

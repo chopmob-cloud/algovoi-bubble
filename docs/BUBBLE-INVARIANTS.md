@@ -64,14 +64,15 @@ different keys and cannot merge`, and no output directory was created.
 
 Each era's key comes from a ratchet, and the ratchet cost is measured rather than assumed. Deriving
 era 200 from a fresh seed is 199 ratchet operations: the committed run in
-`evidence/bench-bubble-20261204.json` records 3.9865 µs per step and a scaling ratio of 4.13 for 4x
+`evidence/bench-bubble-20261204.json` records 2.9640 µs per step and a scaling ratio of 3.7 for 4x
 the depth, inside the asserted band (2.5, 6.5). Evolution is what keeps the design a living envelope
 instead of a static scheme whose compromise is permanent.
 
 * Enforced: `bubble_life.ratchet` / `key_at` / `advance`.
 * Checked: `bench_bubble` records the numbers; `test_bench_bubble` asserts the linear band and the
   exact work count, not a machine-specific timing. `test_benchmarks_doc` asserts that the figures
-  quoted in `docs/BENCHMARKS.md` still equal that JSON.
+  quoted in `docs/BENCHMARKS.md` still equal that JSON, and that every document attributing a
+  per-step figure or a scaling ratio to that JSON quotes its real value.
 
 ## I7 — Evidence, not confidence
 

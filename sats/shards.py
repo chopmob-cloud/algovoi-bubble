@@ -132,7 +132,14 @@ def combine(shards: List[bytes], k: int) -> bytes:
             secret_byte ^= term
         secret_bytes.append(secret_byte)
 
-    return bytes(secret_bytes)
+    # The reconstructed private key must not outlive this call. CPython will not
+    # zeroise it for us, so copy the result out and then overwrite the accumulator
+    # in place. Truncating instead would leave the secret reachable in the freed
+    # allocation; the length is preserved so the overwrite is observable.
+    out = bytes(secret_bytes)
+    for i in range(len(secret_bytes)):
+        secret_bytes[i] = 0
+    return out
 
 
 def shard_commitment(shard: bytes) -> str:

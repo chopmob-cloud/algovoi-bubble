@@ -150,5 +150,70 @@ class DocTotalCountTests(unittest.TestCase):
                                 "expected the published docs to state the suite total several times")
 
 
+SWEEP_LOG = ROOT / "evidence" / "secret-sweep-public-20261204.txt"
+SCANNED = re.compile(r"files scanned:\s*(\d+)")
+
+
+def scanned_count() -> int:
+    """The number of files the committed secret-sweep log actually scanned."""
+    if not SWEEP_LOG.is_file():
+        raise AssertionError(f"{SWEEP_LOG.name} is not in the tree; the sweep count is unprovable")
+    m = SCANNED.search(SWEEP_LOG.read_text(encoding="utf-8"))
+    if m is None:
+        raise AssertionError(f"{SWEEP_LOG.name} prints no 'files scanned: N' line")
+    return int(m.group(1))
+
+
+def current_sweep_counts(line: str) -> list[int]:
+    """The swept-file counts a line presents as CURRENT.
+
+    Two shapes state one: `N files` on a line about the sweep, and `counts **N**` on a line
+    that says "current". The section also carries dated history (289, 292, 293 from earlier
+    runs) which is true as history and must not be compared against today's log, and
+    mutation-control rows quote a planted falsehood on purpose.
+    """
+    if "re-reddened" in line:
+        return []
+    out = []
+    if "sweep" in line.lower():
+        out += [int(m) for m in re.findall(r"(\d+)\s*files", line)]
+    if "current" in line.lower():
+        out += [int(m) for m in re.findall(r"counts\s*\*{0,2}(\d+)", line)]
+    return out
+
+
+class DocSweepCountTests(unittest.TestCase):
+    """D10: the swept-file count is a coverage claim, and nothing checked it.
+
+    D8 guards the benchmark figures and D9 the suite total. The secret sweep's file count
+    was quoted in three places with no gate at all, so it drifted from 301 to 305 as
+    evidence files were added and every gate stayed green. The count is read from the
+    committed log, never typed.
+    """
+
+    def test_every_quoted_sweep_count_equals_the_committed_log(self) -> None:
+        real = scanned_count()
+        wrong = []
+        for doc in sorted((ROOT / "docs").glob("*.md")) + [ROOT / "README.md"]:
+            if not doc.is_file():
+                continue
+            for line in doc.read_text(encoding="utf-8").splitlines():
+                for quoted in current_sweep_counts(line):
+                    if quoted != real:
+                        wrong.append(f"{doc.name}: quotes {quoted} swept files, "
+                                     f"the committed log scanned {real}")
+        self.assertEqual(wrong, [], "stale sweep counts:\n" + "\n".join(wrong))
+
+    def test_the_documents_state_a_sweep_count_at_all(self) -> None:
+        """A gate that finds nothing to check is not a gate."""
+        found = 0
+        for doc in sorted((ROOT / "docs").glob("*.md")) + [ROOT / "README.md"]:
+            if not doc.is_file():
+                continue
+            for line in doc.read_text(encoding="utf-8").splitlines():
+                found += len(current_sweep_counts(line))
+        self.assertGreaterEqual(found, 3, "expected the sweep count to be stated several times")
+
+
 if __name__ == "__main__":
     unittest.main()

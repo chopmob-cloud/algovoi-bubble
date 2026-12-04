@@ -1,10 +1,10 @@
 === identity of the tree under attack ===
-3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-fixAB/src/sats/sats_core.py
-1965b6f3fbc4967ed98f7525f94b26578df81df7cd3527bf6a2bd4bb95c10543  /work-fixAB/src/sats/bubble_life.py
-9bf376da408ba218be6d47b8492f08c80f38643fdd3b03f4462a9bcbbb1e2952  /work-fixAB/src/sats/epoch_store.py
+3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-fixAK/src/sats/sats_core.py
+1965b6f3fbc4967ed98f7525f94b26578df81df7cd3527bf6a2bd4bb95c10543  /work-fixAK/src/sats/bubble_life.py
+9bf376da408ba218be6d47b8492f08c80f38643fdd3b03f4462a9bcbbb1e2952  /work-fixAK/src/sats/epoch_store.py
 === secret sweep + planted control ===
 PASS  secret sweep (planted control fired)
-files scanned: 301
+files scanned: 313
 bare-32-char tokens (noise, counted not reported): 21
 secret hits: 5
   HIT sats/test_custody.py:194 pem-private-key

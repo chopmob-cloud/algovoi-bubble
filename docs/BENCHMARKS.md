@@ -50,20 +50,20 @@ Source: `evidence/bench-bubble-20261204.json`, produced by `sats/bench_bubble.py
 
 | metric | value |
 |---|---|
-| `seal_per_s` | 310728.1 |
-| `open_per_s` | 337868.9 |
-| `ratchet_per_s` | 334378.8 |
-| `aead_mb_per_s` | 8718.1 |
+| `seal_per_s` | 310738.2 |
+| `open_per_s` | 332439.9 |
+| `ratchet_per_s` | 337377.9 |
+| `aead_mb_per_s` | 8644.8 |
 | ratchet steps | 200 |
-| ratchet per-step µs | 2.9906 |
-| ratchet scaling ratio | 4.1 |
+| ratchet per-step µs | 2.9640 |
+| ratchet scaling ratio | 3.7 |
 | `header_bytes` | 110 |
 | `sealed_bytes` | 1048604 |
 | `payload_bytes` | 1048576 |
 | `aead_overhead` | 28 |
-| seal samples | 62146 |
-| open samples | 67574 |
-| AEAD samples | 1744 |
+| seal samples | 62148 |
+| open samples | 66488 |
+| AEAD samples | 1729 |
 | bounded (finished inside the declared budget) | True |
 
 ### What these rates do and do not cover
@@ -81,7 +81,7 @@ claims, it does not prove them.
 
 The two AEAD figures measure nearly the same work and are close: `bench_sats` times raw
 AES-GCM over 1 MiB (8065.0 MB/s) and `bench_bubble` times the seal path over 1 MiB
-(8718.1 MB/s), averaged over 1744 seals. They are separate measurements on the same
+(8644.8 MB/s), averaged over 1729 seals. They are separate measurements on the same
 container. The gap is small and is **not attributed here**: it could be the extra work in
 the seal path, host load, or both, and cross-run variance on this host is unmeasured, so
 calling it noise would be a claim without a measurement behind it.

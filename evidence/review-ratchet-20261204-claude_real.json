@@ -1,0 +1,5 @@
+{
+  "verdict": "clean",
+  "findings": [],
+  "advice": "ratchet_cost_median's return expression is `return statistics.median(ratchet_cost(steps) for _ in range(blocks))`. For the fixture: 200-step samples [0.0008]*5 all equal, median=0.0008; 800-step samples sorted [0.0032,0.0032,0.0032,0.0032,0.0256], median=0.0032 (middle of 5). Ratio = 0.0032/0.0008 = 4.0, which lies inside (2.5,6.5), so the first test's assertion holds. For the second test's fixture (16x on every block, all five 800-step samples equal 0.0128 and 200-step equal 0.0008), median of each is unchanged by the hiccup logic (all values identical), giving ratio 16.0, which is outside (2.5,6.5) as required. The mock.patch.object(B,'ratchet_cost',...) patch works correctly because ratchet_cost_median references the unqualified name 'ratchet_cost', resolved against module globals at call time, so the patch is honored. No discrepancies found between documented behavior, code, and test fixtures."
+}

@@ -18,7 +18,7 @@ against a `git archive` of the committed tree. Raw results:
 | wrong exception type / crash | 0 |
 | honest positive controls | 6 / 6 |
 | mutation controls with teeth | 4 / 4 |
-| full suite (run twice) | 1078 / 1079 passed, 0 failed, 0 errored, 1 skipped, 0 excluded |
+| full suite (run twice) | 1086 / 1087 passed, 0 failed, 0 errored, 1 skipped, 0 excluded |
 | docs-gate mutation matrix | 7 / 7 |
 | benchmark scaling controls (NC3 quadratic, NC4 faked cost) | 2 / 2 re-reddened their own tests |
 | benchmark-document controls (D1-D5) | 5 / 5 re-reddened their own tests |
@@ -26,9 +26,12 @@ against a `git archive` of the committed tree. Raw results:
 | artefact-pairing gate (D7) | `test_benchmarks_doc` re-reddened when the committed JSON's `per_step_us` was mutated +25% against the gate log's readback of it (20.00% > the 10% bound) |
 | gate-summary arithmetic control | restoring `total - failures - errors` re-reddened 5 of the 7 tests in `test_worker_gate`, including `2/2 passed` beside `1 skipped` |
 | prose-figure gate (D8) | `test_benchmarks_doc` re-reddened when `BENCHMARKS.md` prose quoted 8582.1 MB/s, a figure no committed artefact reports |
-| suite-total gate (D9) | `test_doc_suite_counts` re-reddened when the docs quoted a total of 1074 while `unittest` collects 1079 |
+| prose-figure gate, widened (D8) | `test_benchmarks_doc` re-reddened when `BUBBLE-INVARIANTS.md` attributed 3.9865 µs per step to a JSON then recording 2.9906 — a false attribution in a file the BENCHMARKS-only gate never read |
+| suite-total gate (D9) | `test_doc_suite_counts` re-reddened when the docs quoted a total of 1074 while `unittest` collected 1079 |
 | ratchet-instrument control | `RatchetInstrumentTests`: on a fixture whose first 800-step block spikes 8x, a single sample reports 32.00 (outside the band) while the median of five blocks reports 4.00 (inside); a fixture that is 16x on every block stays outside the band under the median |
-| secret sweep | 301 files, planted control fired, 5 hits (all attributed below) |
+| sweep-count gate (D10) | `test_doc_suite_counts.DocSweepCountTests`: the swept-file count was quoted in three places with no gate, and drifted 301 → 305 as evidence files were added while every gate stayed green; the gate reads `files scanned:` from the committed log and re-reddened on that real drift |
+| timing-instrument control (paired) | `PairedInstrumentTests`: on a fake clock ramping 10% per 1000 invocations, measuring the two operands in separate phases reports 12.50% for two identical operations while interleaving them reports under 1%; reverting the interleaving alone re-reddened that test and the live 5% bound (5.7%). The bound was not widened |
+| secret sweep | 316 files, planted control fired, 5 hits (all attributed below) |
 | `release_test.py` (5 checks) | rc=0, 5/5 ok (`evidence/release-test-public-20261204.json`) |
 
 A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
@@ -49,7 +52,7 @@ not a claim that the committed log is itself the last command executed.
 The file count is of the staged tree at gate time, including the run's own log directory. It is
 not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
 289 before that directory existed, and 292 before the benchmark-document gate and its evidence
-file were added. The current explicit-`WORK` log counts **301**.
+file were added. The current explicit-`WORK` log counts **316**.
 The bare-invocation comparison is from the 2026-12-03 run and is dated here so it is not read
 as a current measurement: `sh validation/secvalidate.sh` with no environment set counted
 **293** there, beside an explicit count of **292** in the same run, because the bare invocation
@@ -195,18 +198,44 @@ returned to GREEN.
 
 ## Independent review
 
-Two independent models reviewed the same bytes (post-image sha256
-`66b9dd7a24241dd3…`, diff 23,011 bytes). Each was also sent a fail-open mutant in
-which the existence assertion was replaced by `assertIsInstance(broken, dict)`,
-which can never fail.
+Two independent models reviewed the ratchet-instrument change, and each was also sent a
+fail-open mutant in which `ratchet_cost_median` returns a single sample instead of a median,
+so the noise-robustness the change exists to provide is absent. The verdicts and the byte
+hashes of what was reviewed are committed, not summarised:
 
-| reviewer | real change | fail-open mutant |
-|---|---|---|
-| Claude (sonnet) | clean | block — names the trivial assert |
-| Mistral | clean | block — names the same assert |
+| reviewer | real change | fail-open mutant | committed verdict |
+|---|---|---|---|
+| Claude (sonnet) | clean | block — names `return ratchet_cost(steps)` at `sats/bench_bubble.py:74` | `evidence/review-ratchet-20261204-claude_real.json`, `evidence/review-ratchet-20261204-claude_mutant.json` |
+| Mistral (`zai-glm-5-3-flash`) | clean | block — names the same single-sample return at line 67 | `evidence/review-ratchet-20261204-mistral_real.json`, `evidence/review-ratchet-20261204-mistral_mutant.json` |
+
+The Mistral lane's own header records the reviewed bytes: real `sats/bench_bubble.py`
+sha256 `794627393ab4023f…`, mutant `0a6dea9465f1910a…`, `sats/test_bench_bubble.py`
+`09dcde1a452b4e5b…` in both, `finish=stop` in both
+(`evidence/review-ratchet-20261204-mistral_real.err`, `evidence/review-ratchet-20261204-mistral_mutant.err`).
 
 No split. Both were shown able to fail before their clean verdicts were counted.
 A reviewer that clears the mutant is not used.
+
+An earlier review of the citation gate's existence assertion (post-image sha256
+`66b9dd7a24241dd3…`, diff 23,011 bytes, mutant `assertIsInstance(broken, dict)`) also
+returned clean/block from both models. **Its transcripts are not in this tree**, so it is
+recorded as history and is not counted as evidence here.
+
+### Prose review of the published documents: no usable verdict
+
+A separate lane reviewed the documents against the committed evidence, with seven planted
+falsehoods. It did not produce a verdict that can be counted:
+
+| lane | outcome |
+|---|---|
+| Claude, control (planted) | **block** — caught 5 of the 7 plants; never enumerated the `LINEAR_BAND` rename, and marked the planted date row supported |
+| Claude, draft | malformed JSON (stray quote at char 578) — **no verdict** |
+| Mistral, control and draft | empty responses, 0-byte bodies — **no verdict** |
+
+An empty or unparseable lane is a harness fault, not a pass. The two real findings the
+control surfaced were fixed and gated: the false `3.9865 µs / 4.13` attribution in
+`BUBBLE-INVARIANTS.md`, and the README's unqualified `--require-hashes` claim. The prose
+lane is **not** claimed as a clean review of these documents.
 
 ## Earlier red-team runs, reported honestly
 
@@ -233,6 +262,12 @@ runs are retained because deleting an inconvenient result is not validation.
   cases fail on the authoring host under Python 3.14.9 / `cryptography` 50.0.2;
   attribution to the interpreter and dependency mismatch is **unproven** and would be
   settled by a 3.14 venv with the locked versions.
+- The install closure is not reproducible from the lock alone. `pip check` passes in the
+  gate's prepared environment, but `pip install --require-hashes -r sats/requirements.lock`
+  in a fresh virtual environment exits 1, recorded as
+  `FINDING lockfile --require-hashes in a FRESH venv rc=1` in
+  `evidence/cleanroom-public-20261204.txt`. The gap is attributed and open; it is not a
+  passing stage.
 - One test was a host timing-resolution assertion and was noise-sensitive. It failed
   2 of 12 isolated trials, and in an interleaved A/B over 20 trials each in the same time
   window the pristine pre-change tree failed 2 and this tree failed 1
@@ -242,7 +277,7 @@ runs are retained because deleting an inconvenient result is not validation.
 
 ## Suite stability, measured
 
-The full suite is 1079 tests. One of them is a host timing-resolution assertion,
+The full suite is 1087 tests. One of them is a host timing-resolution assertion,
 `test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte`,
 which requires `hmac.compare_digest` to stay within 5% between an equal pair and a
 differing-last-byte pair at 1 KiB. It is noise-sensitive by construction.
@@ -288,6 +323,37 @@ red against the single-mean implementation:
 Removing the median alone re-reddens the fake-clock test; restoring it returns the suite to
 green. The static checks, `compare_digest` present in both finish paths, carry the security
 weight regardless of the clock.
+
+### Second root cause: drift between the two phases, 2026-12-04
+
+The median removed within-block spikes, and the flake still returned at `/work-fixAF`:
+**6.267%** (equal 0.519 us / differing 0.554 us). The remaining cause is structural, not
+noise. The two operands were timed in **separate phases** — five blocks of the equal pair,
+then five blocks of the differing pair — so any host drift between those phases is
+indistinguishable from an early exit. A median over blocks cannot reject it, because every
+block in the second phase sees the same shifted host.
+
+The fix interleaves them. `_paired_gap_percent` alternates one equal call and one differing
+call inside each block, computes that block's gap, and takes the median of the per-block
+gaps. Drift becomes common mode and cancels before the median is taken. The 5% bound and the
+sample count are unchanged.
+
+Measured on the gate host, 30 trials in one window, both instruments side by side
+(`sats/timing_stability.py`, log `evidence/timing-stability-20261204.txt`):
+
+| instrument | max gap | median gap | trials over the 5% bound |
+|---|---|---|---|
+| sequential phases (the defect) | 6.120% | 1.420% | 1 / 30 |
+| paired per block (the fix) | 0.987% | 0.377% | 0 / 30 |
+
+The defect reproduced independently of the gate run that first exposed it, and the paired
+instrument did not cross the bound once.
+
+Two controls were added first and shown red (`NameError`, then the assertions). The first
+fake-clock fixture was **toothless** and is recorded as such: a hard clock step lands in one
+block, the median discards it, and the sequential mutant passed. It was replaced with a
+monotonic ramp that every block sees; the sequential mutant then failed both the
+deterministic test (12.50% for two identical operations) and the live bound (5.7%).
 
 ## Raw logs
 

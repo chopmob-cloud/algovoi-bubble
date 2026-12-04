@@ -62,12 +62,12 @@ checkout.
 
 | gate | result |
 |---|---|
-| Full test suite, run twice | **1078 / 1079** passed, 0 failed, 0 errored, **1 skipped**, **0 excluded** |
+| Full test suite, run twice | **1086 / 1087** passed, 0 failed, 0 errored, **1 skipped**, **0 excluded** |
 | Deterministic attack harness | **32 attacks, 32 blocked, 0 landed, 0 wrong-type** |
 | Honest positive controls | **6 / 6** succeeded |
 | Mutation controls (guard removed → attack must land) | **4 / 4** teeth proven, 0 vacuous |
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
-| Secret sweep | 301 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
+| Secret sweep | 316 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok ([raw JSON](evidence/release-test-public-20261204.json)) |
 | Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
 
@@ -169,10 +169,14 @@ python bench_sats.py          # writes bench-<host>.json
 python -c "import json,bench_bubble;print(json.dumps(bench_bubble.run(),indent=2))"
 ```
 
-The offline install closure is pinned in `sats/requirements.lock` and installed with
-`--require-hashes`. The `cffi` and `pycparser` pins are single-hash and therefore specific
-to the Linux/x86_64/cp312 wheels the gate stages; `cryptography` carries nine platform
-hashes. No wheel is committed to this repository.
+The offline install closure is pinned in `sats/requirements.lock`. The gate's prepared
+environment satisfies it (`pip check` passes), but installing that lock with
+`--require-hashes` into a **fresh** virtual environment fails: the gate log records
+`FINDING lockfile --require-hashes in a FRESH venv rc=1`. That pin gap is open, not
+fixed, so a reader cannot reproduce the install from the lock alone. The `cffi` and
+`pycparser` pins are single-hash and therefore specific to the Linux/x86_64/cp312 wheels
+the gate stages; `cryptography` carries nine platform hashes. No wheel is committed to
+this repository.
 
 ---
 
@@ -191,8 +195,9 @@ hashes. No wheel is committed to this repository.
 The implementation is private. The public edition of this repository publishes
 documentation and evidence only: the README, six notes under `docs/`, the `evidence/`
 artefacts they quote, and the explainer video under `media/`. No protocol source, no
-test source and no harness source is published, and no licence is needed for an
-edition that grants no reuse of code.
+test source and no harness source is published. The whole work is licensed under
+Apache 2.0 (see `LICENSE` and `NOTICE`); that licence covers the published edition
+too, and declaring it does not publish the implementation.
 
 Every figure in the public notes is read from a committed `evidence/` artefact, and the
 gates that enforce that (`sats/test_benchmarks_doc.py`, `sats/test_doc_suite_counts.py`)
@@ -208,5 +213,32 @@ differ by edition; its job does not: say where a cited file lives.
 
 ## Licence
 
-**Not yet declared.** No licence file is committed. Until one is chosen and added at the
-repository root, no permission to reuse this code is granted.
+**Apache License 2.0.** The full text is committed at the repository root as
+`LICENSE`, byte-identical to the canonical text published by the Apache Software
+Foundation (11,358 bytes, SHA-256
+`cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`). `NOTICE`
+carries the copyright and the third-party position.
+
+Copyright 2026 Chris Hopley <chris@algovoi.co.uk> (AlgoVoi, www.algovoi.co.uk).
+
+**What this covers.** The work in this repository is licensed under Apache 2.0 and
+may be reused under its terms, including the patent grant in section 3 and the
+redistribution and attribution conditions in section 4. In the public edition that
+grant covers the documentation, the evidence files and the media.
+
+**What it does not cover.** The public edition does not include the implementation,
+its tests, its gates or the attack harness. No permission to reuse that code is
+granted or implied by the public notice. Declaring the licence does not publish the
+implementation.
+
+**What a reader can verify, and what they cannot.** Every figure quoted in the
+public notes is measured on the private tree and is attributable to a raw log
+committed under `evidence/`; a reader can check that the figure matches the log. A
+reader cannot re-run the suite, the attack harness or the gates from the public
+edition, because the code that produces them is not there. These are measurements
+reported by us, not results reproducible from that edition. That limit is stated
+rather than left for the reader to discover.
+
+**Not a warranty.** Sections 7 and 8 disclaim warranty and limit liability. The
+benchmark figures in `docs/BENCHMARKS.md` are measurements on one host, not
+performance promises.

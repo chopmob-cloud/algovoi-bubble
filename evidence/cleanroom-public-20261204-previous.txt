@@ -1,0 +1,77 @@
+=== STAGE identity ===
+Python 3.12.16
+cryptography 50.0.1
+staged .py files: 184
+CR bytes in LIVE .py (must be 0): 0
+CR bytes in archive/ (235 expected, preserved by .gitattributes -text): 235
+3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-fixAG/src/sats/sats_core.py
+f500ffe517f6fbaa453643432118a2770e21376d73c95dc814456908c43c9759  /work-fixAG/src/sats/test_helper_contracts.py
+tree under test: /work-fixAG/src   baseline: /work-fixAG/base
+=== STAGE build ===
+PASS  compileall (sats + root)
+PASS  pip check (offline install closure)
+No broken requirements found.
+FINDING  lockfile --require-hashes in a FRESH venv rc=1 (non-zero = the pin gap is real)
+=== STAGE validate: the repo's own documented gate ===
+PASS  full suite, run 1
+Ran 25 tests in 0.016s
+OK
+OK 2026-12-01
+Ran 1082 tests in 27.640s
+OK (skipped=1)
+PASS  full suite, run 2 (their doc says twice)
+Ran 25 tests in 0.015s
+OK
+OK 2026-12-01
+Ran 1082 tests in 27.650s
+OK (skipped=1)
+PASS  worker_gate.py (their named-exclusion gate)
+WORKER GATE  PASS  1081/1082 passed, 0 failed, 0 errored, 1 skipped, 0 excluded
+PASS  release_test.py (5 checks)
+VERDICT: PASS
+PASS  security_suite.py (their two red-team suites)
+{"counted": true, "counts": {"attempted": 18, "blocked": 18, "green": 2, "red": 0, "suites": 2}, "ok": true, "suites": [{"attempted": 8, "blocked": 8, "ok": true, "rc": 0, "suite": "e2e attacks"}, {"attempted": 10, "blocked": 10, "ok": true, "rc": 0, "suite": "hack gate"}]}
+=== STAGE negative controls: prove this gate can fail ===
+MUTATED
+PASS  NC1 gate goes red when the V8 bound is removed
+Ran 6 tests in 0.000s
+FAILED (failures=1)
+MUTATED
+PASS  NC2 gate goes red when the epoch AAD binding is removed
+Ran 27 tests in 0.003s
+FAILED (failures=1)
+=== STAGE restore: byte-identical and green again ===
+PASS  sats_core.py restored byte-identical
+PASS  bubble_life.py restored byte-identical
+PASS  restored tree: contract + life tests green
+Ran 33 tests in 0.002s
+OK
+=== STAGE benchmark: the fixed harness produces the evidence ===
+PASS  bench_bubble.run() produces a report
+scaling_ratio 4.12 asserted band (2.5, 6.5)
+per_step_us 3.2683
+ratchet_per_s 305969.5
+aead_mb_per_s 8397.9
+samples {'aead': 1680, 'open': 64261, 'seal': 61049}
+bounded True
+PASS  report reads back with the band and sample counts
+=== STAGE negative controls on the ratchet fix ===
+MUTATED
+PASS  NC3 gate goes red when every era is re-derived (quadratic)
+AssertionError: 19900 != 199 : ratchet_cost(200) performed 19900 ratchet steps, expected 199; 19900 would mean every era was re-derived
+AssertionError: 16.05515573774704 not less than 6.5 : ratio 16.06 is not the linear scaling the spec requires
+AssertionError: False is not true : reported scaling_ratio 16.26 is outside the asserted band (2.5, 6.5)
+Ran 17 tests in 23.964s
+MUTATED
+PASS  NC4 gate goes red when the cost is faked with no work
+AssertionError: 0 != 199 : ratchet_cost(200) performed 0 ratchet steps, expected 199; 19900 would mean every era was re-derived
+AssertionError: 1.0196889713225852 not greater than 2.5 : ratio 1.02 suggests the work was skipped
+AssertionError: False is not true : reported scaling_ratio 1.18 is outside the asserted band (2.5, 6.5)
+Ran 17 tests in 1.804s
+PASS  bench_bubble.py restored byte-identical
+PASS  restored tree: benchmark tests green
+Ran 17 tests in 1.883s
+OK
+=== RESULT ===
+failed stages: 0
+CLEANROOM GREEN

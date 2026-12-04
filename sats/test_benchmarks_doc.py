@@ -169,6 +169,54 @@ class BenchmarkDocTests(unittest.TestCase):
                 f"prose says {n} seals, {BUBBLE_JSON.name} says "
                 f"{self.bubble['samples']['aead']}")
 
+    def test_every_doc_quoting_the_ratchet_figures_quotes_the_real_ones(self):
+        """D8 widened: the figure guard must not stop at one document.
+
+        BUBBLE-INVARIANTS.md I6 attributed "3.9865 µs per step and a scaling ratio of
+        4.13" to evidence/bench-bubble-20261204.json, which records 2.9906 and 4.1.
+        Every table gate and the BENCHMARKS-only prose gate stayed green, because the
+        false attribution lived in a different file. An independent prose review found
+        it; this assertion is what makes the finding mechanical.
+
+        Scoped to the two phrasings that attribute a figure to the committed run, so
+        the superseded section's bare historical numbers are not flagged. Lines that
+        describe a mutation control ("re-reddened ...") are skipped for the same reason
+        D9 scopes its gate row: a control row quotes a planted falsehood on purpose, and
+        flagging it would make the matrix unwritable. The band is checked in every doc
+        for the same reason: a stale band is a stale claim about the harness.
+        """
+        docs = sorted((ROOT / "docs").glob("*.md")) + [ROOT / "README.md"]
+        per_step = self.bubble["ratchet"]["per_step_us"]
+        ratio = self.bubble["ratchet"]["scaling_ratio"]
+        found = 0
+        for p in docs:
+            text = p.read_text(encoding="utf-8")
+            for line in text.splitlines():
+                if "re-reddened" in line:
+                    continue          # a mutation-control description, not a claim
+                for m in re.finditer(r"([0-9]+(?:\.[0-9]+)?)\s*µs per step", line):
+                    token = m.group(1)
+                    dec = len(token.split(".")[1]) if "." in token else 0
+                    found += 1
+                    self.assertEqual(
+                        round(float(per_step), dec), float(token),
+                        f"{p.name} quotes {token} µs per step, but {BUBBLE_JSON.name} "
+                        f"records {per_step!r}")
+                for m in re.finditer(r"scaling ratio of\s*([0-9]+(?:\.[0-9]+)?)", line):
+                    token = m.group(1)
+                    dec = len(token.split(".")[1]) if "." in token else 0
+                    found += 1
+                    self.assertEqual(
+                        round(float(ratio), dec), float(token),
+                        f"{p.name} quotes a scaling ratio of {token}, but "
+                        f"{BUBBLE_JSON.name} records {ratio!r}")
+            for m in re.finditer(r"band \(([0-9.]+),\s*([0-9.]+)\)", text):
+                self.assertEqual((float(m.group(1)), float(m.group(2))), B.LINEAR_BAND,
+                                 f"{p.name} quotes a band the harness does not export")
+        self.assertGreaterEqual(found, 2,
+                                "no doc attributes the ratchet figures to the committed "
+                                "run any more; the guard would be vacuous")
+
     def test_the_quoted_scaling_band_is_the_band_the_harness_exports(self):
         lo, hi = B.LINEAR_BAND
         m = re.search(r"LINEAR_BAND`?\s*=\s*\(([\d.]+),\s*([\d.]+)\)", self.md)
