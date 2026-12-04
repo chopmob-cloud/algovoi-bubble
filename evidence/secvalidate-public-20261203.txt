@@ -1,0 +1,35 @@
+=== identity of the tree under attack ===
+3a6481ea45bb31f0f024ece9c8a7450bf8bcf92893da7694123e73a8d07cd3b9  /work-pub12/src/sats/sats_core.py
+1965b6f3fbc4967ed98f7525f94b26578df81df7cd3527bf6a2bd4bb95c10543  /work-pub12/src/sats/bubble_life.py
+9bf376da408ba218be6d47b8492f08c80f38643fdd3b03f4462a9bcbbb1e2952  /work-pub12/src/sats/epoch_store.py
+=== secret sweep + planted control ===
+PASS  secret sweep (planted control fired)
+files scanned: 292
+bare-32-char tokens (noise, counted not reported): 21
+secret hits: 5
+  HIT sats/test_custody.py:194 pem-private-key
+  HIT sats/test_ops.py:55 pem-private-key
+  HIT validation/secret_sweep.py:15 openssh-private-key
+  HIT validation/secret_sweep.py:15 pem-private-key
+  HIT validation/secret_sweep.py:60 pem-private-key
+CONTROL planted secret detected: True
+after removal, hits back to baseline: True
+planted file removed: True
+=== independent attack pass ===
+controls: 6/6 honest cases succeeded
+attacks: 32  blocked=32  landed=0  wrong-type/crash=0
+SCORE attacks=32 blocked=32 landed=0 wrong_type=0 controls_ok=6/6
+PASS  every attack blocked, every honest control succeeded
+PASS  attack pass scored from its JSON
+=== mutation controls: does each block have teeth ===
+  TEETH PROVEN habitat swap with habitat dropped from AAD: opened under a different habitat: b'control plaintext'
+  TEETH PROVEN era swap with epoch dropped from AAD: era-3 blob opened as era 2: b'control plaintext'
+  TEETH PROVEN resurrect destroyed era with put guard removed: era file written again: True; get still refuses (era has been destroyed) -- the destroyed set is a second guard
+  TEETH PROVEN sequence 2**64 with the u64 bound removed: window accepted=True; u64 packing: NOT encodable: 'Q' format requires 0 <= number <= 18446744073709551615
+controls written: 4
+SCORE controls=4 teeth_proven=4 vacuous=0
+PASS  every dropped guard let its attack land
+PASS  mutation controls scored from their JSON
+=== RESULT ===
+failed stages: 0
+SECURITY VALIDATE GREEN

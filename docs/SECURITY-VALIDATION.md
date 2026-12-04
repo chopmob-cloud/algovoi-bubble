@@ -1,0 +1,250 @@
+# Security validation
+
+Run 2026-12-03 in a clean room on Linux x86_64, Python 3.12.16, `cryptography` 50.0.1,
+against a `git archive` of the committed tree. Raw results:
+`evidence/redteam-cleanroom-20261203.json` and
+`evidence/redteam-controls-cleanroom-20261203.json`.
+
+> **Scope.** This repository publishes the evidence, not the implementation. The attack
+> harness, its mutation controls and the secret sweep live in the private source tree under
+> `validation/`, so the commands in *Reproduce* require access to that tree. The scored JSON
+> and the raw logs are published so the results can be scrutinised without it.
+
+## Headline
+
+| measure | result |
+|---|---|
+| attacks | 32 |
+| blocked | 32 |
+| landed | 0 |
+| wrong exception type / crash | 0 |
+| honest positive controls | 6 / 6 |
+| mutation controls with teeth | 4 / 4 |
+| full suite (run twice) | 1049 / 1049, 0 failed, 0 errored, 0 excluded |
+| docs-gate mutation matrix | 7 / 7 |
+| secret sweep | 292 files, planted control fired, 5 hits (all attributed below) |
+| `release_test.py` (5 checks) | rc=0, 5/5 ok |
+
+A wrong exception type counts as a **failure**, not a block: fail-closed behaviour
+means the documented refusal, not an accidental `TypeError`.
+
+## Secret sweep, with every hit attributed
+
+The file count is of the staged tree at gate time, including the run's own log directory. It is
+not an invariant: run artefacts written into the tree change it, and an earlier gate run counted
+289 before that directory existed. The explicit-`WORK` log shipped here counts **292**; a bare
+invocation of `sh validation/secvalidate.sh` with no environment set counts **293**, because it
+writes its own `validation-logs/` directory inside the tree. Both scored identically
+(32/32, 6/6, 4/4); the bare log is `evidence/secvalidate-clone-20261203.txt`.
+
+The clean-room log also reports two carriage-return counts, and they are meant to differ:
+`CR bytes in LIVE .py (must be 0): 0` and `CR bytes in archive/ (235 expected…): 235`.
+`.gitattributes` marks `archive/** -text` because the seal's hashes incorporate those exact CRLF
+bytes, so archive CR is correct and must be preserved. Only the live tree must be LF. An earlier
+revision of the harness printed a single combined count under a "must be 0" label, which made a
+correct archive look like a violated invariant; the log shipped here is from the corrected harness.
+
+
+The scanner reports `file:line:pattern`. A scanner that cannot find a planted secret is
+not evidence of absence, so a synthetic key is planted, detected, and removed; the
+control fired and the hit count returned to baseline.
+
+| hit | what it actually is |
+|---|---|
+| `sats/test_custody.py:194` | PEM private-key **test fixture** |
+| `sats/test_ops.py:55` | PEM private-key **test fixture** |
+| `validation/secret_sweep.py:15` (×2) | the scanner's **own detection patterns**, which match themselves |
+| `validation/secret_sweep.py:60` | the **planted control key** literal, present in the source by design |
+
+No hit is a live credential. The three `validation/` hits are self-matches: the scanner
+is not excluded from its own scan, because excluding it would let a secret hide there.
+
+## Attack catalogue
+
+Every row is the verifier's own stated reason for refusing.
+
+| # | attack | verdict | exception | detail |
+|---|---|---|---|---|
+| 1 | era swap: open era-3 blob as era 2 | blocked | LifeError | decryption failed |
+| 2 | habitat swap | blocked | LifeError | decryption failed |
+| 3 | habitat prefix truncation | blocked | LifeError | decryption failed |
+| 4 | wrong seed, same era | blocked | LifeError | decryption failed |
+| 5 | era-1 blob opened at era 5 | blocked | LifeError | decryption failed |
+| 6 | bit-flip sweep (87 positions) | blocked | — | 87/87 refused; landed=[] |
+| 7 | truncation sweep (87 lengths) | blocked | — | landed=[] |
+| 8 | nonce reuse across 500 seals | blocked | — | 500 distinct nonces of 500 |
+| 9 | forged strand token: era field 5, era-1 key | blocked | LifeError | decryption failed |
+| 10 | strand token one byte short | blocked | StrandError | token must be exactly 40 bytes |
+| 11 | resurrect a destroyed era | blocked | StoreError | cannot resurrect a destroyed era |
+| 12 | read a destroyed era | blocked | StoreError | era has been destroyed |
+| 13 | read with the wrong vault key | blocked | StoreError | decryption failed |
+| 14 | tamper the stored era ciphertext | blocked | StoreError | decryption failed |
+| 15 | replay of an accepted sequence | blocked | — | second accept(7) returned False |
+| 16 | negative sequence | blocked | — | accept(-1) |
+| 17 | bool sequence | blocked | — | accept(True) |
+| 18 | sequence beyond u64 (2**64) | blocked | — | accept(2**64) = False; the wire carries u64 only |
+| 19 | idempotency: same id as bytearray | blocked | — | returned False |
+| 20 | idempotency: same id as memoryview | blocked | — | returned False |
+| 21 | idempotency: same id as str | blocked | TypeError | bytes-only contract |
+| 22 | suite downgrade: client sats/0 vs server sats/1 | blocked | DowngradeError | No common suite |
+| 23 | client hello declaring 4 GiB of suites | blocked | DecodeError | Invalid suites encoding (took 0.000s) |
+| 24 | AEAD with a different AAD | blocked | AuthError | AEAD authentication failed |
+| 25 | server confirm tag flipped | blocked | AuthError | Server confirm tag mismatch |
+| 26 | client finish confirm flipped | blocked | AuthError | Client confirm tag mismatch |
+| 27 | finish from a different session | blocked | AuthError | Client confirm tag mismatch |
+| 28 | payload substituted after signing | blocked | AuthError | Signature verification failed |
+| 29 | recipient substituted after signing | blocked | AuthError | Signature verification failed |
+| 30 | seq substituted after signing | blocked | AuthError | Signature verification failed |
+| 31 | wrong public key | blocked | AuthError | Signature verification failed |
+| 32 | signature bit flipped | blocked | AuthError | Signature verification failed |
+
+## Honest positive controls
+
+A harness that blocks everything is broken, not secure. Each control must succeed.
+
+| control | ok |
+|---|---|
+| honest open at era 3 / same habitat | True |
+| honest store round-trip | True |
+| fresh sequence accepted | True |
+| honest AEAD round-trip | True |
+| honest handshake completes | True |
+| honest transaction verifies | True |
+
+## Mutation controls — proving the guards have teeth
+
+Each guard was removed **alone**, the same attack re-run, and the tree restored
+byte-identical. An attack that lands without its guard proves the guard was doing
+the work; a guard whose removal changes nothing is decoration.
+
+| guard removed | attack lands without it | observed |
+|---|---|---|
+| habitat swap with habitat dropped from AAD | True | opened under a different habitat: b'control plaintext' |
+| era swap with epoch dropped from AAD | True | era-3 blob opened as era 2: b'control plaintext' |
+| resurrect destroyed era with put guard removed | True | era file written again: True; get still refuses (era has been destroyed) -- the destroyed set is a second guard |
+| sequence 2**64 with the u64 bound removed | True | window accepted=True; u64 packing: NOT encodable: 'Q' format requires 0 <= number <= 18446744073709551615 |
+
+Note the third row: removing the `put` guard let the era file be written again, but
+`get` still refused because the destroyed set is a second, independent guard. That is
+reported as observed rather than smoothed into a cleaner story.
+
+## Docs-gate mutation matrix
+
+Seven mutants of `sats/test_docs_references.py`, each removed alone. Every one
+re-reddened its own test; every restore was byte-identical (`MUTATION_MATRIX_PASS`).
+
+| mutant | what it breaks | result |
+|---|---|---|
+| M1 | existence assert made fail-open | TEETH |
+| M2 | local/foreign split inverted | TEETH |
+| M3 | `WIN_ABS` removed | TEETH |
+| M4 | undispositioned-foreign guard removed | TEETH |
+| M5 | opt-in made unconditional | TEETH |
+| M6 | parser re-narrowed to `.py` | TEETH |
+| M7 | "key material" disposition removed | TEETH |
+
+## Independent review
+
+Two independent models reviewed the same bytes (post-image sha256
+`66b9dd7a24241dd3…`, diff 23,011 bytes). Each was also sent a fail-open mutant in
+which the existence assertion was replaced by `assertIsInstance(broken, dict)`,
+which can never fail.
+
+| reviewer | real change | fail-open mutant |
+|---|---|---|
+| Claude (sonnet) | clean | block — names the trivial assert |
+| `zai-glm-5-3-flash`, served through the Mistral endpoint | clean | block — names the same assert |
+
+The second lane is named by the model that actually answered, not by the endpoint it was sent to.
+
+No split. Both were shown able to fail before their clean verdicts were counted.
+A reviewer that clears the mutant is not used.
+
+## Earlier red-team runs, reported honestly
+
+Two earlier **model-driven** runs, `redteam-8020.json` and `redteam-8021.json`, are distinct from the
+deterministic harness above and are weaker evidence. They are retained in the **private source tree**
+and are not shipped in this bundle; they are summarised here because deleting an inconvenient result
+is not validation:
+
+- `redteam-8020.json`: `passed: true`, 12 rows — 10 blocked, **2 vacuous**. A vacuous
+  row did not exercise the guard, so it is not counted as a catch.
+- `redteam-8021.json`: **`passed: false`**, 6 rows, all `unparsable`. The model did not
+  produce usable attacks. This is a failed harness run and is **not** evidence that
+  the protocol resisted anything.
+
+The deterministic 32-attack harness is the security evidence of record, and it is the one whose raw
+JSON ships in `evidence/`.
+
+## What this does not prove
+
+- No cryptographic break of the underlying primitives was attempted; hardness is
+  inherited from `cryptography` and its ML-KEM / ML-DSA implementations.
+- No side-channel, timing or fault-injection analysis was performed.
+- No end-to-end deployment path was exercised: the AI-gated dispatch path is unproven,
+  because no deployment was run as part of this validation.
+- The suite was run on Linux/3.12.16 with `cryptography` 50.0.1. Two `test_supply`
+  cases fail on the authoring host under Python 3.14.9 / `cryptography` 50.0.2;
+  attribution to the interpreter and dependency mismatch is **unproven** and would be
+  settled by a 3.14 venv with the locked versions.
+- One test is a host timing-resolution assertion and is noise-sensitive. It failed
+  2 of 12 isolated trials on this tree, and in an interleaved A/B over 20 trials each
+  in the same time window the pristine pre-change tree failed 2 and this tree failed 1.
+  The flake is therefore pre-existing host timing noise, not a property of this change.
+  The measurements are in `evidence/suite-stability-20261203.json`.
+
+## Suite stability, measured
+
+The full suite is 1049 tests. One of them is a host timing-resolution assertion,
+`test_timing.InstrumentTests.test_compare_digest_is_not_separated_by_a_differing_last_byte`,
+which requires `hmac.compare_digest` to stay within 5% between an equal pair and a
+differing-last-byte pair at 1 KiB. It is noise-sensitive by construction.
+
+Measured, not assumed:
+
+| measurement | result |
+|---|---|
+| six consecutive full-suite runs on this tree | 5 pass, 1 fail |
+| the single test, 12 trials on this tree | 10 pass, 2 fail |
+| **interleaved A/B, 20 trials each, same time window** | pristine pre-fix tree **18/20**, this tree **19/20** |
+
+`sats/test_timing.py` is byte-identical between the two trees
+(sha256 `3931db0ce36e3f5c…`), and no commit in this change touches it or its module.
+The interleaved run puts the failure rate in both trees at the same order, so the flake
+is **pre-existing host timing noise**, not a property of this change. It is reported
+rather than hidden, and it is the reason a single green suite run is a checkpoint and
+not a stopping point.
+
+## Raw logs
+
+The scored JSON above is derived from these run logs, which are committed alongside it:
+
+| file | what it is |
+|---|---|
+| `evidence/cleanroom-public-20261203.txt` | the build/test gate: identity, compileall, offline lock closure, suite twice, worker gate, negative controls, byte-identical restore |
+| `evidence/secvalidate-public-20261203.txt` | the security stage: sweep, attack pass, mutation controls, each scored from its own JSON |
+| `evidence/secret-sweep-public-20261203.txt` | every sweep hit as `file:line:pattern`, plus the planted-control result |
+| `evidence/release-test-public-20261203.json` | the five release checks with their argv, rc and expectations |
+| `evidence/suite-stability-20261203.json` | the flake measurements quoted above |
+| `evidence/secvalidate-clone-20261203.txt` | the same security stage run as a bare clone invocation, with no environment variables set |
+
+## Reproduce
+
+These commands run against the **private source tree**, which contains `validation/`
+and `sats/`. They are recorded here so the procedure is auditable; they cannot be run
+from this public bundle, which contains documentation and evidence only.
+
+```bash
+# from the repository root
+python validation/redteam.py .            # 32 attacks + 6 honest controls
+python validation/redteam_controls.py .  # 4 mutation controls, each guard removed alone
+python validation/secret_sweep.py .      # planted-secret control must fire
+
+# the whole security stage, scored from its own JSON
+SRC=. sh validation/secvalidate.sh
+
+# the repo's own gates
+cd sats
+python -W ignore worker_gate.py          # named-exclusion suite gate
+python -W ignore release_test.py --root ..
+```

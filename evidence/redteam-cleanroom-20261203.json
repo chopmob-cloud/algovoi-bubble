@@ -1,0 +1,219 @@
+{
+ "controls": [
+  {
+   "control": "honest open at era 3 / same habitat",
+   "ok": true
+  },
+  {
+   "control": "honest store round-trip",
+   "ok": true
+  },
+  {
+   "control": "fresh sequence accepted",
+   "ok": true
+  },
+  {
+   "control": "honest AEAD round-trip",
+   "ok": true
+  },
+  {
+   "control": "honest handshake completes",
+   "ok": true
+  },
+  {
+   "control": "honest transaction verifies",
+   "ok": true
+  }
+ ],
+ "attacks": [
+  {
+   "attack": "era swap: open era-3 blob as era 2",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "habitat swap",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "habitat prefix truncation",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "wrong seed, same era",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "era-1 blob opened at era 5",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "bit-flip sweep (87 positions)",
+   "verdict": "blocked",
+   "detail": "87/87 refused; landed=[]"
+  },
+  {
+   "attack": "truncation sweep (87 lengths)",
+   "verdict": "blocked",
+   "detail": "landed=[]"
+  },
+  {
+   "attack": "nonce reuse across 500 seals",
+   "verdict": "blocked",
+   "detail": "500 distinct nonces of 500"
+  },
+  {
+   "attack": "forged strand token: era field 5, era-1 key",
+   "verdict": "blocked",
+   "type": "LifeError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "strand token one byte short",
+   "verdict": "blocked",
+   "type": "StrandError",
+   "detail": "token must be exactly 40 bytes"
+  },
+  {
+   "attack": "resurrect a destroyed era",
+   "verdict": "blocked",
+   "type": "StoreError",
+   "detail": "cannot resurrect a destroyed era"
+  },
+  {
+   "attack": "read a destroyed era",
+   "verdict": "blocked",
+   "type": "StoreError",
+   "detail": "era has been destroyed"
+  },
+  {
+   "attack": "read with the wrong vault key",
+   "verdict": "blocked",
+   "type": "StoreError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "tamper the stored era ciphertext",
+   "verdict": "blocked",
+   "type": "StoreError",
+   "detail": "decryption failed"
+  },
+  {
+   "attack": "replay of an accepted sequence",
+   "verdict": "blocked",
+   "detail": "second accept(7) returned False"
+  },
+  {
+   "attack": "negative sequence",
+   "verdict": "blocked",
+   "detail": "accept(-1)"
+  },
+  {
+   "attack": "bool sequence",
+   "verdict": "blocked",
+   "detail": "accept(True)"
+  },
+  {
+   "attack": "sequence beyond u64 (2**64)",
+   "verdict": "blocked",
+   "detail": "accept(2**64) = False; the wire carries u64 only"
+  },
+  {
+   "attack": "idempotency: same id as bytearray",
+   "verdict": "blocked",
+   "detail": "returned False"
+  },
+  {
+   "attack": "idempotency: same id as memoryview",
+   "verdict": "blocked",
+   "detail": "returned False"
+  },
+  {
+   "attack": "idempotency: same id as str",
+   "verdict": "blocked",
+   "type": "TypeError",
+   "detail": "bytes-only contract"
+  },
+  {
+   "attack": "suite downgrade: client sats/0 vs server sats/1",
+   "verdict": "blocked",
+   "type": "DowngradeError",
+   "detail": "No common suite"
+  },
+  {
+   "attack": "client hello declaring 4 GiB of suites",
+   "verdict": "blocked",
+   "type": "DecodeError",
+   "detail": "Invalid suites encoding (took 0.000s)"
+  },
+  {
+   "attack": "AEAD with a different AAD",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "AEAD authentication failed"
+  },
+  {
+   "attack": "server confirm tag flipped",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Server confirm tag mismatch"
+  },
+  {
+   "attack": "client finish confirm flipped",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Client confirm tag mismatch"
+  },
+  {
+   "attack": "finish from a different session",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Client confirm tag mismatch"
+  },
+  {
+   "attack": "payload substituted after signing",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Signature verification failed"
+  },
+  {
+   "attack": "recipient substituted after signing",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Signature verification failed"
+  },
+  {
+   "attack": "seq substituted after signing",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Signature verification failed"
+  },
+  {
+   "attack": "wrong public key",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Signature verification failed"
+  },
+  {
+   "attack": "signature bit flipped",
+   "verdict": "blocked",
+   "type": "AuthError",
+   "detail": "Signature verification failed"
+  }
+ ],
+ "summary": {
+  "attacks": 32,
+  "blocked": 32,
+  "landed": 0,
+  "wrong_type": 0
+ }
+}

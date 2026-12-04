@@ -1,0 +1,22 @@
+{
+  "host": "f717e3c0cce8",
+  "python": "3.12.16 (main, Nov 24 2026, 05:00:06) [GCC 14.2.0]",
+  "ops": {
+    "seal_per_s": 308872.0626271283,
+    "open_per_s": 326199.9592264747,
+    "ratchet_per_s": 3182.2703245226203,
+    "aead_mb_per_s": 876.6969570110632
+  },
+  "ratchet": {
+    "scaling_ratio": 15.37,
+    "steps": 200,
+    "per_step_us": 314.2410600048606
+  },
+  "sizes": {
+    "header_bytes": 110,
+    "sealed_bytes": 1048604,
+    "payload_bytes": 1048576,
+    "aead_overhead": 28
+  },
+  "bounded": true
+}
