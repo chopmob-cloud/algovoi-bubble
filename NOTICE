@@ -1,8 +1,9 @@
 AlgoVoi Bubble
 Copyright 2026 Chris Hopley <chris@algovoi.co.uk> (AlgoVoi, www.algovoi.co.uk)
 
-This edition publishes documentation, evidence logs and media produced at AlgoVoi
-(https://www.algovoi.co.uk/).
+This edition publishes the Bubble PQC sandbox reference framework:
+documentation, evidence logs, media, AND the reference implementation with
+its test suite, conformance vectors, and KAT cross-validation fixtures.
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use
 this file except in compliance with the License. You may obtain a copy of the
@@ -18,23 +19,32 @@ specific language governing permissions and limitations under the License.
 --------------------------------------------------------------------------------
 Scope of this edition
 
-This repository contains documentation, evidence and media only. The
-implementation, its tests, its gates and the attack harness are not included.
-No permission to reuse that code is granted or implied by this notice.
+This repository now contains the full reference implementation (src/), its test
+suite (tests/), golden conformance vectors (vectors/), NIST CAVP KAT fixtures
+(kat/cavp/), mutation harness, documentation (docs/), evidence logs (evidence/),
+and media (media/).
 
-The figures quoted in README.md and docs/ are measurements taken on the private
-implementation. Each is attributable to a raw log committed under evidence/, and
-a reader can check that the figure matches the log. A reader cannot re-run the
-suite, the harness or the gates from this repository, because the code that
-produces them is not published here.
+The reference implementation is a SANDBOX REFERENCE MODEL ONLY:
+- No live wiring, no destructive capability granted
+- Stage 4 (live wiring) remains owner-minted approval only (HOLD)
+- All validation was performed in isolated sandbox environments
+
+The figures quoted in README.md and docs/ are measurements taken on this
+published implementation. Every figure is attributable to a raw log committed
+under evidence/, and a reader can check that the figure matches the log.
 
 --------------------------------------------------------------------------------
 Third-party material
 
-No third-party source is vendored into this repository, and no font file is
-redistributed with it.
+The NIST CAVP test vectors in kat/cavp/ (8 files, ~5 MB) are sourced from the
+official NIST ACVP-Server repository (github.com/usnistgov/ACVP-Server,
+commit c719d09ba78c58c8a2083f0967c23fafb2e088bc) and are public domain
+government works. They are vendored for offline reproducibility.
 
 The explainer video under media/ is rendered with Manim Community using the
 Consolas system font. Manim is a render-time tool, not a dependency of the
 implementation, and neither it nor the font is redistributed here. Their own
 licences govern that material.
+
+No other third-party source is vendored into this repository, and no font file
+is redistributed with it.

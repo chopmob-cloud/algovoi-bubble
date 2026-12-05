@@ -14,10 +14,12 @@ would trust them if they were new mathematics.
 
 SATS/1 (`sats/1`) is the sealed handshake and transaction protocol underneath it.
 
-> **What this repository is.** It publishes the overview, the benchmarks and the
-> security-validation evidence for Bubble. **The implementation is not public.** The
-> scored results and their raw logs are here so they can be scrutinised; reproducing them
-> requires access to the private source tree.
+> **What this repository is.** It publishes the Bubble PQC sandbox reference framework:
+> the overview, benchmarks, security-validation evidence, **and the reference implementation
+> with its test suite, conformance vectors, and NIST CAVP KAT fixtures**.
+> The implementation is a sandbox reference model only — no live wiring, no destructive
+> capability granted. Stage 4 (live wiring) remains owner-minted approval only (HOLD).
+> All validation was performed in isolated sandbox environments.
 
 
 ---
@@ -230,13 +232,15 @@ The commands that produced these artefacts are listed in
 
 | path | contents |
 |---|---|
-| `docs/` | claims register, invariants, benchmarks, security validation, **consolidated framework docs (charter, status, annexes, phase plans, system map)** |
+| `src/` | reference implementation (13 modules: era_kdf, rng_policy, shred_intent, sign_binding, migration_window, suite_registry, canary, destroy_order, exposure_report, bubble_merge, bubble_conform, bubble_kat, make_bubble_vectors) |
+| `tests/` | test suite (15 modules: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_canary, test_destroy_order, test_exposure_report, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_fuzz, test_tc_csprng, test_grace_bounds) |
+| `vectors/` | golden conformance vectors (bubble_vectors_v3.json — 86 vectors across 11 families) |
+| `kat/` | NIST CAVP KAT cross-validation (bubble_kat.py + 8 vendored CAVP files in cavp/) |
+| `docs/` | claims register, invariants, benchmarks, security validation, consolidated framework docs (charter, status, annexes, phase plans, system map) |
 | `evidence/` | machine-readable results and the raw logs they were scored from |
 | `media/` | the explainer video and its poster frame |
 | `LICENSE` | the canonical Apache License 2.0 text |
 | `NOTICE` | attribution notice, and the scope of this edition |
-
-The implementation, its tests, its gates and the attack harness are not included.
 
 ## Licence
 
@@ -245,16 +249,19 @@ attribution notice is in [`NOTICE`](NOTICE).
 
 Copyright 2026 Chris Hopley <chris@algovoi.co.uk> (AlgoVoi, www.algovoi.co.uk).
 
-**What this covers.** The documentation, evidence files and media published in this
-repository are licensed under Apache 2.0 and may be reused under its terms.
+**What this covers.** The documentation, evidence files, media, **reference implementation,
+test suite, conformance vectors, and KAT fixtures** published in this repository
+are licensed under Apache 2.0 and may be reused under its terms.
 
-**What it does not cover.** The implementation, its tests, its gates and the attack
-harness are not published here. No permission to reuse that code is granted or
-implied by this notice.
+**Sandbox disclaimer.** The reference implementation is a sandbox reference model only.
+No live wiring, no destructive capability granted. Stage 4 (live wiring) remains
+owner-minted approval only (HOLD). All validation was performed in isolated sandbox
+environments.
 
-**What you can verify from this edition, and what you cannot.** Every figure quoted
-above is attributable to a raw log committed under [`evidence/`](evidence/), and you
-can check that the figure matches the log. You cannot re-run the suite, the attack
-harness or the gates from this repository, because the code that produces them is
-not here. These are measurements reported by us, not results you can reproduce
-yourself. That limit is stated rather than left for the reader to discover.
+**What you can verify from this edition.** Every figure quoted above is attributable
+to a raw log committed under [`evidence/`](evidence/), and you can check that the
+figure matches the log. **You CAN now re-run the suite, the harness and the gates
+from this repository** — the code that produces them is published here.
+Run `python -m unittest discover -s tests -v` to execute the test suite.
+Run `python mutation_harness.py` for mutation testing.
+Run `KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` for KAT cross-validation.

@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Test / build artefacts
+*.log
+*.err
+*.json.lck
+validation-logs/
+evidence/*.tmp
+
+# Secrets / keys (never commit)
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+.secrets/
+id_*
+*.ssh/
+
+# Local config
+local.env
+config.local.yaml

@@ -1,0 +1,160 @@
+"""sign_binding.py — executable model of charter v0.2 P2 sub-claims.
+
+Two sub-claims, tested here:
+(a) AND-verification: an envelope carries BOTH a classical signature and a
+    PQC signature; verification requires BOTH to pass. A classical-only
+    forgery (attacker breaks the classical scheme but holds no PQC key)
+    fails verification even though the classical half is intact.
+(b) Distinct context strings: each signature binds
+    context = "bubble-sig-v1|suite_id|era=N", so a signature produced in
+    one context cannot be transferred to another era or suite, and one
+    scheme's signature cannot be replayed as the other half.
+
+Real asymmetric primitives: the classical half is Ed25519; the PQC half
+is a genuine ML-DSA-65 key (A2 real-hybrid upgrade, 2026-12-05) via
+new_pqc_key() / pqc_key_from_seed(). The frozen v2 corpus still exercises
+the original structural model (Ed25519 standing in for both halves) and
+keeps passing unchanged; the sub-claims under test are the verification
+STRUCTURE (AND, context binding) — now backed by a real PQC scheme.
+
+Sandbox reference model only; no live keys are handled here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+)
+
+try:  # I10: a toolchain without ML-DSA-65 must reach the conform gate as
+    # FAIL — never crash on import, never silently degrade to a classical
+    # stand-in (charter I10; external review 2026-12-05).
+    from cryptography.hazmat.primitives.asymmetric import mldsa as _mldsa
+    HYBRID_PQC_AVAILABLE = True
+except ImportError:
+    _mldsa = None
+    HYBRID_PQC_AVAILABLE = False
+
+# \Z (absolute end) not $ — `$` would accept a trailing newline, letting a
+# crafted suite_id slip past the token check (external review 2026-12-05).
+_SUITE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+
+
+def context_string(*, suite_id: str, era: int) -> str:
+    """The context every signature binds: suite + era, nothing else.
+
+    Hardened (Stage 3): suite_id must be a plain token and era must be a
+    non-negative int, so the '|' and 'era=' separators can never be forged
+    inside a field — two distinct (suite, era) pairs cannot produce the
+    same context string, and a signature made in one context cannot be
+    replayed into another by crafting field values.
+    """
+    if not isinstance(suite_id, str) or not _SUITE_ID_RE.match(suite_id):
+        # The offending value is deliberately NOT embedded: error text can
+        # reach logs, and a crafted suite_id must not be echoed back.
+        raise ValueError(
+            "suite_id is not a valid token (allowed: [A-Za-z0-9._-], "
+            "1-64 chars; separators are not permitted inside fields)")
+    if isinstance(era, bool) or not isinstance(era, int) or era < 0:
+        raise ValueError("era must be a non-negative int")
+    return f"bubble-sig-v1|{suite_id}|era={era}"
+
+
+def _message(*, suite_id: str, era: int, payload: bytes) -> bytes:
+    ctx = context_string(suite_id=suite_id, era=era).encode()
+    return ctx + hashlib.sha256(payload).digest()
+
+
+def new_key() -> Ed25519PrivateKey:
+    return Ed25519PrivateKey.generate()
+
+
+def new_pqc_key():
+    """A genuine ML-DSA-65 key from the library CSPRNG (A2 real hybrid).
+
+    Refuses with RuntimeError when the toolchain lacks ML-DSA-65 — I10:
+    never degrade to a classical stand-in, never skip. Production keys
+    come from here; seeded keys exist only for frozen vectors.
+    """
+    if _mldsa is None:
+        raise RuntimeError(
+            "ML-DSA-65 is unavailable in this toolchain; refusing rather "
+            "than degrading to a classical stand-in (I10)")
+    return _mldsa.MLDSA65PrivateKey.generate()
+
+
+def pqc_key_from_seed(seed: bytes):
+    """Deterministic ML-DSA-65 key from a 32-byte seed.
+
+    FOR FROZEN CONFORMANCE VECTORS ONLY (Rule 3: seed -> public-key bytes
+    are deterministic and may be frozen; ML-DSA signature bytes are
+    randomized and are never frozen). A wrong-length or non-bytes seed
+    raises ValueError — fail closed, never truncate or pad.
+    """
+    if _mldsa is None:
+        raise RuntimeError(
+            "ML-DSA-65 is unavailable in this toolchain (I10: refuse)")
+    if not isinstance(seed, (bytes, bytearray)) or len(seed) != 32:
+        raise ValueError("ML-DSA-65 seed must be exactly 32 bytes")
+    return _mldsa.MLDSA65PrivateKey.from_seed_bytes(bytes(seed))
+
+
+def sign(key: Ed25519PrivateKey, *, suite_id: str, era: int,
+         payload: bytes) -> bytes:
+    return key.sign(_message(suite_id=suite_id, era=era, payload=payload))
+
+
+def verify(public_key, sig: bytes, *, suite_id: str, era: int,
+           payload: bytes) -> bool:
+    """True only for a signature over this exact context and payload."""
+    try:
+        public_key.verify(sig, _message(suite_id=suite_id, era=era,
+                                        payload=payload))
+    except Exception:
+        # Fail closed: an InvalidSignature OR a wrongly typed key/argument
+        # (TypeError/ValueError/AttributeError/...) is a verification
+        # FAILURE — never a crash, never a pass (external review 2026-12-05).
+        return False
+    return True
+
+
+class SignatureBundle:
+    """An envelope's dual signature: classical half + PQC half.
+
+    Verification is AND: both halves must be present and valid. A missing
+    half, a tampered half, or a half signed in a different context all
+    make verification fail.
+    """
+
+    def __init__(self, classical_sig: bytes | None, pqc_sig: bytes | None):
+        self.classical_sig = classical_sig
+        self.pqc_sig = pqc_sig
+
+    def verify(self, *, classical_public_key, pqc_public_key,
+               suite_id: str, era: int, payload: bytes) -> bool:
+        if self.classical_sig is None or self.pqc_sig is None:
+            return False
+        return (verify(classical_public_key, self.classical_sig,
+                       suite_id=suite_id, era=era, payload=payload)
+                and verify(pqc_public_key, self.pqc_sig,
+                           suite_id=suite_id, era=era, payload=payload))
+
+
+def bundle_for(*, classical_key: Ed25519PrivateKey, pqc_key,
+               suite_id: str, era: int, payload: bytes) -> SignatureBundle:
+    """Sign both halves over the same context-bound message.
+
+    A2 (2026-12-05): pqc_key may now be a genuine ML-DSA-65 key
+    (new_pqc_key()/pqc_key_from_seed()). The bundle stays scheme-agnostic
+    because verify() dispatches on the key object — and an Ed25519 key
+    placed in the PQC role still fails closed, because its signatures do
+    not verify as ML-DSA and vice versa.
+    """
+    return SignatureBundle(
+        classical_sig=sign(classical_key, suite_id=suite_id, era=era,
+                           payload=payload),
+        pqc_sig=sign(pqc_key, suite_id=suite_id, era=era, payload=payload),
+    )

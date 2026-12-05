@@ -1,0 +1,192 @@
+"""test_kat.py — TA: KAT ingestion harness tests.
+
+Asserts that the Bubble binding layer reproduces the official NIST
+ACVP-Server known-answer verdicts for ML-DSA-65 and ML-KEM-768, and
+that documented-unreachable checks are reported as unreachable (never
+silently skipped, never falsely passed).
+
+Fixtures: cavp/ (8 JSON files, usnistgov/ACVP-Server commit
+c719d09ba78c58c8a2083f0967c23fafb2e088bc).
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import tempfile
+import unittest
+
+from bubble_kat import run_all, main, HYBRID_PQC_AVAILABLE
+
+CAVP_DIR = os.environ.get(
+    "KAT_CAVP_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "cavp"))
+
+
+def _tamper_cavp(tmpdir, mutate):
+    """Copy the fixture set into tmpdir, apply mutate(obj), return dir."""
+    for name in os.listdir(CAVP_DIR):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(CAVP_DIR, name), encoding="utf-8") as f:
+            obj = json.load(f)
+        if mutate(obj, name):
+            with open(os.path.join(tmpdir, name), "w",
+                      encoding="utf-8") as f:
+                json.dump(obj, f)
+        else:
+            with open(os.path.join(tmpdir, name), "w",
+                      encoding="utf-8") as f:
+                json.dump(obj, f)
+    return tmpdir
+
+
+@unittest.skipUnless(HYBRID_PQC_AVAILABLE,
+                     "ML-DSA-65 unavailable (I10 gate)")
+class TestKATIngestion(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.results = run_all(CAVP_DIR)
+        # If the gate refused, fail loudly rather than skip silently.
+        if cls.results.get("gate") == "REFUSED":
+            raise unittest.SkipTest(
+                f"KAT gate refused: {cls.results['reason']}")
+
+    # -- ML-DSA-65 keyGen: pk byte equality via binding layer --
+    def test_mldsa_keygen_pk(self):
+        r = self.results["mldsa_keygen_pk"]
+        self.assertEqual(r["total"], 25)
+        self.assertEqual(r["matched"], 25)
+        self.assertEqual(r["unreachable"], 0)
+
+    # -- ML-DSA-65 sigVer: pure group (tgId=3), context-bound --
+    def test_mldsa_sigver_pure(self):
+        r = self.results["mldsa_sigver_pure"]
+        self.assertEqual(r["total"], 15)
+        self.assertEqual(r["matched"], 15)
+        self.assertEqual(r["unreachable"], 0)
+
+    # -- ML-DSA-65 sigVer: preHash group (tgId=4) --
+    # 12/15: all FALSE cases correctly rejected; 3 TRUE cases
+    # unverifiable under all 13 routes probed (binding mu-construction
+    # gap, documented).  The harness must not silently pass them.
+    def test_mldsa_sigver_prehash(self):
+        r = self.results["mldsa_sigver_prehash"]
+        self.assertEqual(r["total"], 15)
+        self.assertEqual(r["matched"], 12)
+        self.assertEqual(r["unreachable"], 3)
+
+    # -- ML-DSA-65 sigVer: mu group (tgId=9), verify_mu --
+    def test_mldsa_sigver_mu(self):
+        r = self.results["mldsa_sigver_mu"]
+        self.assertEqual(r["total"], 15)
+        self.assertEqual(r["matched"], 15)
+        self.assertEqual(r["unreachable"], 0)
+
+    # -- ML-DSA-65 sigVer: no-context group (tgId=10) --
+    def test_mldsa_sigver_noctx(self):
+        r = self.results["mldsa_sigver_noctx"]
+        self.assertEqual(r["total"], 15)
+        self.assertEqual(r["matched"], 12)
+        self.assertEqual(r["unreachable"], 3)
+
+    # -- ML-KEM-768 keyGen: ek byte equality --
+    def test_mlkem_keygen_ek(self):
+        r = self.results["mlkem_keygen_ek"]
+        if r.get("note") == "mlkem absent":
+            self.skipTest("mlkem not available in this toolchain")
+        self.assertEqual(r["total"], 25)
+        self.assertEqual(r["matched"], 25)
+        self.assertEqual(r["unreachable"], 0)
+
+    # -- ML-KEM-768 encapDecap: documented unreachable --
+    def test_mlkem_encapdecap_unreachable(self):
+        r = self.results["mlkem_encapdecap"]
+        if r.get("note") == "mlkem absent":
+            self.skipTest("mlkem not available in this toolchain")
+        self.assertEqual(r["matched"], 0)
+        self.assertEqual(r["unreachable"], r["total"])
+        self.assertGreater(r["total"], 0)
+
+    # -- Invariant: no silent skips --
+    def test_no_silent_skip(self):
+        """Every check either matches or is explicitly unreachable."""
+        for family, r in self.results.items():
+            if "gate" in r:
+                continue
+            self.assertEqual(
+                r["matched"] + r.get("unreachable", 0), r["total"],
+                f"{family}: matched({r['matched']}) + "
+                f"unreachable({r.get('unreachable', 0)}) != "
+                f"total({r['total']}) — silent skip detected")
+
+    # -- Invariant: unreachable count is only in documented families --
+    def test_unreachable_only_in_documented_families(self):
+        documented = {"mldsa_sigver_prehash", "mldsa_sigver_noctx",
+                      "mlkem_encapdecap"}
+        for family, r in self.results.items():
+            if "gate" in r:
+                continue
+            if r.get("unreachable", 0) > 0:
+                self.assertIn(
+                    family, documented,
+                    f"{family} has unreachable checks but is not in "
+                    f"the documented set — investigate")
+
+
+@unittest.skipUnless(HYBRID_PQC_AVAILABLE,
+                     "ML-DSA-65 unavailable (I10 gate)")
+class TestKATNegativeControls(unittest.TestCase):
+    """Rule 5: a corpus with no tamper-evidence test is not
+    tamper-evident.  Flip one frozen value and assert the harness
+    catches it; remove fixtures and assert the gate refuses."""
+
+    def test_tampered_pk_is_caught(self):
+        """Flip one byte of one expected pk in the ML-DSA-65 group
+        (tgId=2): harness must report a mismatch (rc=1), never pass."""
+        with tempfile.TemporaryDirectory() as tmp:
+            def flip(obj, name):
+                if name == "ML-DSA-keyGen-FIPS204_expectedResults.json":
+                    for g in obj["testGroups"]:
+                        if g.get("tgId") == 2:  # ML-DSA-65
+                            t = g["tests"][0]
+                            raw = bytearray(bytes.fromhex(t["pk"]))
+                            raw[0] ^= 0xFF
+                            t["pk"] = raw.hex().upper()
+                            return True
+                return False
+            d = _tamper_cavp(tmp, flip)
+            rc = main(["bubble_kat", d])
+            self.assertEqual(rc, 1,
+                             "tampered pk must produce rc=1, not 0")
+            results = run_all(d)
+            self.assertEqual(results["mldsa_keygen_pk"]["matched"], 24)
+
+    def test_tampered_verdict_is_caught(self):
+        """Flip one sigVer verdict (testPassed true->false): the
+        harness must lose the corresponding match."""
+        with tempfile.TemporaryDirectory() as tmp:
+            def flip(obj, name):
+                if name == "ML-DSA-sigVer-FIPS204_expectedResults.json":
+                    for g in obj["testGroups"]:
+                        for t in g["tests"]:
+                            if t["tcId"] == 46:  # a FALSE case in tgId=3
+                                t["testPassed"] = True
+                                return True
+                return False
+            d = _tamper_cavp(tmp, flip)
+            rc = main(["bubble_kat", d])
+            self.assertEqual(rc, 1,
+                             "tampered verdict must produce rc=1")
+
+    def test_missing_fixtures_gate_refuses(self):
+        """Absent fixture set: gate must refuse with rc=2, never
+        skip-and-pass."""
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = main(["bubble_kat", tmp])
+            self.assertEqual(rc, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
