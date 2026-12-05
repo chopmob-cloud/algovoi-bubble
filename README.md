@@ -3,7 +3,7 @@
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
 Bubble is a composition of standard cryptographic primitives — an HKDF era ratchet,
-AES-256-GCM, ML-KEM-1024, ML-DSA-87, X448, and a Shamir threshold split — arranged so that
+AES-256-GCM, ML-KEM-768, ML-DSA-65, X448, and a Shamir threshold split — arranged so that
 risk is carried per *era* rather than per key, and so that a seal can be made to expire,
 to require several independent devices, and to die permanently when its era is shredded.
 
