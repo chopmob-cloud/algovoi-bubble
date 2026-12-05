@@ -37,6 +37,8 @@ permanent death, the standard primitives it composes, and the measured evidence.
 screen is read from a file in [`evidence/`](evidence/), and the closing scene states what the design
 does **not** claim.
 
+> **Note:** The rendered video still shows the pre-correction tally `1066 / 1066, zero excluded`. The corrected figure is **1065 / 1066, 1 skipped** (see "Current validation state" below and [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md)). The video has not been re-rendered; the documents are authoritative where they differ.
+
 ## What a bubble is
 
 A bubble is one device's complete, self-verifying seal: its own keypair, its own signed
@@ -74,6 +76,20 @@ what the claim does **not** cover. That register is [`docs/claims.md`](docs/clai
 The invariants that must survive every change are in
 [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md), each naming the code that enforces
 it and the check that fails if it is removed.
+
+### Consolidated framework documentation (2026-12-05)
+
+The following documents were compiled from live hash collections taken 2026-12-05 from VM 8020, VM 8021, and host .171 — all outputs re-read, nothing quoted from memory.
+
+| document | purpose |
+|---|---|
+| [`docs/BUBBLE-STATUS.md`](docs/BUBBLE-STATUS.md) | **Authoritative single-page status** — register 46 entries (head `95035fb2`), hardening history (entries 40–46), benchmark scorecard 26/32, per-surface validation table, full artefact inventory with sha256, evidence transcript index, 7 documented limitations |
+| [`docs/bubble-framework-charter-v0.2.md`](docs/bubble-framework-charter-v0.2.md) | Framework charter with C1 red-team edits E1–E12 merged, invariants I9/I10 added (v0.1 also at `v0.1.md`) |
+| [`docs/bubble-nsa-grade-testing-plan.md`](docs/bubble-nsa-grade-testing-plan.md) | NSA/GCHQ-level benchmark plan; B1/B2 executed, 26/32 standing |
+| [`docs/bubble-stage0-annex-v2.md`](docs/bubble-stage0-annex-v2.md) | Stage 0 claim-to-check map with observed verdicts after Stages 1–3 (12 PASS, 1 PASS-by-construction-untested) |
+| [`docs/bubble-stage4-decision-brief.md`](docs/bubble-stage4-decision-brief.md) | Stage 4 = HOLD, owner-minted approval only |
+| [`docs/bubble-next-phase-plan.md`](docs/bubble-next-phase-plan.md) | Phase A–D plan (A4 soak running, A2 real hybrid biggest value item) |
+| [`docs/system-map-2026-11-28.md`](docs/system-map-2026-11-28.md) | Full .239/.249 system map with findings and applied fixes |
 
 ### Current validation state
 
@@ -214,7 +230,7 @@ The commands that produced these artefacts are listed in
 
 | path | contents |
 |---|---|
-| `docs/` | claims register, invariants, benchmarks, security validation |
+| `docs/` | claims register, invariants, benchmarks, security validation, **consolidated framework docs (charter, status, annexes, phase plans, system map)** |
 | `evidence/` | machine-readable results and the raw logs they were scored from |
 | `media/` | the explainer video and its poster frame |
 | `LICENSE` | the canonical Apache License 2.0 text |
