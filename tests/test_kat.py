@@ -78,11 +78,14 @@ class TestKATIngestion(unittest.TestCase):
         self.assertEqual(r["unreachable"], 3)
 
     # -- ML-DSA-65 sigVer: mu group (tgId=9), verify_mu --
+    # 12/15: all FALSE cases correctly rejected; 3 TRUE cases
+    # unverifiable (verify_mu / MLDSAMuHasher absent in cryptography <49,
+    # documented).  The harness must not silently pass them.
     def test_mldsa_sigver_mu(self):
         r = self.results["mldsa_sigver_mu"]
         self.assertEqual(r["total"], 15)
-        self.assertEqual(r["matched"], 15)
-        self.assertEqual(r["unreachable"], 0)
+        self.assertEqual(r["matched"], 12)
+        self.assertEqual(r["unreachable"], 3)
 
     # -- ML-DSA-65 sigVer: no-context group (tgId=10) --
     def test_mldsa_sigver_noctx(self):
@@ -123,8 +126,8 @@ class TestKATIngestion(unittest.TestCase):
 
     # -- Invariant: unreachable count is only in documented families --
     def test_unreachable_only_in_documented_families(self):
-        documented = {"mldsa_sigver_prehash", "mldsa_sigver_noctx",
-                      "mlkem_encapdecap"}
+        documented = {"mldsa_sigver_mu", "mldsa_sigver_prehash",
+                      "mldsa_sigver_noctx", "mlkem_encapdecap"}
         for family, r in self.results.items():
             if "gate" in r:
                 continue

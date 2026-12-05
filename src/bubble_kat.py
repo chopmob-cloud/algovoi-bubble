@@ -29,6 +29,10 @@ test failures — each is reported with its exact count):
   - ML-KEM encapDecap VAL: from_seed_bytes() expects a 64 B seed;
     the fixture's expanded dk cannot be loaded (seed not present at
     any offset — measured across all 2337 offsets).
+  - ML-DSA sigVer mu (tgId=9): 3/15 TRUE-case signatures (tcIds 122,
+    127, 133) unverifiable: verify_mu() and MLDSAMuHasher absent in
+    cryptography <49 on this toolchain.  All 12 FALSE cases correctly
+    rejected.
   - ML-DSA sigVer preHash (tgId=4): 3/15 TRUE-case signatures
     unverifiable under all 13 routes probed (binding mu-construction
     gap).  All 12 FALSE cases correctly rejected.
@@ -62,9 +66,10 @@ from sign_binding import pqc_key_from_seed, HYBRID_PQC_AVAILABLE
 # Any unreachable check OUTSIDE this set is a regression -> rc=1.
 # "*" means the whole family is unreachable (binding API gap).
 DOCUMENTED_UNREACHABLE = {
+    "mldsa_sigver_mu":     {122, 127, 133},
     "mldsa_sigver_prehash": {52, 55, 58},
-    "mldsa_sigver_noctx": {136, 137, 144},
-    "mlkem_encapdecap": "*",
+    "mldsa_sigver_noctx":  {136, 137, 144},
+    "mlkem_encapdecap":    "*",
 }
 
 ALG = {
