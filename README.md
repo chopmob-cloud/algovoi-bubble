@@ -1,5 +1,8 @@
 # AlgoVoi Bubble
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Python ≥ 3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
 Bubble is a composition of standard cryptographic primitives — an HKDF era ratchet,
