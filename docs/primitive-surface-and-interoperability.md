@@ -145,7 +145,7 @@ The `except PrimitiveUnavailable` fallback to the standard suite is the recommen
 
 ---
 
-## Algorithm alignment with Algorand, VOI, Ethereum, Bitcoin and ARC
+## Algorithm alignment with Algorand, VOI, Ethereum, Bitcoin and 50 chains
 
 | Layer | Chain | Native signing | Bubble classic suite | Bubble PQC suite |
 |---|---|---|---|---|
@@ -162,21 +162,39 @@ The chain-specific habitat digest ensures era keys minted on Algorand cannot be 
 from chain_context import ALGORAND_MAINNET_HABITAT, ETHEREUM_MAINNET_HABITAT, BTC_MAINNET_HABITAT
 from era_kdf import derive_era_key
 
-# Algorand — same secret, different habitat, different era key
+# Algorand -- same secret, different habitat, different era key
 k_algo = derive_era_key(secret, suite_id="bubble-avm-pqc-v1", era=0,
     habitat_digest=ALGORAND_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
 
-# Ethereum — cryptographically isolated from Algorand
+# Ethereum -- cryptographically isolated from Algorand
 k_eth  = derive_era_key(secret, suite_id="bubble-evm-pqc-v1", era=0,
     habitat_digest=ETHEREUM_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
 
-# Bitcoin — cryptographically isolated from both
+# Bitcoin -- cryptographically isolated from both
 k_btc  = derive_era_key(secret, suite_id="bubble-btc-pqc-v1", era=0,
     habitat_digest=BTC_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
 # k_algo != k_eth != k_btc (proven by test_all_habitats_are_distinct)
 ```
 
-**XRPL** support is pending live genesis ledger hash verification. The `XRPL_MAINNET` constant is defined in `chain_context.py` with a TODO comment and re-verification command. Submit a PR with the verified hash to enable it.
+### 50-chain habitat coverage (verified 2026-12-06)
+
+`chain_context.ALL_HABITATS` provides pre-computed habitats for 50 mainnet chains. Each habitat is a 32-byte SHA-256 commitment to the chain's genesis or EIP-155 binding; all 50 are mutually distinct (proven by test).
+
+| Family | Chains | Binding |
+|---|---|---|
+| AVM | Algorand, VOI | genesis_id + genesis_hash (live-verified) |
+| EVM (genesis verified) | Ethereum, BNB, Polygon, Avalanche, Arbitrum, Optimism, Base, Gnosis, Cronos, Celo, zkSync Era, Linea, Scroll, Mantle, Metis, Mode, OKX, Aurora, ETC, Manta, Zora, Harmony | EIP-155 chain_id + name |
+| EVM (chain_id only) | Fantom, Moonbeam, Moonriver, Blast, Klaytn, Kava EVM, Polygon zkEVM, ARC | EIP-155 chain_id + name |
+| UTXO | Bitcoin, Bitcoin Cash, Litecoin, Dogecoin | genesis block hash (live-verified) |
+| Substrate | Polkadot, Kusama | genesis hash via chain_getBlockHash(0) (live-verified) |
+| Solana | Solana | getGenesisHash (live-verified, base58) |
+| Other (genesis verified) | Cardano, XRPL | genesis block hash (live-verified) |
+| Stellar | Stellar | SHA-256 of network passphrase (deterministic) |
+| Named (identifier-derived) | Cosmos Hub, NEAR, Aptos, Sui, TON, Injective, Osmosis, Stacks | SHA-256 of canonical network name |
+
+Named habitats are deterministic from the network identifier and do not bind to any on-chain genesis artefact. Update to genesis-bound habitats once live-verified hashes become available.
+
+XRPL uses ledger 32570 (the earliest surviving XRPL ledger; ledgers 1-32569 were lost in the network's early days). Re-verify: POST to `s1.ripple.com:51234` with `method=ledger params=[{ledger_index:32570}]` and check `ledger_hash`.
 
 ---
 

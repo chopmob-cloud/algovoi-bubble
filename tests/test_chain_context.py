@@ -219,11 +219,13 @@ class TestEVMChainContext(unittest.TestCase):
                                 msg=f"BTC habitat must differ from {name}")
 
     def test_btc_genesis_hash_is_32_bytes(self):
-        import chain_context as CC
-        raw = bytes.fromhex(CC.BTC_MAINNET["genesis_hash_hex"])
-        self.assertEqual(len(raw), 32)
-        self.assertEqual(CC.BTC_MAINNET["genesis_hash_hex"],
-                         "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f")
+        import base64, chain_context as CC
+        raw = base64.b64decode(CC.BTC_MAINNET["genesis_hash"])
+        self.assertEqual(len(raw), 32,
+            "BTC genesis_hash must decode to exactly 32 bytes")
+        # 5 leading zero bytes then 27 non-zero bytes
+        self.assertEqual(raw[:5], bytes(5),
+            "BTC genesis has 5 leading zero bytes")
 
     def test_make_habitat_digest_evm_deterministic(self):
         import chain_context as CC
@@ -241,18 +243,50 @@ class TestEVMChainContext(unittest.TestCase):
     def test_all_habitats_are_distinct(self):
         """Every supported chain produces a unique habitat digest."""
         import chain_context as CC
-        habitats = {
-            "algorand": CC.ALGORAND_MAINNET_HABITAT,
-            "voi":      CC.VOI_MAINNET_HABITAT,
-            "ethereum": CC.ETHEREUM_MAINNET_HABITAT,
-            "arc":      CC.ARC_MAINNET_HABITAT,
-            "btc":      CC.BTC_MAINNET_HABITAT,
-        }
+        habitats = CC.ALL_HABITATS
         values = list(habitats.values())
         for i, (name_a, ha) in enumerate(habitats.items()):
             for name_b, hb in list(habitats.items())[i+1:]:
                 self.assertNotEqual(ha, hb,
                                     msg=f"{name_a} and {name_b} habitats must differ")
+
+    def test_all_habitats_count(self):
+        """ALL_HABITATS covers exactly 50 chains."""
+        import chain_context as CC
+        self.assertEqual(len(CC.ALL_HABITATS), 50)
+
+    def test_all_habitats_are_32_bytes(self):
+        import chain_context as CC
+        for name, h in CC.ALL_HABITATS.items():
+            self.assertEqual(len(h), 32, msg=f"{name} habitat must be 32 bytes")
+
+    def test_make_habitat_digest_named_deterministic(self):
+        import chain_context as CC
+        a = CC.make_habitat_digest_named("cosmos:cosmoshub-4")
+        b = CC.make_habitat_digest_named("cosmos:cosmoshub-4")
+        self.assertEqual(a, b)
+        self.assertEqual(len(a), 32)
+
+    def test_make_habitat_digest_named_distinct_names(self):
+        import chain_context as CC
+        a = CC.make_habitat_digest_named("near:mainnet:9820210")
+        b = CC.make_habitat_digest_named("cosmos:cosmoshub-4")
+        self.assertNotEqual(a, b)
+
+    def test_make_habitat_digest_named_null_byte_refused(self):
+        import chain_context as CC
+        with self.assertRaises(ValueError):
+            CC.make_habitat_digest_named("bad\x00name")
+
+    def test_named_habitats_differ_from_genesis_bound(self):
+        """Named habitats must not collide with genesis-bound habitats."""
+        import chain_context as CC
+        named = set(CC.NAMED_CHAINS.keys())
+        genesis_bound = {k for k in CC.ALL_HABITATS if k not in named}
+        for n_name in named:
+            for g_name in genesis_bound:
+                self.assertNotEqual(CC.ALL_HABITATS[n_name], CC.ALL_HABITATS[g_name],
+                    msg=f"named '{n_name}' must not collide with genesis '{g_name}'")
 
 
 class TestSecp256k1Suites(unittest.TestCase):

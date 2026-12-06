@@ -78,14 +78,17 @@ class TestKATIngestion(unittest.TestCase):
         self.assertEqual(r["unreachable"], 3)
 
     # -- ML-DSA-65 sigVer: mu group (tgId=9), verify_mu --
-    # 12/15: all FALSE cases correctly rejected; 3 TRUE cases
-    # unverifiable (verify_mu / MLDSAMuHasher absent in cryptography <49,
-    # documented).  The harness must not silently pass them.
+    # cryptography <49: 12/15 matched, 3 unreachable (verify_mu absent)
+    # cryptography >=49: 15/15 matched, 0 unreachable (verify_mu implemented)
+    # Either is correct; both are PASS from the harness.
     def test_mldsa_sigver_mu(self):
         r = self.results["mldsa_sigver_mu"]
         self.assertEqual(r["total"], 15)
-        self.assertEqual(r["matched"], 12)
-        self.assertEqual(r["unreachable"], 3)
+        self.assertIn(r["matched"], (12, 15),
+            msg="mu group: expect 12/15 (cryptography <49) or 15/15 (>=49)")
+        self.assertIn(r["unreachable"], (0, 3),
+            msg="mu group: 3 unreachable on cryptography <49, 0 on >=49")
+        self.assertEqual(r["matched"] + r["unreachable"], 15)
 
     # -- ML-DSA-65 sigVer: no-context group (tgId=10) --
     def test_mldsa_sigver_noctx(self):
