@@ -199,5 +199,105 @@ class TestAVMSuiteIdentifiers(unittest.TestCase):
                 Provider(sid, toolchain=hash_only)
 
 
+class TestEVMChainContext(unittest.TestCase):
+    def test_ethereum_and_arc_habitats_are_distinct(self):
+        import chain_context as CC
+        self.assertNotEqual(CC.ETHEREUM_MAINNET_HABITAT, CC.ARC_MAINNET_HABITAT)
+
+    def test_evm_habitats_distinct_from_avm(self):
+        import chain_context as CC
+        self.assertNotEqual(CC.ETHEREUM_MAINNET_HABITAT, CC.ALGORAND_MAINNET_HABITAT)
+        self.assertNotEqual(CC.ETHEREUM_MAINNET_HABITAT, CC.VOI_MAINNET_HABITAT)
+
+    def test_btc_habitat_distinct_from_evm_and_avm(self):
+        import chain_context as CC
+        for name, h in [("algorand", CC.ALGORAND_MAINNET_HABITAT),
+                        ("voi", CC.VOI_MAINNET_HABITAT),
+                        ("ethereum", CC.ETHEREUM_MAINNET_HABITAT),
+                        ("arc", CC.ARC_MAINNET_HABITAT)]:
+            self.assertNotEqual(CC.BTC_MAINNET_HABITAT, h,
+                                msg=f"BTC habitat must differ from {name}")
+
+    def test_btc_genesis_hash_is_32_bytes(self):
+        import chain_context as CC
+        raw = bytes.fromhex(CC.BTC_MAINNET["genesis_hash_hex"])
+        self.assertEqual(len(raw), 32)
+        self.assertEqual(CC.BTC_MAINNET["genesis_hash_hex"],
+                         "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f")
+
+    def test_make_habitat_digest_evm_deterministic(self):
+        import chain_context as CC
+        a = CC.make_habitat_digest_evm(chain_id=1, name="ethereum")
+        b = CC.make_habitat_digest_evm(chain_id=1, name="ethereum")
+        self.assertEqual(a, b)
+        self.assertEqual(len(a), 32)
+
+    def test_make_habitat_digest_evm_bad_chain_id_refused(self):
+        import chain_context as CC
+        for bad in (0, -1, True, "1"):
+            with self.assertRaises((ValueError, TypeError)):
+                CC.make_habitat_digest_evm(chain_id=bad, name="test")  # type: ignore[arg-type]
+
+    def test_all_habitats_are_distinct(self):
+        """Every supported chain produces a unique habitat digest."""
+        import chain_context as CC
+        habitats = {
+            "algorand": CC.ALGORAND_MAINNET_HABITAT,
+            "voi":      CC.VOI_MAINNET_HABITAT,
+            "ethereum": CC.ETHEREUM_MAINNET_HABITAT,
+            "arc":      CC.ARC_MAINNET_HABITAT,
+            "btc":      CC.BTC_MAINNET_HABITAT,
+        }
+        values = list(habitats.values())
+        for i, (name_a, ha) in enumerate(habitats.items()):
+            for name_b, hb in list(habitats.items())[i+1:]:
+                self.assertNotEqual(ha, hb,
+                                    msg=f"{name_a} and {name_b} habitats must differ")
+
+
+class TestSecp256k1Suites(unittest.TestCase):
+    def test_evm_classical_roundtrip(self):
+        from suite_providers import Provider
+        p = Provider("bubble-evm-classical-v1")
+        sig = p.sign(b"ethereum-test")
+        self.assertTrue(p.verify(sig, b"ethereum-test"))
+        self.assertFalse(p.verify(sig, b"tampered"))
+
+    def test_btc_classical_roundtrip(self):
+        from suite_providers import Provider
+        p = Provider("bubble-btc-classical-v1")
+        sig = p.sign(b"bitcoin-test")
+        self.assertTrue(p.verify(sig, b"bitcoin-test"))
+
+    def test_secp256k1_public_key_bytes_uncompressed_65_bytes(self):
+        from suite_providers import Provider
+        p = Provider("bubble-evm-classical-v1")
+        pk = p.public_key_bytes()
+        # Uncompressed secp256k1 point: 0x04 prefix + 32 + 32 bytes
+        self.assertEqual(len(pk), 65)
+        self.assertEqual(pk[0], 0x04)
+
+    def test_evm_i10_on_deficient_toolchain(self):
+        from cryptography.hazmat.primitives import hashes
+        from suite_providers import Provider, PrimitiveUnavailable
+        hash_only = {"sha256": hashes.SHA256}
+        for sid in ("bubble-evm-classical-v1", "bubble-evm-pqc-v1",
+                    "bubble-evm-kem-v1", "bubble-evm-hybrid-v1",
+                    "bubble-btc-classical-v1", "bubble-btc-pqc-v1"):
+            with self.assertRaises(PrimitiveUnavailable):
+                Provider(sid, toolchain=hash_only)
+
+    def test_evm_and_btc_classical_produce_different_era_keys(self):
+        """EVM and BTC suites derive distinct era keys on the same habitat."""
+        import chain_context as CC
+        import era_kdf as EK
+        secret = b"\x55" * 32
+        kw = dict(era=0, habitat_digest=CC.ETHEREUM_MAINNET_HABITAT,
+                  mlkem_ct_digest=b"\x00" * 32, purpose="seal")
+        k_evm = EK.derive_era_key(secret, suite_id="bubble-evm-classical-v1", **kw)
+        k_btc = EK.derive_era_key(secret, suite_id="bubble-btc-classical-v1", **kw)
+        self.assertNotEqual(k_evm, k_btc)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

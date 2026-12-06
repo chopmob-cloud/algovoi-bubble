@@ -88,7 +88,7 @@ The following documents were compiled from live hash collections taken 2026-12-0
 
 | document | purpose |
 |---|---|
-| [`docs/BUBBLE-STATUS.md`](docs/BUBBLE-STATUS.md) | **Authoritative single-page status** — register 46 entries (head `95035fb2`), hardening history (entries 40–46), benchmark scorecard 26/32, per-surface validation table, full artefact inventory with sha256, evidence transcript index, 7 documented limitations |
+| [`docs/BUBBLE-STATUS.md`](docs/BUBBLE-STATUS.md) | **Authoritative single-page status** — hardening history, benchmark scorecard, per-surface validation table, full artefact inventory with sha256, evidence transcript index, 7 documented limitations (note: register entry count in this doc is a snapshot; live count is 62 as of 2026-12-06) |
 | [`docs/bubble-framework-charter-v0.2.md`](docs/bubble-framework-charter-v0.2.md) | Framework charter with C1 red-team edits E1–E12 merged, invariants I9/I10 added (v0.1 also at `v0.1.md`) |
 | [`docs/bubble-nsa-grade-testing-plan.md`](docs/bubble-nsa-grade-testing-plan.md) | NSA/GCHQ-level benchmark plan; B1/B2 executed, 26/32 standing |
 | [`docs/bubble-stage0-annex-v2.md`](docs/bubble-stage0-annex-v2.md) | Stage 0 claim-to-check map with observed verdicts after Stages 1–3 (12 PASS, 1 PASS-by-construction-untested) |
@@ -236,8 +236,8 @@ The commands that produced these artefacts are listed in
 
 | path | contents |
 |---|---|
-| `src/` | reference implementation (15 modules: era_kdf, rng_policy, shred_intent, sign_binding, migration_window, suite_registry, suite_providers, canary, destroy_order, exposure_report, bubble_merge, bubble_conform, bubble_kat, falcon_agility, make_bubble_vectors) |
-| `tests/` | test suite (19 modules: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds) |
+| `src/` | reference implementation (**16 modules**: era_kdf, rng_policy, shred_intent, sign_binding, migration_window, suite_registry, suite_providers, canary, destroy_order, exposure_report, bubble_merge, bubble_conform, bubble_kat, falcon_agility, make_bubble_vectors, **chain_context**) |
+| `tests/` | test suite (**20 modules**, **327 tests**: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds, **test_chain_context**) |
 | `vectors/` | golden conformance vectors (bubble_vectors_v3.json — 86 vectors across 11 families) |
 | `kat/` | NIST CAVP KAT cross-validation (bubble_kat.py + 8 vendored CAVP files in cavp/) |
 | `docs/` | claims register, invariants, benchmarks, security validation, consolidated framework docs (charter, status, annexes, phase plans, system map) |
@@ -266,6 +266,6 @@ environments.
 to a raw log committed under [`evidence/`](evidence/), and you can check that the
 figure matches the log. **You CAN now re-run the suite, the harness and the gates
 from this repository** — the code that produces them is published here.
-Run `python -m unittest discover -s tests -v` to execute the test suite.
-Run `python mutation_harness.py` for mutation testing.
-Run `KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` for KAT cross-validation.
+Run `PYTHONPATH=src python -m unittest discover -s tests -v` to execute the test suite.
+Run `PYTHONPATH=src python mutation_harness.py` for mutation testing.
+Run `PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` for KAT cross-validation.

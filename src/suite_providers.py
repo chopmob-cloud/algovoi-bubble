@@ -38,15 +38,17 @@ class OperationUnavailable(Exception):
 
 
 _DISPLAY = {"ed25519": "Ed25519", "mldsa65": "ML-DSA-65",
-            "mlkem768": "ML-KEM-768", "sha256": "SHA-256"}
+            "mlkem768": "ML-KEM-768", "sha256": "SHA-256",
+            "secp256k1": "secp256k1/ECDSA"}
 
 # Seed lengths per family (Rule 3: seeded keys are for frozen vectors only).
-_SEED_LEN = {"ed25519": 32, "mldsa65": 32, "mlkem768": 64}
+_SEED_LEN = {"ed25519": 32, "mldsa65": 32, "mlkem768": 64, "secp256k1": 32}
 
 _SEED_FACTORY = {
     "ed25519": lambda cls, seed: cls.from_private_bytes(seed),
     "mldsa65": lambda cls, seed: cls.from_seed_bytes(seed),
     "mlkem768": lambda cls, seed: cls.from_seed_bytes(seed),
+    "secp256k1": lambda cls, seed: cls.from_seed_bytes(seed),
 }
 
 # suite_id -> required primitives, by role. Suite IDs here are model
@@ -70,7 +72,79 @@ SPECS = {
     "bubble-avm-kem-v1":       {"kem": "mlkem768", "hash": "sha256"},
     "bubble-avm-hybrid-v1":    {"sig": "mldsa65", "kem": "mlkem768",
                                 "hash": "sha256"},
+    # EVM-native suite identifiers (Ethereum, ARC chain 5042).
+    # Classical signing uses secp256k1/ECDSA, the EVM-native algorithm.
+    # Use chain_context.ETHEREUM_MAINNET_HABITAT or ARC_MAINNET_HABITAT
+    # as the habitat_digest.
+    "bubble-evm-classical-v1": {"sig": "secp256k1", "hash": "sha256"},
+    "bubble-evm-pqc-v1":       {"sig": "mldsa65",   "hash": "sha256"},
+    "bubble-evm-kem-v1":       {"kem": "mlkem768",   "hash": "sha256"},
+    "bubble-evm-hybrid-v1":    {"sig": "mldsa65", "kem": "mlkem768",
+                                "hash": "sha256"},
+    # Bitcoin suite identifiers (UTXO; secp256k1 native signing).
+    # Use chain_context.BTC_MAINNET_HABITAT as the habitat_digest.
+    "bubble-btc-classical-v1": {"sig": "secp256k1", "hash": "sha256"},
+    "bubble-btc-pqc-v1":       {"sig": "mldsa65",   "hash": "sha256"},
+    "bubble-btc-kem-v1":       {"kem": "mlkem768",   "hash": "sha256"},
+    "bubble-btc-hybrid-v1":    {"sig": "mldsa65", "kem": "mlkem768",
+                                "hash": "sha256"},
 }
+
+
+# ---------------------------------------------------------------------------
+# secp256k1 adapter: wraps ECDSA to present the same interface as Ed25519
+# ---------------------------------------------------------------------------
+
+class _SECP256K1Adapter:
+    """Adapts cryptography's secp256k1/ECDSA to the Ed25519-compatible interface.
+
+    Provider.sign(msg) and verify(sig, msg) work without knowing whether the
+    underlying key is Ed25519 or secp256k1.  Signatures use ECDSA with SHA-256
+    (DER-encoded) — the standard EVM transaction signing digest algorithm.
+    """
+
+    def __init__(self, private_key):
+        self._priv = private_key
+
+    @classmethod
+    def generate(cls) -> "_SECP256K1Adapter":
+        from cryptography.hazmat.primitives.asymmetric.ec import (
+            generate_private_key, SECP256K1,
+        )
+        return cls(generate_private_key(SECP256K1()))
+
+    @classmethod
+    def from_seed_bytes(cls, seed: bytes) -> "_SECP256K1Adapter":
+        """Deterministic key from a 32-byte seed (frozen-vector use only)."""
+        from cryptography.hazmat.primitives.asymmetric.ec import (
+            derive_private_key, SECP256K1,
+        )
+        return cls(derive_private_key(int.from_bytes(seed, "big"), SECP256K1()))
+
+    def sign(self, msg: bytes) -> bytes:
+        from cryptography.hazmat.primitives.asymmetric.ec import ECDSA
+        from cryptography.hazmat.primitives.hashes import SHA256
+        return self._priv.sign(msg, ECDSA(SHA256()))
+
+    def public_key(self) -> "_SECP256K1PublicKey":
+        return _SECP256K1PublicKey(self._priv.public_key())
+
+
+class _SECP256K1PublicKey:
+    def __init__(self, pub):
+        self._pub = pub
+
+    def verify(self, sig: bytes, msg: bytes) -> None:
+        """Raise InvalidSignature on failure (same contract as Ed25519)."""
+        from cryptography.hazmat.primitives.asymmetric.ec import ECDSA
+        from cryptography.hazmat.primitives.hashes import SHA256
+        self._pub.verify(sig, msg, ECDSA(SHA256()))
+
+    def public_bytes_raw(self) -> bytes:
+        from cryptography.hazmat.primitives.serialization import (
+            Encoding, PublicFormat,
+        )
+        return self._pub.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
 
 
 def detect_toolchain() -> dict:
@@ -96,6 +170,18 @@ def detect_toolchain() -> dict:
     try:
         from cryptography.hazmat.primitives.asymmetric import mlkem as _k
         tc["mlkem768"] = _k.MLKEM768PrivateKey
+    except (ImportError, AttributeError):
+        pass
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ec import (
+            generate_private_key as _ec_gen,
+            SECP256K1 as _SECP256K1_curve,
+            ECDSA as _ECDSA,
+        )
+        from cryptography.hazmat.primitives.asymmetric.ec import (
+            EllipticCurvePrivateKey as _ECPriv,
+        )
+        tc["secp256k1"] = _SECP256K1Adapter
     except (ImportError, AttributeError):
         pass
     tc["sha256"] = hashes.SHA256

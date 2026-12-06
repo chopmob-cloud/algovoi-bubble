@@ -145,17 +145,38 @@ The `except PrimitiveUnavailable` fallback to the standard suite is the recommen
 
 ---
 
-## Algorithm alignment with Algorand and VOI
+## Algorithm alignment with Algorand, VOI, Ethereum, Bitcoin and ARC
 
-| Layer | Algorand/VOI native | Bubble standard | Notes |
-|---|---|---|---|
-| On-chain transaction signing | Ed25519 | `bubble-agility-classical-v1` | Direct AVM compatibility |
-| Off-chain PQC custody | — | `bubble-agility-pqc-v1` (ML-DSA-65) | Seal layer; not an AVM opcode |
-| Era key derivation | — | HKDF-SHA-256 (`era_kdf.py`) | Bound to suite_id, era, habitat digest |
-| Key encapsulation | — | `bubble-agility-kem-v1` (ML-KEM-768) | Used for era key transport |
-| Falcon-512 (optional) | — | `falcon_agility.FalconProvider` | liboqs opt-in; not standard |
+| Layer | Chain | Native signing | Bubble classic suite | Bubble PQC suite |
+|---|---|---|---|---|
+| On-chain signing | Algorand / VOI | Ed25519 | `bubble-avm-classical-v1` | `bubble-avm-pqc-v1` |
+| On-chain signing | Ethereum / ARC | secp256k1/ECDSA | `bubble-evm-classical-v1` | `bubble-evm-pqc-v1` |
+| On-chain signing | Bitcoin | secp256k1/ECDSA | `bubble-btc-classical-v1` | `bubble-btc-pqc-v1` |
+| Era key derivation | all | — | HKDF-SHA-256 (`era_kdf.py`) | Bound to suite_id + habitat |
+| Key encapsulation | all | — | `bubble-avm/evm/btc-kem-v1` | ML-KEM-768 |
+| Falcon-512 (opt-in) | Linux only | — | `falcon_agility.FalconProvider` | liboqs required |
 
-Algorand and VOI do not currently have on-chain opcodes for ML-DSA-65 or ML-KEM-768. The Bubble framework operates at the application layer: era-based key custody, seal destruction, and merge decisions happen off-chain. The on-chain AVM transaction that records a decision uses Ed25519 (`bubble-agility-classical-v1`) for the commitment signature; the PQC layer seals the custody record that the on-chain commitment points to.
+The chain-specific habitat digest ensures era keys minted on Algorand cannot be replayed on Ethereum or Bitcoin, even if the same secret is used. The suite_id provides a second independent binding.
+
+```python
+from chain_context import ALGORAND_MAINNET_HABITAT, ETHEREUM_MAINNET_HABITAT, BTC_MAINNET_HABITAT
+from era_kdf import derive_era_key
+
+# Algorand — same secret, different habitat, different era key
+k_algo = derive_era_key(secret, suite_id="bubble-avm-pqc-v1", era=0,
+    habitat_digest=ALGORAND_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
+
+# Ethereum — cryptographically isolated from Algorand
+k_eth  = derive_era_key(secret, suite_id="bubble-evm-pqc-v1", era=0,
+    habitat_digest=ETHEREUM_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
+
+# Bitcoin — cryptographically isolated from both
+k_btc  = derive_era_key(secret, suite_id="bubble-btc-pqc-v1", era=0,
+    habitat_digest=BTC_MAINNET_HABITAT, mlkem_ct_digest=b"\x00"*32, purpose="seal")
+# k_algo != k_eth != k_btc (proven by test_all_habitats_are_distinct)
+```
+
+**XRPL** support is pending live genesis ledger hash verification. The `XRPL_MAINNET` constant is defined in `chain_context.py` with a TODO comment and re-verification command. Submit a PR with the verified hash to enable it.
 
 ---
 
