@@ -181,6 +181,22 @@ class RefusalTests(unittest.TestCase):
             M.merge(a, b, out)
         self.assertIn("existing bubble", str(ctx.exception))
 
+    def test_lineage_missing_required_field_is_refused(self) -> None:
+        """BM06 coverage: load_lineage must raise MergeError for each missing
+        required field (root, path, window). The mutant disables this check
+        with 'if False and field not in data'; without this test it survives."""
+        import json, tempfile, os
+        for missing_field in ("root", "path", "window"):
+            d = tempfile.mkdtemp()
+            full = {"root": "r", "path": ["k1"], "window": 30}
+            del full[missing_field]
+            with open(os.path.join(d, "lineage.json"), "w") as fh:
+                json.dump(full, fh)
+            with self.assertRaises(M.MergeError,
+                                   msg=f"missing '{missing_field}' must raise MergeError") as ctx:
+                M.load_lineage(d)
+            self.assertIn(missing_field, str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

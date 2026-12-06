@@ -114,6 +114,16 @@ class ContextValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             SB.context_string(suite_id="a=b", era=7)
 
+    def test_suite_id_with_trailing_newline_is_refused(self):
+        """SB01 coverage: _SUITE_ID_RE uses \\Z not $; $ matches before a
+        trailing newline so 'bubble-suite-A\\n' would pass the $ form but must
+        fail the \\Z form.  Without this test, the mutant (\\Z -> $) survives."""
+        with self.assertRaises(ValueError):
+            SB.context_string(suite_id="bubble-suite-A\n", era=0)
+        with self.assertRaises(ValueError):
+            SB.sign(SB.new_key(), suite_id="bubble-suite-A\n", era=0,
+                    payload=b"payload")
+
     def test_era_must_be_a_non_negative_int(self):
         with self.assertRaises(ValueError):
             SB.context_string(suite_id=SUITE, era="3")

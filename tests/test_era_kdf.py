@@ -159,6 +159,33 @@ class HardeningTests(unittest.TestCase):
     def test_era_at_ceiling_is_allowed(self):
         self.assertEqual(len(_key(era=K.MAX_ERA)), 32)
 
+    def test_non_str_bytes_field_is_refused(self):
+        """EK02 coverage: _b() must raise TypeError for non-str/bytes types.
+        The mutant replaces the TypeError branch with str(x).encode(), so an
+        integer field would be silently coerced. This test must kill that mutant."""
+        import era_kdf as K2
+        with self.assertRaises(TypeError):
+            K2._b(42)
+        with self.assertRaises(TypeError):
+            K2._b(3.14)
+        with self.assertRaises(TypeError):
+            K2._b(["list"])
+        # str and bytes still accepted
+        self.assertEqual(K2._b("ok"), b"ok")
+        self.assertEqual(K2._b(b"ok"), b"ok")
+
+    def test_oversized_field_is_refused(self):
+        """EK04 coverage: _b() must raise ValueError when field > MAX_FIELD_LEN.
+        The mutant replaces the length check with 'if False:', letting oversized
+        fields through. Passing MAX_FIELD_LEN+1 bytes must raise ValueError."""
+        import era_kdf as K2
+        oversized = b"x" * (K2.MAX_FIELD_LEN + 1)
+        with self.assertRaises(ValueError):
+            K2._b(oversized)
+        # exactly at the limit is allowed
+        at_limit = b"x" * K2.MAX_FIELD_LEN
+        self.assertEqual(len(K2._b(at_limit)), K2.MAX_FIELD_LEN)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
