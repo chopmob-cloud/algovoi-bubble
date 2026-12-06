@@ -283,3 +283,9 @@ from this repository** — the code that produces them is published here.
 Run `PYTHONPATH=src python -m unittest discover -s tests -v` to execute the test suite.
 Run `PYTHONPATH=src python mutation_harness.py` for mutation testing.
 Run `PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` for KAT cross-validation.
+
+## Support
+
+Bubble is free and open, Apache-2.0. We need donations to support the ongoing
+research and development. If the product is useful to you, please support us
+at [www.algovoi.co.uk](https://www.algovoi.co.uk).
