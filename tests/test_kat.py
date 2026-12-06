@@ -16,7 +16,7 @@ import os
 import tempfile
 import unittest
 
-from bubble_kat import run_all, main, HYBRID_PQC_AVAILABLE
+from bubble_kat import run_all, main, HYBRID_PQC_AVAILABLE, _oqs
 
 CAVP_DIR = os.environ.get(
     "KAT_CAVP_DIR",
@@ -106,13 +106,16 @@ class TestKATIngestion(unittest.TestCase):
         self.assertEqual(r["matched"], 25)
         self.assertEqual(r["unreachable"], 0)
 
-    # -- ML-KEM-768 encapDecap: documented unreachable --
+    # -- ML-KEM-768 encapDecap: VAL via liboqs when present (O-1), else documented unreachable --
     def test_mlkem_encapdecap_unreachable(self):
         r = self.results["mlkem_encapdecap"]
         if r.get("note") == "mlkem absent":
             self.skipTest("mlkem not available in this toolchain")
-        self.assertEqual(r["matched"], 0)
-        self.assertEqual(r["unreachable"], r["total"])
+        expected = 10 if _oqs is not None else 0
+        self.assertEqual(r["matched"], expected,
+                         msg="encapdecap VAL: expect 10/55 matched with "
+                             "liboqs present, 0/55 documented-unreachable without")
+        self.assertEqual(r["unreachable"], r["total"] - expected)
         self.assertGreater(r["total"], 0)
 
     # -- Invariant: no silent skips --

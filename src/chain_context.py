@@ -277,6 +277,9 @@ def make_habitat_digest_evm(chain_id: int, name: str) -> bytes:
     """
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id <= 0:
         raise ValueError(f"chain_id must be a positive integer, got {chain_id!r}")
+    if chain_id >= 2**64:
+        raise ValueError(
+            f"chain_id must fit the EIP-155 u64 bound (< 2**64), got {chain_id!r}")
     if not isinstance(name, str) or not name or "\x00" in name:
         raise ValueError("name must be a non-empty string without null bytes")
     h = hashlib.sha256()
