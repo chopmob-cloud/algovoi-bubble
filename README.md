@@ -109,7 +109,7 @@ Measured 2026-12-06 on a clean-room Linux x86_64 container, Python 3.12.16,
 | NIST CAVP KAT (`bubble_kat.py`) | **7 / 7** families pass (sigVer noCtx/preHash and ML-KEM encapDecap carry documented unreachable cases) |
 | Mutation harness (`mutation_harness.py`) | **12 / 13** killed, 1 documented survivor (M04-verdict-string-flip), 92.3% |
 | Second mutation harness (server-side, not published; 30 mutants over the sign/erasure/merge modules) | **30 / 30** killed, 100% |
-| Secret sweep (gitleaks) | 16 hits, every one an attributed golden-vector literal; planted control fired exactly once |
+| Secret sweep (gitleaks) | 16 hits, every one an attributed golden-vector literal, file-scoped in `.gitleaks.toml` so a fresh clone scans clean; planted control fired exactly once |
 | Independent model review | a calibrated reviewer (blocks a planted fail-open control) is clean on the final bytes; the second reviewer's fresh pass on one module could not be completed before its credit ran out, so that module carries a single clean independent verdict |
 
 The 2026-12-06 code-and-security review of this tree (1 HIGH, 5 MEDIUM,
