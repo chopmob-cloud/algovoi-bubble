@@ -130,29 +130,45 @@ class Provider:
                 f"{names} unavailable in this toolchain; refusing rather "
                 "than degrading to a classical stand-in (I10)")
         self._prim = {role: tc[name] for role, name in self._spec.items()}
-        self._key = self._make_key(seed)
+        self._keys = self._make_keys(seed)
 
     # -- key creation (P6: CSPRNG path; seeded path is vector-only) --
 
-    def _make_key(self, seed):
-        role = "sig" if "sig" in self._prim else (
-            "kem" if "kem" in self._prim else None)
-        if role is None:
+    def _make_keys(self, seed) -> dict:
+        """Generate one key per key-bearing role.
+
+        A suite with more than one key primitive (e.g. hybrid sig+kem)
+        cannot be seeded with a single seed: the two families require
+        different seed lengths and the roles are independent.  A seed on
+        a multi-key suite is refused rather than silently applied to only
+        one role (Rule 3).
+        """
+        key_roles = [r for r in ("sig", "kem") if r in self._prim]
+        if not key_roles:
             if seed is not None:
                 raise ValueError(
                     "suite declares no key primitive; a seed is refused "
                     "rather than ignored")
-            return None
-        prim = self._spec[role]
-        cls = self._prim[role]
-        if seed is None:
-            return cls.generate()
-        want = _SEED_LEN.get(prim)
-        if not isinstance(seed, (bytes, bytearray)) or len(seed) != want:
+            return {}
+        if seed is not None and len(key_roles) > 1:
             raise ValueError(
-                f"seed for {_DISPLAY.get(prim, prim)} must be exactly "
-                f"{want} bytes")
-        return _SEED_FACTORY[prim](cls, bytes(seed))
+                f"suite {self.suite_id!r} has {len(key_roles)} key primitives "
+                f"({', '.join(key_roles)}); a single seed cannot seed both — "
+                "refused rather than silently applied to one role (Rule 3)")
+        keys: dict = {}
+        for role in key_roles:
+            prim = self._spec[role]
+            cls = self._prim[role]
+            if seed is None:
+                keys[role] = cls.generate()
+            else:
+                want = _SEED_LEN.get(prim)
+                if not isinstance(seed, (bytes, bytearray)) or len(seed) != want:
+                    raise ValueError(
+                        f"seed for {_DISPLAY.get(prim, prim)} must be exactly "
+                        f"{want} bytes")
+                keys[role] = _SEED_FACTORY[prim](cls, bytes(seed))
+        return keys
 
     # -- operations (call sites never name an algorithm) --
 
@@ -161,7 +177,12 @@ class Provider:
             raise OperationUnavailable(
                 f"suite {self.suite_id!r} declares no {role} primitive; "
                 "refusing rather than substituting (I10)")
-        return self._key
+        key = self._keys.get(role)
+        if key is None:
+            raise OperationUnavailable(
+                f"suite {self.suite_id!r} holds no key for role {role!r}; "
+                "refusing rather than substituting (I10)")
+        return key
 
     def sign(self, msg: bytes) -> bytes:
         return self._require("sig").sign(msg)
@@ -183,11 +204,13 @@ class Provider:
         return True
 
     def public_key(self):
-        if self._key is None:
+        # Return the sig key's public key; fall back to kem if sig-only suite.
+        key = self._keys.get("sig") if self._keys.get("sig") is not None else self._keys.get("kem")
+        if key is None:
             raise OperationUnavailable(
                 f"suite {self.suite_id!r} holds no key material; refusing "
                 "rather than substituting (I10)")
-        return self._key.public_key()
+        return key.public_key()
 
     def public_key_bytes(self) -> bytes:
         return self.public_key().public_bytes_raw()

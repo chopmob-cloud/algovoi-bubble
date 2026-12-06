@@ -126,11 +126,31 @@ class TestRoundTrips(unittest.TestCase):
         if "mldsa65" in tc and "mlkem768" in tc:
             p = Provider("bubble-agility-hybrid-v1")
             self.assertEqual(p.roles, ["hash", "kem", "sig"])
+            # sig role
             sig = p.sign(b"bubble")
             self.assertTrue(p.verify(sig, b"bubble"))
+            self.assertFalse(p.verify(sig, b"bubble-tampered"))
+            # kem role — proves kem key is independent of sig key
+            ss, ct = p.encapsulate()
+            self.assertEqual(len(ss), 32)
+            self.assertEqual(len(ct), 1088)
+            self.assertEqual(p.decapsulate(ct), ss)
+            # sig and kem keys are distinct objects
+            self.assertIsNot(p._keys["sig"], p._keys["kem"])
         else:
             with self.assertRaises(PrimitiveUnavailable):
                 Provider("bubble-agility-hybrid-v1")
+
+    def test_hybrid_seed_refused(self):
+        """A single seed cannot seed both sig and kem independently (Rule 3)."""
+        tc = detect_toolchain()
+        if "mldsa65" in tc and "mlkem768" in tc:
+            with self.assertRaises(ValueError) as ctx:
+                Provider("bubble-agility-hybrid-v1", seed=b"s" * 32)
+            self.assertIn("key primitives", str(ctx.exception))
+        else:
+            with self.assertRaises(PrimitiveUnavailable):
+                Provider("bubble-agility-hybrid-v1", seed=b"s" * 32)
 
 
 class TestSeedPolicy(unittest.TestCase):
