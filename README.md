@@ -92,6 +92,7 @@ The following documents were compiled from live hash collections taken 2026-12-0
 | [`docs/bubble-framework-charter-v0.2.md`](docs/bubble-framework-charter-v0.2.md) | Framework charter with C1 red-team edits E1–E12 merged, invariants I9/I10 added (v0.1 also at `v0.1.md`) |
 | [`docs/bubble-nsa-grade-testing-plan.md`](docs/bubble-nsa-grade-testing-plan.md) | NSA/GCHQ-level benchmark plan; B1/B2 executed, 26/32 standing |
 | [`docs/bubble-stage0-annex-v2.md`](docs/bubble-stage0-annex-v2.md) | Stage 0 claim-to-check map with observed verdicts after Stages 1–3 (12 PASS, 1 PASS-by-construction-untested) |
+| [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | **Primitive surface and interoperability** — standard toolchain (ML-DSA-65, ML-KEM-768, Ed25519), Falcon-512 opt-in (liboqs, b2 decision 2026-12-06), VOI/Algorand AVM alignment, suite identifiers, what is not claimed |
 | [`docs/bubble-stage4-decision-brief.md`](docs/bubble-stage4-decision-brief.md) | Stage 4 = HOLD, owner-minted approval only |
 | [`docs/bubble-next-phase-plan.md`](docs/bubble-next-phase-plan.md) | Phase A–D plan (A4 soak running, A2 real hybrid biggest value item) |
 | [`docs/system-map-2026-11-28.md`](docs/system-map-2026-11-28.md) | Full .239/.249 system map with findings and applied fixes |
