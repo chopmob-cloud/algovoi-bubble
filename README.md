@@ -42,7 +42,7 @@ permanent death, the standard primitives it composes, and the measured evidence.
 screen is read from a file in [`evidence/`](evidence/), and the closing scene states what the design
 does **not** claim.
 
-> **Note:** The rendered video still shows the pre-correction tally `1066 / 1066, zero excluded`. The corrected figure is **1065 / 1066, 1 skipped** (see "Current validation state" below and [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md)). The video has not been re-rendered; the documents are authoritative where they differ.
+> **Note:** The rendered video still shows the pre-correction tally `1066 / 1066, zero excluded`. The corrected figure is **1065 / 1066, 1 skipped** (see "Historical clean-room gate" below and [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md)). The video has not been re-rendered; the documents are authoritative where they differ.
 
 ## What a bubble is
 
@@ -99,9 +99,28 @@ The following documents were compiled from live hash collections taken 2026-12-0
 
 ### Current validation state
 
-Measured 2026-12-04 on a clean-room Linux x86_64 host, Python 3.12.16,
-`cryptography` 50.0.1, from a `git archive` of the committed tree — not from a working
-checkout.
+Measured 2026-12-06 on a clean-room Linux x86_64 container, Python 3.12.16,
+`cryptography` 50.0.1, from the committed tree (not a working checkout):
+
+| gate | result |
+|---|---|
+| Full test suite (`unittest discover`) | **367 / 367** passed, 0 failed, 0 errored, 0 skipped |
+| Conformance vectors (`bubble_conform.py`) | **86 / 86** matched |
+| NIST CAVP KAT (`bubble_kat.py`) | **7 / 7** families pass (sigVer noCtx/preHash and ML-KEM encapDecap carry documented unreachable cases) |
+| Mutation harness (`mutation_harness.py`) | **12 / 13** killed, 1 documented survivor (M04-verdict-string-flip), 92.3% |
+| Second mutation harness (server-side, not published; 30 mutants over the sign/erasure/merge modules) | **30 / 30** killed, 100% |
+| Secret sweep (gitleaks) | 16 hits, every one an attributed golden-vector literal; planted control fired exactly once |
+| Independent model review | a calibrated reviewer (blocks a planted fail-open control) is clean on the final bytes; the second reviewer's fresh pass on one module could not be completed before its credit ran out, so that module carries a single clean independent verdict |
+
+The 2026-12-06 code-and-security review of this tree (1 HIGH, 5 MEDIUM,
+10 LOW) is fixed in commits `e8aa7ba` and `cc31a4e`; every finding is
+revalidated, and the figures above are the post-fix state.
+
+#### Historical clean-room gate (private tree, 2026-12-04)
+
+The committed [`evidence/cleanroom-public-20261204.txt`](evidence/cleanroom-public-20261204.txt)
+records an earlier gate run against the private, pre-restructure flat source
+tree, which carried more test modules than this published edition:
 
 | gate | result |
 |---|---|
@@ -112,23 +131,18 @@ checkout.
 | Docs-gate mutation matrix | **7 / 7** mutants each re-reddened their own test |
 | Secret sweep | 299 files at gate time, planted control fired; 5 hits, every one attributed (2 test fixtures, 2 scanner pattern literals, 1 planted control literal) |
 | `release_test.py` | rc=0, 5 / 5 checks ok ([raw JSON](evidence/release-test-public-20261204.json)) |
-| Independent model review | two reviewers **clean** on the change, both **block** a fail-open mutant |
 
-**The suite row is corrected here; the raw log is not.** The committed
-[`evidence/cleanroom-public-20261204.txt`](evidence/cleanroom-public-20261204.txt)
-records `Ran 1066 tests` with `OK (skipped=1)`, yet its `WORKER GATE` line reports
-`1066/1066 passed, 0 failed, 0 errored, 0 excluded`. That tally counted the skipped
-test as a pass and reported nothing excluded.
+That log reports `Ran 1066 tests` with `OK (skipped=1)` while its `WORKER GATE`
+line says `1066/1066 passed, 0 failed, 0 errored, 0 excluded` — a tally that
+counted the skipped test as a pass. The corrected reading is arithmetic you can
+do on the published log yourself: 1066 collected minus 1 skipped is **1065
+passed**. The log is preserved unedited, because rewriting a raw log would
+destroy the evidence. The tally defect was subsequently fixed in the
+implementation's `worker_gate.py`; that is a self-report, the post-fix gate log
+is not published in this edition, and it is not the basis for the corrected row.
 
-The row above does not depend on taking our word for any of this. It is arithmetic
-you can do on the published log yourself: 1066 collected minus 1 skipped is
-**1065 passed**. The log is preserved unedited, because rewriting a raw log would
-destroy the evidence.
-
-We also report that the tally defect was subsequently fixed in the implementation's
-`worker_gate.py`. That is a self-report: the post-fix gate log is not published in
-this edition, so you cannot check it here, and it is not the basis for the corrected
-row. A skip is not a pass, and a coverage row that hides one is not a coverage claim.
+This private-tree suite is a different tree from the 367-test suite above, and
+the two are not to be read as one suite shrinking.
 
 Details, the full attack catalogue and reproduction commands:
 [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md).
@@ -237,7 +251,7 @@ The commands that produced these artefacts are listed in
 | path | contents |
 |---|---|
 | `src/` | reference implementation (**16 modules**: era_kdf, rng_policy, shred_intent, sign_binding, migration_window, suite_registry, suite_providers, canary, destroy_order, exposure_report, bubble_merge, bubble_conform, bubble_kat, falcon_agility, make_bubble_vectors, **chain_context**) |
-| `tests/` | test suite (**20 modules**, **343 tests**: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds, **test_chain_context**) |
+| `tests/` | test suite (**20 modules**, **367 tests**: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds, **test_chain_context**) |
 | `vectors/` | golden conformance vectors (bubble_vectors_v3.json — 86 vectors across 11 families) |
 | `kat/` | NIST CAVP KAT cross-validation (bubble_kat.py + 8 vendored CAVP files in cavp/) |
 | `docs/` | claims register, invariants, benchmarks, security validation, consolidated framework docs (charter, status, annexes, phase plans, system map) |
