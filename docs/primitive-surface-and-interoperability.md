@@ -30,14 +30,63 @@ Minimum dependency: `cryptography >= 42.0.0` for ML-DSA-65 and ML-KEM-768.
 
 Call sites use a suite identifier, never an algorithm name directly. This is the agility contract (charter P3): swapping the primitive behind a suite_id requires no call-site changes.
 
+**AVM-native identifiers** (use these for Algorand and VOI deployments):
+
 | Suite id | Primitives | Recommended use |
 |---|---|---|
+| `bubble-avm-classical-v1` | Ed25519 + SHA-256 | AVM-native on-chain signing |
+| `bubble-avm-pqc-v1` | ML-DSA-65 + SHA-256 | PQC off-chain custody layer |
+| `bubble-avm-hybrid-v1` | ML-DSA-65 + ML-KEM-768 + SHA-256 | PQC signing and KEM together |
+| `bubble-avm-kem-v1` | ML-KEM-768 + SHA-256 | Era key encapsulation |
+
+The AVM identifiers are first-class suite names, not aliases. Because `suite_id` is a bound field in `era_kdf.derive_era_key()`, `bubble-avm-pqc-v1` and `bubble-agility-pqc-v1` derive **different era keys** from the same secret. Use the AVM identifiers for all Algorand and VOI deployments.
+
+**Chain-agnostic identifiers** (for non-AVM deployments or surface-portable code):
+
+| Suite id | Primitives | Recommended use |
+|---|---|---|
+| `bubble-agility-classical-v1` | Ed25519 + SHA-256 | Classical signing |
 | `bubble-agility-pqc-v1` | ML-DSA-65 + SHA-256 | PQC signing only |
-| `bubble-agility-classical-v1` | Ed25519 + SHA-256 | Classical signing (AVM-native) |
-| `bubble-agility-hybrid-v1` | ML-DSA-65 + ML-KEM-768 + SHA-256 | PQC signing and KEM together |
+| `bubble-agility-hybrid-v1` | ML-DSA-65 + ML-KEM-768 + SHA-256 | Full hybrid |
 | `bubble-agility-kem-v1` | ML-KEM-768 + SHA-256 | Key encapsulation only |
 
-**Algorand and VOI AVM natively verifies Ed25519.** For a PQC-ready deployment that also works at the AVM layer today, use `bubble-agility-classical-v1` for the on-chain half and `bubble-agility-pqc-v1` or `bubble-agility-hybrid-v1` for the off-chain custody and signing layer.
+### Chain context and habitat digest
+
+`src/chain_context.py` provides verified genesis constants and a `make_habitat_digest()` helper. Pass the result as `habitat_digest` to `era_kdf.derive_era_key()` to bind era keys to a specific chain: an era key minted on Algorand mainnet cannot be replayed on VOI mainnet even with the same secret.
+
+```python
+from chain_context import ALGORAND_MAINNET_HABITAT, VOI_MAINNET_HABITAT
+from era_kdf import derive_era_key
+
+# Algorand mainnet era key
+key = derive_era_key(
+    secret,
+    suite_id="bubble-avm-pqc-v1",
+    era=0,
+    habitat_digest=ALGORAND_MAINNET_HABITAT,  # genesis: mainnet-v1.0
+    mlkem_ct_digest=b"\x00" * 32,
+    purpose="seal",
+)
+
+# VOI mainnet era key (cryptographically distinct from the above)
+key_voi = derive_era_key(
+    secret,
+    suite_id="bubble-avm-pqc-v1",
+    era=0,
+    habitat_digest=VOI_MAINNET_HABITAT,       # genesis: voimain-v1.0
+    mlkem_ct_digest=b"\x00" * 32,
+    purpose="seal",
+)
+```
+
+Genesis values verified live 2026-12-06 from public node APIs:
+
+| Chain | genesis-id | genesis-hash |
+|---|---|---|
+| Algorand mainnet | `mainnet-v1.0` | `wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=` |
+| VOI mainnet | `voimain-v1.0` | `r20fSQI8gWe/kFZziNonSPCXLwcQmH/nxROvnnueWOk=` |
+
+Re-verify before production use: `curl -s https://mainnet-api.algonode.cloud/v2/transactions/params | python3 -c "import sys,json; d=json.load(sys.stdin); print(d['genesis-id'], d['genesis-hash'])"`
 
 ---
 

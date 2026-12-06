@@ -58,6 +58,18 @@ SPECS = {
     "bubble-agility-kem-v1": {"kem": "mlkem768", "hash": "sha256"},
     "bubble-agility-hybrid-v1": {"sig": "mldsa65", "kem": "mlkem768",
                                  "hash": "sha256"},
+    # AVM-native suite identifiers for Algorand and VOI deployments.
+    # Same primitive combinations as the agility suites above; the AVM
+    # identifiers are first-class names, not aliases -- a suite_id is
+    # part of the era-key binding, so bubble-avm-pqc-v1 and
+    # bubble-agility-pqc-v1 derive DIFFERENT era keys from the same
+    # secret.  Use chain_context.ALGORAND_MAINNET_HABITAT or
+    # chain_context.VOI_MAINNET_HABITAT as the habitat_digest.
+    "bubble-avm-classical-v1": {"sig": "ed25519", "hash": "sha256"},
+    "bubble-avm-pqc-v1":       {"sig": "mldsa65", "hash": "sha256"},
+    "bubble-avm-kem-v1":       {"kem": "mlkem768", "hash": "sha256"},
+    "bubble-avm-hybrid-v1":    {"sig": "mldsa65", "kem": "mlkem768",
+                                "hash": "sha256"},
 }
 
 
