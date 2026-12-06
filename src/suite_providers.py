@@ -1,0 +1,214 @@
+"""suite_providers.py — executable model of charter v0.2 P3 (crypto-agility).
+
+suite_registry.py models WHEN a suite is in service (negotiation, shred
+permanence, measured ratchet cost). This module models WHAT a suite
+resolves to. A Provider bound to a suite_id resolves the suite's declared
+primitives against the deployed toolchain and REFUSES (I10) when a
+required primitive is absent — never degrades to a classical stand-in,
+never substitutes a "close enough" algorithm.
+
+The agility mechanism: call sites ask the provider for operations
+(sign/verify/encapsulate/decapsulate/digest) and never name an algorithm.
+The family is decided solely by the suite_id the provider was bound to,
+so swapping the suite swaps the family with zero call-site edits. Key
+creation follows P6: generated keys come from the library CSPRNG; seeded
+keys exist only for frozen vectors (Rule 3) and enforce exact seed
+lengths — a wrong-length seed is a ValueError, never a truncate/pad.
+
+Sandbox reference model only; no live keys are handled here.
+"""
+
+from __future__ import annotations
+
+from cryptography.hazmat.primitives import hashes
+
+from suite_registry import ResurrectionRefused
+
+
+class UnknownSuite(Exception):
+    """The suite_id names no provider spec (or no registry entry)."""
+
+
+class PrimitiveUnavailable(Exception):
+    """I10: a primitive the suite requires is absent from this toolchain."""
+
+
+class OperationUnavailable(Exception):
+    """The suite declares no primitive for the requested operation."""
+
+
+_DISPLAY = {"ed25519": "Ed25519", "mldsa65": "ML-DSA-65",
+            "mlkem768": "ML-KEM-768", "sha256": "SHA-256"}
+
+# Seed lengths per family (Rule 3: seeded keys are for frozen vectors only).
+_SEED_LEN = {"ed25519": 32, "mldsa65": 32, "mlkem768": 64}
+
+_SEED_FACTORY = {
+    "ed25519": lambda cls, seed: cls.from_private_bytes(seed),
+    "mldsa65": lambda cls, seed: cls.from_seed_bytes(seed),
+    "mlkem768": lambda cls, seed: cls.from_seed_bytes(seed),
+}
+
+# suite_id -> required primitives, by role. Suite IDs here are model
+# fixtures; the frozen corpus names ("bubble-hybrid-2026", ...) remain
+# governed by sign_binding.py / bubble_conform.py.
+SPECS = {
+    "bubble-agility-classical-v1": {"sig": "ed25519", "hash": "sha256"},
+    "bubble-agility-pqc-v1": {"sig": "mldsa65", "hash": "sha256"},
+    "bubble-agility-kem-v1": {"kem": "mlkem768", "hash": "sha256"},
+    "bubble-agility-hybrid-v1": {"sig": "mldsa65", "kem": "mlkem768",
+                                 "hash": "sha256"},
+}
+
+
+def detect_toolchain() -> dict:
+    """Probe what the DEPLOYED cryptography actually exposes.
+
+    Primitives are probed by importing the native submodule (never by
+    package name); a family that is absent is simply not in the mapping,
+    so binding a suite that requires it refuses instead of degrading.
+    """
+    tc: dict = {}
+    try:
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey as _ed,
+        )
+        tc["ed25519"] = _ed
+    except ImportError:
+        pass
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mldsa as _m
+        tc["mldsa65"] = _m.MLDSA65PrivateKey
+    except ImportError:
+        pass
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mlkem as _k
+        tc["mlkem768"] = _k.MLKEM768PrivateKey
+    except ImportError:
+        pass
+    tc["sha256"] = hashes.SHA256
+    return tc
+
+
+def pqc_available() -> bool:
+    return "mldsa65" in detect_toolchain()
+
+
+def kem_available() -> bool:
+    return "mlkem768" in detect_toolchain()
+
+
+class Provider:
+    """The algorithm family behind an operation set, bound to a suite_id.
+
+    Binding resolves every primitive the suite declares against the
+    toolchain BEFORE the provider exists: a missing primitive is an I10
+    refusal at bind time, so a provider that cannot serve its suite is
+    never constructed. Operations then dispatch on the resolved family;
+    an operation the suite does not declare is itself a refusal.
+    """
+
+    def __init__(self, suite_id: str, *, toolchain: dict | None = None,
+                 specs: dict | None = None, registry=None,
+                 seed: bytes | None = None):
+        specs = SPECS if specs is None else specs
+        if suite_id not in specs:
+            raise UnknownSuite(f"suite {suite_id!r} has no provider spec")
+        if registry is not None:
+            suite = registry.get(suite_id)  # UnknownSuite if unregistered
+            if suite.status == "shredded":
+                raise ResurrectionRefused(
+                    f"suite {suite_id!r} is shredded and cannot be "
+                    "resolved to a provider")
+        tc = detect_toolchain() if toolchain is None else toolchain
+        self.suite_id = suite_id
+        self._spec = dict(specs[suite_id])
+        missing = sorted({p for p in self._spec.values() if p not in tc})
+        if missing:
+            names = ", ".join(_DISPLAY.get(p, p) for p in missing)
+            raise PrimitiveUnavailable(
+                f"{names} unavailable in this toolchain; refusing rather "
+                "than degrading to a classical stand-in (I10)")
+        self._prim = {role: tc[name] for role, name in self._spec.items()}
+        self._key = self._make_key(seed)
+
+    # -- key creation (P6: CSPRNG path; seeded path is vector-only) --
+
+    def _make_key(self, seed):
+        role = "sig" if "sig" in self._prim else (
+            "kem" if "kem" in self._prim else None)
+        if role is None:
+            if seed is not None:
+                raise ValueError(
+                    "suite declares no key primitive; a seed is refused "
+                    "rather than ignored")
+            return None
+        prim = self._spec[role]
+        cls = self._prim[role]
+        if seed is None:
+            return cls.generate()
+        want = _SEED_LEN.get(prim)
+        if not isinstance(seed, (bytes, bytearray)) or len(seed) != want:
+            raise ValueError(
+                f"seed for {_DISPLAY.get(prim, prim)} must be exactly "
+                f"{want} bytes")
+        return _SEED_FACTORY[prim](cls, bytes(seed))
+
+    # -- operations (call sites never name an algorithm) --
+
+    def _require(self, role: str):
+        if role not in self._prim:
+            raise OperationUnavailable(
+                f"suite {self.suite_id!r} declares no {role} primitive; "
+                "refusing rather than substituting (I10)")
+        return self._key
+
+    def sign(self, msg: bytes) -> bytes:
+        return self._require("sig").sign(msg)
+
+    def verify(self, sig: bytes, msg: bytes) -> bool:
+        key = self._require("sig")
+        # Verification lives on the PUBLIC key in every deployed family
+        # (ed25519/mldsa private keys expose sign only — probed live,
+        # AttributeError on priv.verify). Resolve the verifier, fail
+        # closed: InvalidSignature OR a wrongly typed argument is a
+        # verification FAILURE — never a crash, never a pass.
+        verifier = getattr(key, "verify", None)
+        if verifier is None:
+            verifier = key.public_key().verify
+        try:
+            verifier(sig, msg)
+        except Exception:
+            return False
+        return True
+
+    def public_key(self):
+        if self._key is None:
+            raise OperationUnavailable(
+                f"suite {self.suite_id!r} holds no key material; refusing "
+                "rather than substituting (I10)")
+        return self._key.public_key()
+
+    def public_key_bytes(self) -> bytes:
+        return self.public_key().public_bytes_raw()
+
+    def encapsulate(self):
+        """KEM suites: -> (shared_secret, ciphertext)."""
+        key = self._require("kem")
+        return key.public_key().encapsulate()
+
+    def decapsulate(self, ct: bytes) -> bytes:
+        return self._require("kem").decapsulate(ct)
+
+    def digest(self, data: bytes) -> bytes:
+        if "hash" not in self._prim:
+            raise OperationUnavailable(
+                f"suite {self.suite_id!r} declares no hash primitive; "
+                "refusing rather than substituting (I10)")
+        h = hashes.Hash(self._prim["hash"]())
+        h.update(data)
+        return h.finalize()
+
+    @property
+    def roles(self):
+        return sorted(self._prim)
