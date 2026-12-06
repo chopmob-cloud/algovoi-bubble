@@ -129,5 +129,36 @@ class TamperTests(unittest.TestCase):
             self.assertTrue(any("FAIL hybrid_sig/hybrid_seeded_keys" in l for l in lines))
 
 
+class EmptyCorpusTests(unittest.TestCase):
+    """H1: the conformance gate must never report PASS on no input."""
+
+    def _run(self, corpus):
+        d = tempfile.mkdtemp(prefix="empty-")
+        p = os.path.join(d, "c.json")
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(corpus, fh)
+        return BC.run(p)
+
+    def test_empty_families_is_not_pass(self):
+        rc, lines = self._run({"required_primitives": ["ed25519"],
+                               "families": {}})
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(any("overall: PASS" in l for l in lines))
+
+    def test_family_with_zero_cases_is_not_pass(self):
+        rc, lines = self._run({"required_primitives": ["ed25519"],
+                               "families": {"era_kdf": []}})
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(any("overall: PASS" in l for l in lines))
+
+    def test_empty_required_primitives_fails_gate(self):
+        rc, lines = self._run({"required_primitives": [],
+                               "families": {"era_kdf": [{"id": "x", "in": {},
+                                                         "expect": {}}]}})
+        self.assertEqual(rc, 2)
+        self.assertTrue(any("I10 GATE: FAIL" in l for l in lines))
+        self.assertFalse(any("overall: PASS" in l for l in lines))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

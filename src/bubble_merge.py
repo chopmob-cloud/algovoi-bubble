@@ -45,7 +45,8 @@ def load_lineage(bubble_dir: str) -> dict:
         raise MergeError(f"no lineage record in {bubble_dir}: a bubble that cannot prove its key "
                          f"relationship cannot merge")
     try:
-        data = json.load(open(path, encoding="utf-8"))
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
     except Exception as exc:
         raise MergeError(f"lineage record in {bubble_dir} is unreadable: {exc}") from exc
     for field in ("root", "path", "window"):
@@ -61,7 +62,8 @@ def _destroyed(bubble_dir: str) -> list:
     if not os.path.isfile(path):
         return []
     try:
-        data = json.load(open(path, encoding="utf-8"))
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
     except Exception as exc:
         raise MergeError(f"index in {bubble_dir} is unreadable: {exc}") from exc
     return sorted({int(e) for e in data.get("destroyed", [])})
@@ -132,34 +134,37 @@ def merge(a_dir: str, b_dir: str, out_dir: str) -> dict:
     if os.path.exists(out_dir):
         raise MergeError(f"refusing to merge into an existing bubble: {out_dir}")
     os.makedirs(out_dir)
+    try:
+        requires = {}
+        for era in shared:
+            shutil.copy2(eras_a[era], os.path.join(out_dir, f"{era:012d}"))
+            requires[str(era)] = [_fingerprint(a["path"][-1]), _fingerprint(b["path"][-1])]
+        for era in single_a:
+            shutil.copy2(eras_a[era], os.path.join(out_dir, f"{era:012d}"))
+            requires[str(era)] = [_fingerprint(a["path"][-1])]
+        for era in single_b:
+            shutil.copy2(eras_b[era], os.path.join(out_dir, f"{era:012d}"))
+            requires[str(era)] = [_fingerprint(b["path"][-1])]
 
-    requires = {}
-    for era in shared:
-        shutil.copy2(eras_a[era], os.path.join(out_dir, f"{era:012d}"))
-        requires[str(era)] = [_fingerprint(a["path"][-1]), _fingerprint(b["path"][-1])]
-    for era in single_a:
-        shutil.copy2(eras_a[era], os.path.join(out_dir, f"{era:012d}"))
-        requires[str(era)] = [_fingerprint(a["path"][-1])]
-    for era in single_b:
-        shutil.copy2(eras_b[era], os.path.join(out_dir, f"{era:012d}"))
-        requires[str(era)] = [_fingerprint(b["path"][-1])]
+        window = min(int(a["window"]), int(b["window"]))
+        index = {"destroyed": tombstoned, "tombstoned_by": tombstoned_by,
+                 "requires": requires, "window": window}
+        with open(os.path.join(out_dir, INDEX), "w", encoding="utf-8") as fh:
+            json.dump(index, fh, indent=2, sort_keys=True)
 
-    window = min(int(a["window"]), int(b["window"]))
-    index = {"destroyed": tombstoned, "tombstoned_by": tombstoned_by,
-             "requires": requires, "window": window}
-    with open(os.path.join(out_dir, INDEX), "w", encoding="utf-8") as fh:
-        json.dump(index, fh, indent=2, sort_keys=True)
-
-    lineage = {
-        "root": a["root"],
-        "path": a["path"][: rel["common_prefix"]] + ["merge:" + _fingerprint(a["path"][-1] + b["path"][-1])],
-        "window": window,
-        "merged_from": [{"path": a["path"], "window": int(a["window"]), "eras": sorted(eras_a)},
-                        {"path": b["path"], "window": int(b["window"]), "eras": sorted(eras_b)}],
-        "relationship": rel["kind"],
-    }
-    with open(os.path.join(out_dir, LINEAGE), "w", encoding="utf-8") as fh:
-        json.dump(lineage, fh, indent=2, sort_keys=True)
+        lineage = {
+            "root": a["root"],
+            "path": a["path"][: rel["common_prefix"]] + ["merge:" + _fingerprint(a["path"][-1] + b["path"][-1])],
+            "window": window,
+            "merged_from": [{"path": a["path"], "window": int(a["window"]), "eras": sorted(eras_a)},
+                            {"path": b["path"], "window": int(b["window"]), "eras": sorted(eras_b)}],
+            "relationship": rel["kind"],
+        }
+        with open(os.path.join(out_dir, LINEAGE), "w", encoding="utf-8") as fh:
+            json.dump(lineage, fh, indent=2, sort_keys=True)
+    except Exception:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        raise
 
     return {"out_dir": out_dir, "relationship": rel["kind"], "window": window,
             "shared": shared, "single_parent": {str(a["path"][-1]): single_a,

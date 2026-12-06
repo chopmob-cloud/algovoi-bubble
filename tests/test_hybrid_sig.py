@@ -42,7 +42,7 @@ class HybridPQCKeyTests(unittest.TestCase):
 
     def test_seed_length_is_enforced(self):
         for bad in (bytes(31), bytes(33), "not-bytes", None):
-            with self.assertRaises(ValueError):
+            with self.assertRaisesRegex(ValueError, "exactly 32 bytes"):
                 SB.pqc_key_from_seed(bad)
 
 
@@ -126,6 +126,23 @@ class BackwardCompat(unittest.TestCase):
         self.assertTrue(b.verify(classical_public_key=ck.public_key(),
                                  pqc_public_key=pk.public_key(),
                                  suite_id=SUITE, era=ERA, payload=PAYLOAD))
+
+    def test_same_key_in_both_roles_is_refused(self):
+        # M2: one key in both roles satisfies the AND, so it is refused.
+        k = SB.new_key()
+        with self.assertRaises(ValueError):
+            SB.bundle_for(classical_key=k, pqc_key=k,
+                          suite_id=SUITE, era=ERA, payload=PAYLOAD)
+
+    def test_verify_refuses_equal_public_keys(self):
+        # M2: verification must not accept one key in both roles.
+        k = SB.new_key()
+        sig = SB.sign(k, suite_id=SUITE, era=ERA, payload=PAYLOAD)
+        bundle = SB.SignatureBundle(sig, sig)
+        self.assertFalse(bundle.verify(
+            classical_public_key=k.public_key(),
+            pqc_public_key=k.public_key(),
+            suite_id=SUITE, era=ERA, payload=PAYLOAD))
 
 
 if __name__ == "__main__":

@@ -36,10 +36,34 @@ class ErasureProofControls(unittest.TestCase):
 
     def test_a_non_EraDestroyed_error_counts_as_refused(self):
         def opener():
-            raise PermissionError("key shredded")
+            raise KeyError("era 3 destroyed")
         r = C.prove_erasure(era=3, open_canary=opener, key_file_exists=False)
         self.assertEqual(r["open_attempt"], "REFUSED")
         self.assertTrue(r["proof_valid"])
+
+    def test_a_missing_key_file_is_a_refusal(self):
+        def opener():
+            raise FileNotFoundError("key file gone")
+        r = C.prove_erasure(era=3, open_canary=opener, key_file_exists=False)
+        self.assertEqual(r["open_attempt"], "REFUSED")
+        self.assertTrue(r["proof_valid"])
+
+    def test_an_unrelated_fault_does_not_prove_erasure(self):
+        def opener():
+            raise ConnectionResetError("network store dropped")
+        r = C.prove_erasure(era=3, open_canary=opener, key_file_exists=False)
+        self.assertEqual(r["open_attempt"], "UNEXPECTED")
+        self.assertFalse(r["proof_valid"])
+
+    def test_a_non_callable_opener_raises(self):
+        with self.assertRaises(TypeError):
+            C.prove_erasure(era=3, open_canary=None, key_file_exists=False)
+
+    def test_a_non_bool_key_file_exists_raises(self):
+        def opener():
+            raise C.EraDestroyed("gone")
+        with self.assertRaises(TypeError):
+            C.prove_erasure(era=3, open_canary=opener, key_file_exists=None)
 
 
 class PerEraControls(unittest.TestCase):

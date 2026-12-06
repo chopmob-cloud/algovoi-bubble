@@ -194,5 +194,22 @@ class TestKATNegativeControls(unittest.TestCase):
             self.assertEqual(rc, 2)
 
 
+class GateShapeTests(unittest.TestCase):
+    """M1: a family with zero vectors must fail the gate, never pass it."""
+
+    def test_zero_total_family_fails_the_gate(self):
+        import bubble_kat as BK
+        self.assertFalse(BK._gate_ok(
+            {"mldsa_keygen_pk": {"total": 0, "matched": 0, "unreachable": 0}}))
+        self.assertFalse(BK._gate_ok(
+            {"mlkem_keygen_ek": {"total": 0, "matched": 0, "unreachable": 0,
+                                 "note": "mlkem absent"}}))
+
+    def test_a_present_family_still_passes(self):
+        import bubble_kat as BK
+        self.assertTrue(BK._gate_ok(
+            {"mldsa_keygen_pk": {"total": 25, "matched": 25, "unreachable": 0}}))
+
+
 if __name__ == "__main__":
     unittest.main()

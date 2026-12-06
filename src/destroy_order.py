@@ -1,7 +1,8 @@
 """destroy_order.py — executable model of charter v0.2 S6 / E2.
 
 A destroy has no inverse and a fixed order: the retained store is emptied
-FIRST, the envelope SECOND, each step emitting a signed, logged receipt.
+FIRST, the envelope SECOND, each step emitting a logged receipt (an unkeyed
+integrity digest; origin binding belongs to the Stage 4 wiring).
 A destroy interrupted between the two steps is reported INCOMPLETE, not
 successful — a crash must not leave a recoverable copy behind, and a resume
 must not redo completed steps.

@@ -70,6 +70,10 @@ def derive_era_key(secret: bytes, *, suite_id: str, era: int,
     """HKDF-Expand step. Every field is bound into info; flipping any one
     of them MUST change the output (E3 conformance)."""
     _check_era(era)
+    if isinstance(habitat_digest, (str, bytes, bytearray, memoryview)) and len(habitat_digest) == 0:
+        raise ValueError("habitat_digest must be non-empty")
+    if isinstance(mlkem_ct_digest, (str, bytes, bytearray, memoryview)) and len(mlkem_ct_digest) == 0:
+        raise ValueError("mlkem_ct_digest must be non-empty")
     info = b"".join(_field(f) for f in (
         suite_id,
         str(era),

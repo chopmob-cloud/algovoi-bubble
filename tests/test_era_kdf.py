@@ -187,5 +187,27 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(len(K2._b(at_limit)), K2.MAX_FIELD_LEN)
 
 
+class EmptyDigestRefused(unittest.TestCase):
+    """L2: an empty digest field binds nothing, so it must be refused."""
+
+    def test_empty_habitat_digest_is_refused(self):
+        with self.assertRaises(ValueError):
+            K.derive_era_key(b"secret", suite_id="g", era=1,
+                             habitat_digest=b"", mlkem_ct_digest=b"c",
+                             purpose="p")
+
+    def test_empty_mlkem_ct_digest_is_refused(self):
+        with self.assertRaises(ValueError):
+            K.derive_era_key(b"secret", suite_id="g", era=1,
+                             habitat_digest=b"h", mlkem_ct_digest=b"",
+                             purpose="p")
+
+    def test_non_empty_digests_still_derive(self):
+        key = K.derive_era_key(b"secret", suite_id="g", era=1,
+                               habitat_digest=b"h", mlkem_ct_digest=b"c",
+                               purpose="p")
+        self.assertEqual(len(key), 32)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

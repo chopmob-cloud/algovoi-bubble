@@ -7,8 +7,10 @@ Two sub-claims, tested here:
     fails verification even though the classical half is intact.
 (b) Distinct context strings: each signature binds
     context = "bubble-sig-v1|suite_id|era=N", so a signature produced in
-    one context cannot be transferred to another era or suite, and one
-    scheme's signature cannot be replayed as the other half.
+    one context cannot be transferred to another era or suite. When the two
+    halves use different schemes, one scheme's signature cannot be replayed
+    as the other half; that separation is not enforced by the context string
+    alone, so a caller must pass distinct keys for the two roles.
 
 Real asymmetric primitives: the classical half is Ed25519; the PQC half
 is a genuine ML-DSA-65 key (A2 real-hybrid upgrade, 2026-12-05) via
@@ -107,6 +109,11 @@ def sign(key: Ed25519PrivateKey, *, suite_id: str, era: int,
     return key.sign(_message(suite_id=suite_id, era=era, payload=payload))
 
 
+def _public_bytes(pub) -> bytes:
+    """Raw public-key bytes; both Ed25519 and ML-DSA-65 expose this."""
+    return pub.public_bytes_raw()
+
+
 def verify(public_key, sig: bytes, *, suite_id: str, era: int,
            payload: bytes) -> bool:
     """True only for a signature over this exact context and payload."""
@@ -137,6 +144,13 @@ class SignatureBundle:
                suite_id: str, era: int, payload: bytes) -> bool:
         if self.classical_sig is None or self.pqc_sig is None:
             return False
+        try:
+            same_key = (_public_bytes(classical_public_key)
+                        == _public_bytes(pqc_public_key))
+        except Exception:
+            return False  # cannot establish the keys are distinct: fail closed
+        if same_key:
+            return False  # one key in both roles is not a hybrid
         return (verify(classical_public_key, self.classical_sig,
                        suite_id=suite_id, era=era, payload=payload)
                 and verify(pqc_public_key, self.pqc_sig,
@@ -148,11 +162,16 @@ def bundle_for(*, classical_key: Ed25519PrivateKey, pqc_key,
     """Sign both halves over the same context-bound message.
 
     A2 (2026-12-05): pqc_key may now be a genuine ML-DSA-65 key
-    (new_pqc_key()/pqc_key_from_seed()). The bundle stays scheme-agnostic
-    because verify() dispatches on the key object — and an Ed25519 key
-    placed in the PQC role still fails closed, because its signatures do
-    not verify as ML-DSA and vice versa.
+    (new_pqc_key()/pqc_key_from_seed()). The bundle stays scheme-agnostic:
+    verify() dispatches on the key object, so passing the SAME key for both
+    roles is refused here (one key cannot satisfy both halves), and genuine
+    scheme separation exists only when the PQC half is a real ML-DSA key.
+    The frozen v2 corpus uses Ed25519 for both halves as a structural model;
+    that is key-separated, not scheme-separated.
     """
+    if _public_bytes(classical_key.public_key()) == _public_bytes(pqc_key.public_key()):
+        raise ValueError(
+            "classical and PQC keys must be distinct: one key cannot occupy both roles")
     return SignatureBundle(
         classical_sig=sign(classical_key, suite_id=suite_id, era=era,
                            payload=payload),

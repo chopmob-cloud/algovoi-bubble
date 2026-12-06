@@ -229,6 +229,8 @@ def _gate_ok(results: dict) -> bool:
     for family, r in results.items():
         if "gate" in r:
             continue
+        if r["total"] == 0:
+            return False  # an absent primitive reports zero vectors: that is a FAIL
         if r["matched"] + r.get("unreachable", 0) != r["total"]:
             return False
         doc = DOCUMENTED_UNREACHABLE.get(family)

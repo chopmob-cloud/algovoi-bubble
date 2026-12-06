@@ -83,7 +83,8 @@ def sign_intent(priv: Ed25519PrivateKey, *, intent_id: str, era: int,
 
 def verify_intent(intent: dict, pub: Ed25519PublicKey) -> bool:
     try:
-        pub.verify(base64.b64decode(intent["signature"]), _canonical(_payload(intent)))
+        pub.verify(base64.b64decode(intent["signature"], validate=True),
+                   _canonical(_payload(intent)))
         return True
     except Exception:
         return False
@@ -98,7 +99,7 @@ def sign_cancellation(priv: Ed25519PrivateKey, *, intent_id: str,
 
 def verify_cancellation(c: dict, pub: Ed25519PublicKey) -> bool:
     try:
-        pub.verify(base64.b64decode(c["signature"]), _canonical(
+        pub.verify(base64.b64decode(c["signature"], validate=True), _canonical(
             {k: v for k, v in c.items() if k != "signature"}))
         return True
     except Exception:
@@ -124,7 +125,7 @@ def sign_signal(priv: Ed25519PrivateKey, *, verifier_id: str,
 def verify_signal(sig: dict, pub: Ed25519PublicKey) -> bool:
     """True only if sig carries a signature that verifies under pub."""
     try:
-        pub.verify(base64.b64decode(sig["signature"]),
+        pub.verify(base64.b64decode(sig["signature"], validate=True),
                    _canonical({k: v for k, v in sig.items() if k != "signature"}))
         return True
     except Exception:

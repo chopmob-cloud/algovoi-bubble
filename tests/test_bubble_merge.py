@@ -197,6 +197,18 @@ class RefusalTests(unittest.TestCase):
                 M.load_lineage(d)
             self.assertIn(missing_field, str(ctx.exception))
 
+    def test_a_failed_merge_leaves_no_partial_bubble(self) -> None:
+        """L3: a failure mid-copy must not leave a partial bubble behind."""
+        import unittest.mock as _mock
+        a = make_bubble(tempfile.mkdtemp(), lineage=("k1", "left"), eras=[1, 2])
+        b = make_bubble(tempfile.mkdtemp(), lineage=("k1", "right"), eras=[3])
+        out = os.path.join(tempfile.mkdtemp(), "out")
+        with _mock.patch("bubble_merge.shutil.copy2",
+                         side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                M.merge(a, b, out)
+        self.assertFalse(os.path.exists(out))
+
 
 if __name__ == "__main__":
     unittest.main()

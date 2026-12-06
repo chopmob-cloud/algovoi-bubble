@@ -55,6 +55,8 @@ def _exc(exc):
 def check_gate(required):
     """Return (ok, missing). Never raises: every failure mode is a report."""
     missing = []
+    if not required:
+        return (False, ["no required_primitives declared"])
     for name in required:
         try:
             if name == "ml-kem-768":
@@ -667,8 +669,12 @@ def run(corpus_path):
                      "PQC tests reports FAIL, not OK (charter I10)")
         return 2, lines
     lines.append("I10 GATE: OK — all required primitives present")
+    families = corpus.get("families")
+    if not isinstance(families, dict) or not families:
+        lines.append("INVALID: corpus declares no families; refusing to report PASS")
+        return 2, lines
     total = failed = 0
-    for fam, cases in corpus["families"].items():
+    for fam, cases in families.items():
         fn = FAMILIES.get(fam)
         if fn is None:
             lines.append(f"FAIL {fam}: no replay implementation")
@@ -686,6 +692,9 @@ def run(corpus_path):
             else:
                 failed += 1
                 lines.append(f"FAIL {fam}/{case['id']}: {detail}")
+    if total == 0:
+        lines.append("INVALID: corpus contains no vectors; refusing to report PASS")
+        return 2, lines
     lines.append(f"vectors: {total - failed}/{total} matched")
     lines.append("overall: " + ("PASS" if failed == 0 else "FAIL"))
     return (0 if failed == 0 else 1), lines
