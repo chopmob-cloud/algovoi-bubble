@@ -152,12 +152,22 @@ SOLANA_MAINNET = {
 }
 
 # ---------------------------------------------------------------------------
-# Cardano constants
-# Genesis block hash verified live 2026-12-06 via koios.rest (Byron era block 0)
+# Cardano
+#
+# Cardano has no live-verifiable genesis *block*: the Byron genesis is a
+# configuration file, and the public indexers do not serve a height-0 row for
+# it (koios `block_height=0` returns 404).  An earlier revision of this module
+# carried a hash taken from `blocks?limit=1&offset=0`, which returns the TIP,
+# not genesis; that value was wrong and has been removed.  Cardano is therefore
+# bound by its canonical network name and its provenance says "named", not
+# "genesis".  Replace with a genesis-bound habitat if a reproducible hash of
+# the Byron genesis is ever published by an indexer.
 # ---------------------------------------------------------------------------
 
-CARDANO_MAINNET = {"genesis_id": "cardano:mainnet",
-    "genesis_hash": _b64_from_hex("3b3d49ce0ef04b8c81620624cea510b1724476cdbb5dc18dc33260c3febb2d63")}
+CARDANO_MAINNET = {
+    "genesis_id":     "cardano:mainnet",
+    "canonical_name": "cardano:mainnet",
+}
 
 # ---------------------------------------------------------------------------
 # XRPL constants
@@ -187,7 +197,7 @@ STELLAR_MAINNET = {
 # Named chains -- non-EVM chains where no live genesis hash was retrievable
 # ---------------------------------------------------------------------------
 
-NAMED_CHAINS: dict = {
+NAMED_CHAINS: dict[str, str] = {
     "cosmos_hub":  "cosmos:cosmoshub-4",
     "near":        "near:mainnet:9820210",
     "aptos":       "aptos:mainnet:1",
@@ -197,6 +207,25 @@ NAMED_CHAINS: dict = {
     "osmosis":     "cosmos:osmosis-1",
     "stacks":      "stacks:mainnet:1",
 }
+
+# ---------------------------------------------------------------------------
+# Domain-tag reservation
+#
+# make_habitat_digest_evm() prefixes its preimage with b"evm\x00" and
+# make_habitat_digest_named() with b"named\x00".  Without a matching tag of its
+# own, make_habitat_digest() would be able to reproduce either preimage exactly
+# by taking genesis_id="evm" (or "named") and a crafted 32-byte hash:
+#
+#   genesis: "evm" || 0x00 || raw32   ==   "evm\x00" || chain_id8 || 0x00 || name
+#            when raw32 = chain_id8 || 0x00 || name            (8 + 1 + 23 = 32)
+#
+# No value of ours does this, but the property is claimed in the module
+# docstring, so the tags are reserved and the collision is refused rather
+# than left constructible.  Reserving keeps every published habitat value
+# unchanged, where adding a new prefix to make_habitat_digest() would not.
+# ---------------------------------------------------------------------------
+
+RESERVED_GENESIS_IDS: frozenset[str] = frozenset({"evm", "named"})
 
 
 # ---------------------------------------------------------------------------
@@ -217,8 +246,14 @@ def make_habitat_digest(*, genesis_id: str, genesis_hash_b64: str) -> bytes:
             "as a separator in the preimage and its presence would undermine "
             "the collision-resistance argument"
         )
+    if genesis_id in RESERVED_GENESIS_IDS:
+        raise ValueError(
+            f"genesis_id {genesis_id!r} is reserved as a domain tag by another "
+            "factory; using it would let this factory reproduce that factory's "
+            "preimage exactly (see RESERVED_GENESIS_IDS)"
+        )
     try:
-        raw = base64.b64decode(genesis_hash_b64)
+        raw = base64.b64decode(genesis_hash_b64, validate=True)
     except Exception as exc:
         raise ValueError(f"genesis_hash_b64 is not valid base64: {exc}") from exc
     if len(raw) != 32:
@@ -328,8 +363,8 @@ KUSAMA_MAINNET_HABITAT: bytes = make_habitat_digest(
 
 SOLANA_MAINNET_HABITAT:  bytes = make_habitat_digest(
     genesis_id=SOLANA_MAINNET["genesis_id"], genesis_hash_b64=SOLANA_MAINNET["genesis_hash"])
-CARDANO_MAINNET_HABITAT: bytes = make_habitat_digest(
-    genesis_id=CARDANO_MAINNET["genesis_id"], genesis_hash_b64=CARDANO_MAINNET["genesis_hash"])
+CARDANO_MAINNET_HABITAT: bytes = make_habitat_digest_named(
+    CARDANO_MAINNET["canonical_name"])
 XRPL_MAINNET_HABITAT:    bytes = make_habitat_digest(
     genesis_id=XRPL_MAINNET["genesis_id"], genesis_hash_b64=XRPL_MAINNET["genesis_hash"])
 STELLAR_MAINNET_HABITAT: bytes = make_habitat_digest(
@@ -401,3 +436,55 @@ ALL_HABITATS: dict[str, bytes] = {
     "osmosis":       OSMOSIS_HABITAT,
     "stacks":        STACKS_HABITAT,
 }
+
+
+# ---------------------------------------------------------------------------
+# Habitat provenance
+#
+# R4: a digest that is not derived from an on-chain genesis artefact must say
+# so in the data, not only in a comment.  Consumers can therefore refuse to
+# treat a named or passphrase-derived habitat as genesis-bound.
+# ---------------------------------------------------------------------------
+
+PROVENANCE_KINDS: dict[str, str] = {
+    "genesis":           "bound to a live-verified genesis block hash",
+    "eip155":            "bound to the EIP-155 chain_id; any genesis hash is documentary only",
+    "earliest-ledger":   "derived from the earliest surviving ledger, not the genesis ledger",
+    "passphrase-sha256": "SHA-256 of the network passphrase, not a genesis block hash",
+    "named":             "canonical network name only; NOT genesis-bound",
+}
+
+HABITAT_PROVENANCE: dict[str, dict[str, str]] = {}
+
+for _chain in ("algorand", "voi", "btc", "bch", "ltc", "doge",
+               "polkadot", "kusama", "solana"):
+    HABITAT_PROVENANCE[_chain] = {"kind": "genesis",
+                                  "detail": PROVENANCE_KINDS["genesis"]}
+
+for _chain in _EVM_CHAINS:
+    HABITAT_PROVENANCE[_chain] = {"kind": "eip155",
+                                  "detail": PROVENANCE_KINDS["eip155"],
+                                  "chain_id": str(_EVM_CHAINS[_chain][0])}
+
+HABITAT_PROVENANCE["xrpl"] = {"kind": "earliest-ledger",
+                              "detail": PROVENANCE_KINDS["earliest-ledger"],
+                              "ledger_index": "32570"}
+
+HABITAT_PROVENANCE["stellar"] = {"kind": "passphrase-sha256",
+                                 "detail": PROVENANCE_KINDS["passphrase-sha256"],
+                                 "passphrase": "Public Global Stellar Network ; September 2015"}
+
+HABITAT_PROVENANCE["cardano"] = {
+    "kind": "named",
+    "detail": ("Byron genesis is a configuration file, not a chain block, and no "
+               "public indexer serves a height-0 row for it; bound to the canonical "
+               "network name only, NOT genesis-bound"),
+    "canonical_name": CARDANO_MAINNET["canonical_name"],
+}
+
+for _chain in NAMED_CHAINS:
+    HABITAT_PROVENANCE[_chain] = {"kind": "named",
+                                  "detail": PROVENANCE_KINDS["named"],
+                                  "canonical_name": NAMED_CHAINS[_chain]}
+
+del _chain

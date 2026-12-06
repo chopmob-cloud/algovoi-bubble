@@ -188,13 +188,15 @@ k_btc  = derive_era_key(secret, suite_id="bubble-btc-pqc-v1", era=0,
 | UTXO | Bitcoin, Bitcoin Cash, Litecoin, Dogecoin | genesis block hash (live-verified) |
 | Substrate | Polkadot, Kusama | genesis hash via chain_getBlockHash(0) (live-verified) |
 | Solana | Solana | getGenesisHash (live-verified, base58) |
-| Other (genesis verified) | Cardano, XRPL | genesis block hash (live-verified) |
-| Stellar | Stellar | SHA-256 of network passphrase (deterministic) |
-| Named (identifier-derived) | Cosmos Hub, NEAR, Aptos, Sui, TON, Injective, Osmosis, Stacks | SHA-256 of canonical network name |
+| Earliest-ledger | XRPL | ledger 32570 hash, the earliest surviving ledger, not the genesis ledger |
+| Stellar | Stellar | SHA-256 of the network passphrase (deterministic) |
+| Named (identifier-derived) | Cosmos Hub, NEAR, Aptos, Sui, TON, Injective, Osmosis, Stacks, Cardano | SHA-256 of the canonical network name; NOT genesis-bound |
 
-Named habitats are deterministic from the network identifier and do not bind to any on-chain genesis artefact. Update to genesis-bound habitats once live-verified hashes become available.
+Named habitats are deterministic from the network identifier and do not bind to any on-chain genesis artefact. Cardano is in this group because the Byron genesis is a configuration file rather than a chain block and no public indexer serves a height-0 row for it, so no reproducible genesis hash is available.
 
-XRPL uses ledger 32570 (the earliest surviving XRPL ledger; ledgers 1-32569 were lost in the network's early days). Re-verify: POST to `s1.ripple.com:51234` with `method=ledger params=[{ledger_index:32570}]` and check `ledger_hash`.
+`chain_context.HABITAT_PROVENANCE` records the kind of binding for every habitat (`genesis`, `eip155`, `earliest-ledger`, `passphrase-sha256`, `named`) together with its detail, so a consumer can refuse to treat a non-genesis-derived habitat as genesis-bound. The test `test_genesis_kind_claims_only_live_verified_chains` pins the set of chains allowed to claim `genesis`.
+
+XRPL re-verify: POST to `s1.ripple.com:51234` with `method=ledger params=[{ledger_index:32570}]` and check `ledger_hash`.
 
 ---
 

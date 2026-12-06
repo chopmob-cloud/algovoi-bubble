@@ -89,6 +89,38 @@ class TestMakeHabitatDigest(unittest.TestCase):
             CC.make_habitat_digest(genesis_id="main\x00net-v1.0",
                                    genesis_hash_b64=raw32)
 
+    def test_reserved_domain_tag_genesis_id_refused(self):
+        """The other factories' tags are reserved so this factory cannot
+        reproduce their preimages."""
+        import chain_context as CC
+        raw32 = base64.b64encode(b"\x00" * 32).decode()
+        for tag in sorted(CC.RESERVED_GENESIS_IDS):
+            with self.assertRaises(ValueError, msg=f"{tag} must be reserved"):
+                CC.make_habitat_digest(genesis_id=tag, genesis_hash_b64=raw32)
+
+    def test_no_cross_factory_collision_is_constructible(self):
+        """A crafted claim of the EVM or named preimage is refused, so the
+        cross-factory collision cannot be built through this factory."""
+        import chain_context as CC
+        # would-be EVM preimage: chain_id8 || 0x00 || 23-byte name
+        raw_evm = (1).to_bytes(8, "big") + b"\x00" + b"n" * 23
+        with self.assertRaises(ValueError):
+            CC.make_habitat_digest(genesis_id="evm",
+                                   genesis_hash_b64=base64.b64encode(raw_evm).decode())
+        # would-be named preimage: a 32-byte canonical name
+        raw_named = b"n" * 32
+        with self.assertRaises(ValueError):
+            CC.make_habitat_digest(genesis_id="named",
+                                   genesis_hash_b64=base64.b64encode(raw_named).decode())
+
+    def test_malformed_base64_rejected(self):
+        """Non-alphabet characters must raise, not be silently discarded."""
+        import chain_context as CC
+        good = CC.ALGORAND_MAINNET["genesis_hash"]
+        bad = good[:10] + "!!!" + good[10:]
+        with self.assertRaises(ValueError):
+            CC.make_habitat_digest(genesis_id="x-v1.0", genesis_hash_b64=bad)
+
 
 class TestPreComputedHabitats(unittest.TestCase):
     def test_algorand_and_voi_habitats_are_distinct(self):
@@ -234,6 +266,37 @@ class TestEVMChainContext(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertEqual(len(a), 32)
 
+    def test_make_habitat_digest_evm_binds_chain_id(self):
+        """The habitat must depend on the EIP-155 chain_id itself, not only on
+        the name: a chain-id-agnostic habitat would let two networks with the
+        same label share an era key."""
+        import chain_context as CC
+        a = CC.make_habitat_digest_evm(chain_id=1, name="same")
+        b = CC.make_habitat_digest_evm(chain_id=2, name="same")
+        self.assertNotEqual(a, b)
+
+    def test_make_habitat_digest_evm_binds_name(self):
+        import chain_context as CC
+        a = CC.make_habitat_digest_evm(chain_id=1, name="alpha")
+        b = CC.make_habitat_digest_evm(chain_id=1, name="beta")
+        self.assertNotEqual(a, b)
+
+    def test_evm_habitat_preimage_is_domain_separated(self):
+        """Pin the documented preimage: sha256("evm" 0x00 || chain_id_be8 0x00 || name)."""
+        import hashlib
+        import chain_context as CC
+        expected = hashlib.sha256(
+            b"evm\x00" + (1).to_bytes(8, "big") + b"\x00" + b"ethereum"
+        ).digest()
+        self.assertEqual(CC.ETHEREUM_MAINNET_HABITAT, expected)
+
+    def test_named_habitat_preimage_is_domain_separated(self):
+        """Pin the documented preimage: sha256("named" 0x00 || canonical_name)."""
+        import hashlib
+        import chain_context as CC
+        expected = hashlib.sha256(b"named\x00" + b"cosmos:cosmoshub-4").digest()
+        self.assertEqual(CC.COSMOS_HUB_HABITAT, expected)
+
     def test_make_habitat_digest_evm_bad_chain_id_refused(self):
         import chain_context as CC
         for bad in (0, -1, True, "1"):
@@ -287,6 +350,34 @@ class TestEVMChainContext(unittest.TestCase):
             for g_name in genesis_bound:
                 self.assertNotEqual(CC.ALL_HABITATS[n_name], CC.ALL_HABITATS[g_name],
                     msg=f"named '{n_name}' must not collide with genesis '{g_name}'")
+
+    def test_provenance_covers_every_habitat(self):
+        """R4: every habitat carries a provenance record and an allowed kind."""
+        import chain_context as CC
+        self.assertEqual(set(CC.HABITAT_PROVENANCE), set(CC.ALL_HABITATS))
+        for name, rec in CC.HABITAT_PROVENANCE.items():
+            self.assertIn(rec["kind"], CC.PROVENANCE_KINDS, msg=name)
+            self.assertTrue(rec.get("detail"), msg=f"{name} needs a detail")
+
+    def test_provenance_marks_non_genesis_derivations(self):
+        """R4: passphrase-derived, earliest-ledger, config-file and named
+        habitats must not be presented as genesis-bound."""
+        import chain_context as CC
+        self.assertEqual(CC.HABITAT_PROVENANCE["stellar"]["kind"], "passphrase-sha256")
+        self.assertEqual(CC.HABITAT_PROVENANCE["xrpl"]["kind"], "earliest-ledger")
+        self.assertEqual(CC.HABITAT_PROVENANCE["cardano"]["kind"], "named")
+        named_kinds = {CC.HABITAT_PROVENANCE[k]["kind"] for k in CC.NAMED_CHAINS}
+        self.assertEqual(named_kinds, {"named"})
+        self.assertEqual({CC.HABITAT_PROVENANCE[k]["kind"] for k in CC._EVM_CHAINS},
+                         {"eip155"})
+
+    def test_genesis_kind_claims_only_live_verified_chains(self):
+        """The chains labelled 'genesis' are exactly the ones re-verified live:
+        Algorand, VOI, BTC, BCH, LTC, DOGE, Polkadot, Kusama, Solana."""
+        import chain_context as CC
+        genesis = {k for k, v in CC.HABITAT_PROVENANCE.items() if v["kind"] == "genesis"}
+        self.assertEqual(genesis, {"algorand", "voi", "btc", "bch", "ltc", "doge",
+                                   "polkadot", "kusama", "solana"})
 
 
 class TestSecp256k1Suites(unittest.TestCase):
