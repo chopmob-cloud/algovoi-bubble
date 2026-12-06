@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 
 import bubble_conform as BC
 
-CORPUS = os.path.join(HERE, "bubble_vectors_v3.json")
+CORPUS = BC._default_corpus()
 
 
 def load():
@@ -46,6 +46,26 @@ class GateTests(unittest.TestCase):
 
 
 class CorpusTests(unittest.TestCase):
+    def test_default_corpus_resolves_in_this_layout(self):
+        """The bare CLI must find the corpus: it lives in vectors/ here, and
+        a default that pointed only at src/ made the documented command fail."""
+        import hashlib
+        path = BC._default_corpus()
+        self.assertTrue(os.path.isfile(path), msg=f"default corpus missing: {path}")
+        self.assertGreater(os.path.getsize(path), 1000)
+
+    def test_no_sibling_corpus_copy_drifts(self):
+        """A second copy of the frozen corpus must stay byte-identical."""
+        import hashlib
+        sibling = os.path.join(HERE, "bubble_vectors_v3.json")
+        if not os.path.isfile(sibling):
+            self.skipTest("no sibling copy")
+        with open(sibling, "rb") as fh:
+            a = hashlib.sha256(fh.read()).hexdigest()
+        with open(CORPUS, "rb") as fh:
+            b = hashlib.sha256(fh.read()).hexdigest()
+        self.assertEqual(a, b, "tests/ and vectors/ copies of the corpus differ")
+
     def test_corpus_schema(self):
         corpus = load()
         self.assertTrue(corpus["note"])

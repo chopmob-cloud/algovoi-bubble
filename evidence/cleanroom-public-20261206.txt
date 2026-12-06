@@ -1,0 +1,53 @@
+Bubble clean-room gate log, 2026-12-06 (chain-coverage tree)
+
+Host: Docker container bubble-chain-clean on VM2, image python:3.12-slim, Linux x86_64
+Toolchain: Python 3.12.16, cryptography 50.0.1
+Source: git archive of staged tree c801cdee7e0a697b5b9707449524fc49c97558e7, which carries
+every other committed file. This log's content was regenerated after the run, so the
+committed tree differs from the tested archive by this file's content alone.
+
+=== BUILD ===
+$ python -m compileall -q src tests tools
+rc=0
+
+=== CHAIN TABLES ===
+$ PYTHONPATH=src python tools/gen_chain_table.py --check
+unchanged: README.md
+unchanged: docs/primitive-surface-and-interoperability.md
+rc=0
+
+=== TEST SUITE ===
+$ PYTHONPATH=src python -m unittest discover -s tests
+rc=0
+Ran 378 tests in 2.732s
+OK
+
+=== CONFORMANCE ===
+$ PYTHONPATH=src python src/bubble_conform.py
+rc=0
+PASS hybrid_sig/hybrid_seed_length_enforced
+vectors: 86/86 matched
+overall: PASS
+
+=== NIST CAVP KAT ===
+$ PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat
+rc=0
+Ran 14 tests in 0.246s
+OK
+
+=== MUTATION HARNESS ===
+$ PYTHONPATH=src python mutation_harness.py
+rc=0
+---- summary ----
+mutants=13 killed=12 survived=1 errors=0 score=92.3%
+SURVIVORS (documented findings, not worked around): M04-verdict-string-flip
+
+=== SECURITY: secret sweep (gitleaks v8.30.1) ===
+$ gitleaks detect --source <tree> --no-git --config .gitleaks.toml   (shipped config)
+[90m10:59PM[0m [32mINF[0m [1mno leaks found[0m
+
+$ same scan on a copy with one AWS key planted in PLANTED_CONTROL.txt
+[90m10:59PM[0m [33mWRN[0m [1mleaks found: 1[0m
+
+$ same scan with the file allowlists removed from .gitleaks.toml
+[90m10:59PM[0m [33mWRN[0m [1mleaks found: 20[0m

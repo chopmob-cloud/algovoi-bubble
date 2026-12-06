@@ -1,12 +1,12 @@
 """bubble_conform.py — Bubble conformance runner (charter v0.2 P5, I10 gate).
 
-Replays the frozen corpus bubble_vectors_v1.json against the deployed
+Replays the frozen corpus bubble_vectors_v3.json against the deployed
 reference modules. Exits 0 only if every vector matches. Under I10 a run is
 VALID only when all required primitives are present: a toolchain that cannot
 import them reports FAIL (exit 2) — never OK, never skip.
 
 Exit codes: 0 = gate OK and all vectors match; 1 = vector mismatch;
-2 = I10 gate FAIL (missing/unusable primitive).
+2 = I10 gate FAIL (missing/unusable primitive) or an unreadable corpus.
 """
 
 import argparse
@@ -19,6 +19,24 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+
+
+def _default_corpus() -> str:
+    """Locate the corpus in either layout.
+
+    The private flat tree keeps it beside this module under ``src/``; the
+    published tree keeps it in ``vectors/`` one level up.  Returning the flat
+    path unconditionally made the documented bare command fail with a
+    FileNotFoundError in the published layout.
+    """
+    candidates = (
+        os.path.join(HERE, "bubble_vectors_v3.json"),
+        os.path.join(os.path.dirname(HERE), "vectors", "bubble_vectors_v3.json"),
+    )
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return candidates[-1]
 
 import era_kdf as EK  # noqa: E402
 import sign_binding as SB  # noqa: E402
@@ -703,9 +721,14 @@ def run(corpus_path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--corpus",
-                    default=os.path.join(HERE, "bubble_vectors_v3.json"))
+                    default=_default_corpus())
     args = ap.parse_args(argv)
-    rc, lines = run(args.corpus)
+    try:
+        rc, lines = run(args.corpus)
+    except FileNotFoundError:
+        print(f"corpus not found: {args.corpus}")
+        print("pass --corpus <path> to point at bubble_vectors_v3.json")
+        return 2
     print("\n".join(lines))
     return rc
 
