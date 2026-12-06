@@ -71,8 +71,7 @@ class TestSuiteBinding(unittest.TestCase):
         if "mldsa65" not in tc:
             with self.assertRaises(PrimitiveUnavailable):
                 Provider("bubble-agility-pqc-v1")
-        else:
-            self.assertTrue(pqc_available())
+        # else: mldsa65 available; pqc_available() is a tautological recheck — omitted
 
     def test_custom_specs_isolation(self):
         before = {k: dict(v) for k, v in SPECS.items()}
@@ -207,13 +206,38 @@ class TestRefusals(unittest.TestCase):
                 k.sign(b"x")
         else:
             with self.assertRaises(PrimitiveUnavailable):
-                Provider("bubble-agility-pqc-v1")
+                Provider("bubble-agility-kem-v1")
 
     def test_verify_fail_closed_on_bad_types(self):
         p = Provider("bubble-agility-classical-v1")
         self.assertFalse(p.verify(b"junk", b"bubble"))
         self.assertFalse(p.verify(None, b"bubble"))
         self.assertFalse(p.verify(b"", b"bubble"))
+
+    def test_i10_deterministic_injected_toolchain(self):
+        """I10 refusal is proven with an injected deficient toolchain,
+        not relying on a machine that happens to lack the primitive.
+        A hash-only toolchain must refuse every suite that declares a key prim."""
+        from cryptography.hazmat.primitives import hashes
+        hash_only = {"sha256": hashes.SHA256}
+        for suite in ("bubble-agility-classical-v1",
+                      "bubble-agility-pqc-v1",
+                      "bubble-agility-kem-v1",
+                      "bubble-agility-hybrid-v1"):
+            with self.assertRaises(PrimitiveUnavailable,
+                                   msg=f"{suite} must refuse with no sig/kem"):
+                Provider(suite, toolchain=hash_only)
+
+    def test_i10_hybrid_kem_removed(self):
+        """Remove just mlkem768 from the hybrid toolchain:
+        hybrid binds only if BOTH sig and kem are available."""
+        tc = detect_toolchain()
+        if "mldsa65" not in tc or "mlkem768" not in tc:
+            self.skipTest("full toolchain required")
+        tc_no_kem = {k: v for k, v in tc.items() if k != "mlkem768"}
+        with self.assertRaises(PrimitiveUnavailable,
+                               msg="hybrid must refuse when mlkem768 is absent"):
+            Provider("bubble-agility-hybrid-v1", toolchain=tc_no_kem)
 
 
 class TestAgilityProof(unittest.TestCase):

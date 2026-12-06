@@ -74,17 +74,17 @@ def detect_toolchain() -> dict:
             Ed25519PrivateKey as _ed,
         )
         tc["ed25519"] = _ed
-    except ImportError:
+    except (ImportError, AttributeError):
         pass
     try:
         from cryptography.hazmat.primitives.asymmetric import mldsa as _m
         tc["mldsa65"] = _m.MLDSA65PrivateKey
-    except ImportError:
+    except (ImportError, AttributeError):
         pass
     try:
         from cryptography.hazmat.primitives.asymmetric import mlkem as _k
         tc["mlkem768"] = _k.MLKEM768PrivateKey
-    except ImportError:
+    except (ImportError, AttributeError):
         pass
     tc["sha256"] = hashes.SHA256
     return tc

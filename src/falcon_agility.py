@@ -76,8 +76,13 @@ class FalconProvider:
             raise ValueError(
                 "Falcon-512 keygen is randomised via liboqs and has no seeded "
                 "constructor; refusing a seed that cannot be honoured (Rule 3)")
-        self._signer = _oqs.Signature(FALCON_SCHEME)
-        self._public = self._signer.generate_keypair()
+        try:
+            self._signer = _oqs.Signature(FALCON_SCHEME)
+            self._public = self._signer.generate_keypair()
+        except Exception as exc:
+            raise PrimitiveUnavailable(
+                f"Falcon-512 keygen failed during bind ({exc!r}); refusing "
+                "rather than degrading (I10)") from exc
         # oqs-python 0.16: verify(message, signature, public_key) is an
         # instance method; the verifier instance holds no key material.
         self._verifier = _oqs.Signature(FALCON_SCHEME)
