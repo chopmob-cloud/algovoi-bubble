@@ -314,9 +314,11 @@ class TestEVMChainContext(unittest.TestCase):
                                     msg=f"{name_a} and {name_b} habitats must differ")
 
     def test_all_habitats_count(self):
-        """ALL_HABITATS covers exactly 50 chains."""
+        """ALL_HABITATS covers the 50 ranked chains plus the 28 extras."""
         import chain_context as CC
-        self.assertEqual(len(CC.ALL_HABITATS), 50)
+        self.assertEqual(len(CC.ALL_HABITATS), 78)
+        self.assertEqual(len(CC.TVL_TOP_50), 50)
+        self.assertEqual(len(CC.EXTRA_HABITATS), 28)
 
     def test_all_habitats_are_32_bytes(self):
         import chain_context as CC
@@ -373,11 +375,88 @@ class TestEVMChainContext(unittest.TestCase):
 
     def test_genesis_kind_claims_only_live_verified_chains(self):
         """The chains labelled 'genesis' are exactly the ones re-verified live:
-        Algorand, VOI, BTC, BCH, LTC, DOGE, Polkadot, Kusama, Solana."""
+        Algorand, VOI, BTC, BCH, LTC, DOGE, Polkadot, Kusama, Solana, Tron."""
         import chain_context as CC
         genesis = {k for k, v in CC.HABITAT_PROVENANCE.items() if v["kind"] == "genesis"}
         self.assertEqual(genesis, {"algorand", "voi", "btc", "bch", "ltc", "doge",
-                                   "polkadot", "kusama", "solana"})
+                                   "polkadot", "kusama", "solana", "tron"})
+
+    def test_antelope_chains_are_chain_id_bound_not_named(self):
+        """An Antelope chain_id is a genesis-state hash, so it must not be
+        sold as a network name (and must not claim a block header hash)."""
+        import chain_context as CC
+        for key in ("xpr", "vaulta"):
+            rec = CC.HABITAT_PROVENANCE[key]
+            self.assertEqual(rec["kind"], "chain-id-sha256", msg=key)
+            self.assertEqual(len(bytes.fromhex(rec["chain_id"])), 32, msg=key)
+            self.assertEqual(rec["chain_id"], bytes.fromhex(rec["chain_id"]).hex(), msg=key)
+
+    def test_antelope_habitat_is_derived_from_the_chain_id(self):
+        import hashlib
+        import chain_context as CC
+        expected = hashlib.sha256(
+            b"antelope:xpr\x00" + bytes.fromhex(CC.XPR_MAINNET["chain_id"])).digest()
+        self.assertEqual(CC.ALL_HABITATS["xpr"], expected)
+
+    def test_tron_habitat_is_the_verified_genesis_block_id(self):
+        import base64
+        import chain_context as CC
+        raw = base64.b64decode(CC.TRON_MAINNET["genesis_hash"])
+        self.assertEqual(len(raw), 32)
+        self.assertEqual(raw[:8], bytes(8), "Tron genesis has 8 leading zero bytes")
+        self.assertEqual(
+            raw, bytes(8) + bytes.fromhex(
+                "1ebf88508a03865c71d452e25f4d51194196a1d22b6653dc"))
+
+
+class TestCoverageRanking(unittest.TestCase):
+    """The ranking is data, and the documents are generated from it."""
+
+    def test_ranks_are_one_to_fifty_and_the_keys_are_unique(self):
+        import chain_context as CC
+        self.assertEqual([r for r, _n, _k in CC.TVL_TOP_50], list(range(1, 51)))
+        self.assertEqual(len(set(CC.TVL_TOP_50_KEYS)), 50)
+
+    def test_every_ranked_chain_has_a_habitat(self):
+        import chain_context as CC
+        self.assertLessEqual(set(CC.TVL_TOP_50_KEYS), set(CC.ALL_HABITATS))
+
+    def test_extras_are_exactly_the_unranked_habitats(self):
+        import chain_context as CC
+        self.assertEqual(set(CC.EXTRA_HABITATS),
+                         set(CC.ALL_HABITATS) - set(CC.TVL_TOP_50_KEYS))
+
+    def test_snapshot_records_source_date_and_one_figure_per_chain(self):
+        import chain_context as CC
+        self.assertTrue(CC.TVL_SNAPSHOT["source"].startswith("https://"))
+        self.assertRegex(CC.TVL_SNAPSHOT["fetched_utc"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertEqual(set(CC.TVL_SNAPSHOT["tvl_usd"]), set(CC.TVL_TOP_50_KEYS))
+        for key, value in CC.TVL_SNAPSHOT["tvl_usd"].items():
+            self.assertIsInstance(value, int, msg=key)
+            self.assertGreater(value, 0, msg=key)
+
+    def test_every_evm_chain_in_the_table_has_a_habitat(self):
+        """_EVM_HABITATS drives ALL_HABITATS, so a chain added to _EVM_CHAINS
+        cannot be left out of the habitat set."""
+        import chain_context as CC
+        eip155 = {k for k, v in CC.HABITAT_PROVENANCE.items() if v["kind"] == "eip155"}
+        self.assertEqual(set(CC._EVM_CHAINS), eip155)
+        self.assertLessEqual(set(CC._EVM_CHAINS), set(CC.ALL_HABITATS))
+
+    def test_generated_documents_are_up_to_date(self):
+        """Re-render the tables and require the committed files to match."""
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        env = dict(os.environ, PYTHONPATH=str(root / "src"))
+        proc = subprocess.run(
+            [sys.executable, str(root / "tools" / "gen_chain_table.py"), "--check"],
+            cwd=str(root), env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0,
+                         msg=f"chain tables are stale, run tools/gen_chain_table.py\n"
+                             f"{proc.stdout}{proc.stderr}")
 
 
 class TestSecp256k1Suites(unittest.TestCase):

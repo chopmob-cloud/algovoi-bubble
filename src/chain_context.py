@@ -11,8 +11,10 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 50 chains across AVM, EVM, UTXO, Substrate, Solana, Cardano, XRPL,
-Stellar, Cosmos, NEAR, Aptos, Sui, TON and others.
+Coverage: 78 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 28 retained habitats: VOI, the Bitcoin-family
+UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
+networks (``EXTRA_HABITATS``).
 
 Verification status per chain is documented inline.
 Genesis values and chain IDs verified 2026-12-06 unless noted.
@@ -72,8 +74,12 @@ VOI_MAINNET = {
 
 # ---------------------------------------------------------------------------
 # EVM chain constants  (habitat uses make_habitat_digest_evm(chain_id, name))
-# genesis_hash_hex included for documentary reference only
-# Chain IDs are EIP-155 canonical; genesis hashes fetched live 2026-12-06
+# Binding is the EIP-155 chain_id, which is what the digest commits to; the
+# genesis hash is documentary only and is absent (None) where it was not
+# fetched.  Every chain_id below was checked against ChainList on 2026-12-06,
+# and confirmed by calling eth_chainId on a public mainnet RPC wherever one
+# answered; two entries could not be probed and say so in their own comment.
+# The source used is recorded beside each entry added that day.
 # ---------------------------------------------------------------------------
 
 ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
@@ -111,6 +117,26 @@ _EVM_CHAINS: dict = {
     "klaytn":       (8217,         None),
     "kava_evm":     (2222,         None),
     "polygon_zkevm":(1101,         None),
+    # --- added 2026-12-06 for the DeFiLlama TVL top 50 (chain_id via eth_chainId)
+    "xlayer":       (196,          None),     # rpc.xlayer.tech -> 196
+    "pulsechain":   (369,          None),     # rpc.pulsechain.com -> 369
+    "flare":        (14,           None),     # flare-api.flare.network -> 14
+    "morph":        (2818,         None),     # rpc-quicknode.morphl2.io -> 2818
+    "monad":        (143,          None),     # monad-mainnet.drpc.org -> 143
+    "plasma":       (9745,         None),     # rpc.plasma.to -> 9745
+    "ink":          (57073,        None),     # rpc-qnd.inkonchain.com -> 57073
+    "berachain":    (80094,        None),     # rpc.berachain.com -> 80094
+    "worldchain":   (480,          None),     # worldchain-mainnet.g.alchemy.com -> 480
+    "katana":       (747474,       None),     # rpc.katana.network -> 747474
+    "rootstock":    (30,           None),     # public-node.rsk.co -> 30
+    "pharos":       (1672,         None),     # rpc.pharos.xyz -> 1672
+    "stable":       (988,          None),     # rpc.stable.xyz -> 988
+    "tempo":        (4217,         None),     # rpc.tempo.xyz -> 4217
+    "rise":         (4153,         None),     # rpc.risechain.com -> 4153
+    "hedera":       (295,          None),     # mainnet.hashio.io (Hedera EVM) -> 295
+    "bot_chain":    (677,          None),     # rpc.botchain.ai -> 677
+    "anubis":       (6714,         None),     # ChainList 6714; rpc.anubispace.org unreachable
+    "robinhood":    (4663,         None),     # ChainList 4663; no public RPC probed
 }
 
 # ---------------------------------------------------------------------------
@@ -194,6 +220,38 @@ STELLAR_MAINNET = {
 }
 
 # ---------------------------------------------------------------------------
+# Tron
+# Genesis block id verified live 2026-12-06 via TronGrid
+# (POST https://api.trongrid.io/wallet/getblockbynum {"num": 0}).  The value
+# has 8 leading zero bytes, so it is assembled from parts rather than typed as
+# one hex literal.
+# ---------------------------------------------------------------------------
+
+TRON_MAINNET = {
+    "genesis_id":   "tron:mainnet",
+    "genesis_hash": _b64_from_parts(bytes(8), "1ebf88508a03865c71d452e25f4d51194196a1d22b6653dc"),
+}
+
+# ---------------------------------------------------------------------------
+# Antelope chains (XPR Network, Vaulta)
+#
+# An Antelope chain_id is the SHA-256 of the genesis state, so it is a
+# genesis-derived 32-byte identifier, not a network label.  Both values were
+# read live 2026-12-06 from the chains' own /v1/get_info endpoints.  Their
+# provenance kind is "chain-id-sha256" -- genesis-derived, but not a block
+# header hash, so it is not labelled "genesis".
+# ---------------------------------------------------------------------------
+
+XPR_MAINNET = {
+    "chain_id": "384da888112027f0321850a169f737c33e53b388aad48b5adace4bab97f437e0",
+    "source":   "https://proton.eosusa.io/v1/get_info",
+}
+VAULTA_MAINNET = {
+    "chain_id": "aca376f206b8fc25a6ed44dbdc66547c36c6c33e3a119ffbeaef943642f0e906",
+    "source":   "https://eos.greymass.com/v1/get_info",
+}
+
+# ---------------------------------------------------------------------------
 # Named chains -- non-EVM chains where no live genesis hash was retrievable
 # ---------------------------------------------------------------------------
 
@@ -206,6 +264,16 @@ NAMED_CHAINS: dict[str, str] = {
     "injective":   "cosmos:injective-1",
     "osmosis":     "cosmos:osmosis-1",
     "stacks":      "stacks:mainnet:1",
+    # --- added 2026-12-06 for the DeFiLlama TVL top 50
+    # Cosmos SDK and other networks whose chain-id string was read live and
+    # carries no genesis artefact.  Hyperliquid L1 is HyperCore, not the
+    # separate HyperEVM chain (EIP-155 999), so it is named, not eip155.
+    "provenance":  "cosmos:pio-mainnet-1",   # api.provenance.io node_info
+    "dydx":        "cosmos:dydx-mainnet-1",  # dydx-rest.publicnode.com node_info
+    "thorchain":   "thorchain:mainnet",
+    "hyperliquid": "hyperliquid:mainnet",
+    "mixin":       "mixin:mainnet",
+    "starknet":    "starknet:mainnet",
 }
 
 # ---------------------------------------------------------------------------
@@ -319,36 +387,51 @@ ALGORAND_MAINNET_HABITAT: bytes = make_habitat_digest(
 VOI_MAINNET_HABITAT: bytes = make_habitat_digest(
     genesis_id=VOI_MAINNET["genesis_id"], genesis_hash_b64=VOI_MAINNET["genesis_hash"])
 
-ETHEREUM_MAINNET_HABITAT:  bytes = make_habitat_digest_evm(1, "ethereum")
-BNB_MAINNET_HABITAT:       bytes = make_habitat_digest_evm(56, "bnb")
-POLYGON_MAINNET_HABITAT:   bytes = make_habitat_digest_evm(137, "polygon")
-AVALANCHE_MAINNET_HABITAT: bytes = make_habitat_digest_evm(43114, "avalanche")
-ARBITRUM_MAINNET_HABITAT:  bytes = make_habitat_digest_evm(42161, "arbitrum")
-OPTIMISM_MAINNET_HABITAT:  bytes = make_habitat_digest_evm(10, "optimism")
-BASE_MAINNET_HABITAT:      bytes = make_habitat_digest_evm(8453, "base")
-FANTOM_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(250, "fantom")
-GNOSIS_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(100, "gnosis")
-CRONOS_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(25, "cronos")
-CELO_MAINNET_HABITAT:      bytes = make_habitat_digest_evm(42220, "celo")
-ZKSYNC_ERA_HABITAT:        bytes = make_habitat_digest_evm(324, "zksync_era")
-LINEA_MAINNET_HABITAT:     bytes = make_habitat_digest_evm(59144, "linea")
-SCROLL_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(534352, "scroll")
-MANTLE_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(5000, "mantle")
-METIS_MAINNET_HABITAT:     bytes = make_habitat_digest_evm(1088, "metis")
-MODE_MAINNET_HABITAT:      bytes = make_habitat_digest_evm(34443, "mode")
-OKX_MAINNET_HABITAT:       bytes = make_habitat_digest_evm(66, "okx")
-AURORA_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(1313161554, "aurora")
-ETC_MAINNET_HABITAT:       bytes = make_habitat_digest_evm(61, "etc")
-MANTA_MAINNET_HABITAT:     bytes = make_habitat_digest_evm(169, "manta")
-ARC_MAINNET_HABITAT:       bytes = make_habitat_digest_evm(5042, "arc")
-ZORA_MAINNET_HABITAT:      bytes = make_habitat_digest_evm(7777777, "zora")
-HARMONY_MAINNET_HABITAT:   bytes = make_habitat_digest_evm(1666600000, "harmony")
-MOONBEAM_MAINNET_HABITAT:  bytes = make_habitat_digest_evm(1284, "moonbeam")
-MOONRIVER_MAINNET_HABITAT: bytes = make_habitat_digest_evm(1285, "moonriver")
-BLAST_MAINNET_HABITAT:     bytes = make_habitat_digest_evm(81457, "blast")
-KLAYTN_MAINNET_HABITAT:    bytes = make_habitat_digest_evm(8217, "klaytn")
-KAVA_EVM_HABITAT:          bytes = make_habitat_digest_evm(2222, "kava_evm")
-POLYGON_ZKEVM_HABITAT:     bytes = make_habitat_digest_evm(1101, "polygon_zkevm")
+# One habitat per EVM entry, generated from _EVM_CHAINS so that the habitat
+# set and the provenance table can never disagree about which chains exist.
+_EVM_HABITATS: dict[str, bytes] = {
+    _name: make_habitat_digest_evm(_cid, _name)
+    for _name, (_cid, _genesis) in _EVM_CHAINS.items()
+}
+
+ETHEREUM_MAINNET_HABITAT:  bytes = _EVM_HABITATS["ethereum"]
+BNB_MAINNET_HABITAT:       bytes = _EVM_HABITATS["bnb"]
+POLYGON_MAINNET_HABITAT:   bytes = _EVM_HABITATS["polygon"]
+AVALANCHE_MAINNET_HABITAT: bytes = _EVM_HABITATS["avalanche"]
+ARBITRUM_MAINNET_HABITAT:  bytes = _EVM_HABITATS["arbitrum"]
+OPTIMISM_MAINNET_HABITAT:  bytes = _EVM_HABITATS["optimism"]
+BASE_MAINNET_HABITAT:      bytes = _EVM_HABITATS["base"]
+FANTOM_MAINNET_HABITAT:    bytes = _EVM_HABITATS["fantom"]
+GNOSIS_MAINNET_HABITAT:    bytes = _EVM_HABITATS["gnosis"]
+CRONOS_MAINNET_HABITAT:    bytes = _EVM_HABITATS["cronos"]
+CELO_MAINNET_HABITAT:      bytes = _EVM_HABITATS["celo"]
+ZKSYNC_ERA_HABITAT:        bytes = _EVM_HABITATS["zksync_era"]
+LINEA_MAINNET_HABITAT:     bytes = _EVM_HABITATS["linea"]
+SCROLL_MAINNET_HABITAT:    bytes = _EVM_HABITATS["scroll"]
+MANTLE_MAINNET_HABITAT:    bytes = _EVM_HABITATS["mantle"]
+METIS_MAINNET_HABITAT:     bytes = _EVM_HABITATS["metis"]
+MODE_MAINNET_HABITAT:      bytes = _EVM_HABITATS["mode"]
+OKX_MAINNET_HABITAT:       bytes = _EVM_HABITATS["okx"]
+AURORA_MAINNET_HABITAT:    bytes = _EVM_HABITATS["aurora"]
+ETC_MAINNET_HABITAT:       bytes = _EVM_HABITATS["etc"]
+MANTA_MAINNET_HABITAT:     bytes = _EVM_HABITATS["manta"]
+ARC_MAINNET_HABITAT:       bytes = _EVM_HABITATS["arc"]
+ZORA_MAINNET_HABITAT:      bytes = _EVM_HABITATS["zora"]
+HARMONY_MAINNET_HABITAT:   bytes = _EVM_HABITATS["harmony"]
+MOONBEAM_MAINNET_HABITAT:  bytes = _EVM_HABITATS["moonbeam"]
+MOONRIVER_MAINNET_HABITAT: bytes = _EVM_HABITATS["moonriver"]
+BLAST_MAINNET_HABITAT:     bytes = _EVM_HABITATS["blast"]
+KLAYTN_MAINNET_HABITAT:    bytes = _EVM_HABITATS["klaytn"]
+KAVA_EVM_HABITAT:          bytes = _EVM_HABITATS["kava_evm"]
+POLYGON_ZKEVM_HABITAT:     bytes = _EVM_HABITATS["polygon_zkevm"]
+
+TRON_MAINNET_HABITAT:  bytes = make_habitat_digest(
+    genesis_id=TRON_MAINNET["genesis_id"], genesis_hash_b64=TRON_MAINNET["genesis_hash"])
+XPR_MAINNET_HABITAT:    bytes = make_habitat_digest(
+    genesis_id="antelope:xpr", genesis_hash_b64=_b64_from_hex(XPR_MAINNET["chain_id"]))
+VAULTA_MAINNET_HABITAT: bytes = make_habitat_digest(
+    genesis_id="antelope:vaulta", genesis_hash_b64=_b64_from_hex(VAULTA_MAINNET["chain_id"]))
+
 
 BTC_MAINNET_HABITAT:  bytes = make_habitat_digest(
     genesis_id=BTC_MAINNET["genesis_id"], genesis_hash_b64=BTC_MAINNET["genesis_hash"])
@@ -390,36 +473,8 @@ STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 ALL_HABITATS: dict[str, bytes] = {
     "algorand":      ALGORAND_MAINNET_HABITAT,
     "voi":           VOI_MAINNET_HABITAT,
-    "ethereum":      ETHEREUM_MAINNET_HABITAT,
-    "bnb":           BNB_MAINNET_HABITAT,
-    "polygon":       POLYGON_MAINNET_HABITAT,
-    "avalanche":     AVALANCHE_MAINNET_HABITAT,
-    "arbitrum":      ARBITRUM_MAINNET_HABITAT,
-    "optimism":      OPTIMISM_MAINNET_HABITAT,
-    "base":          BASE_MAINNET_HABITAT,
-    "fantom":        FANTOM_MAINNET_HABITAT,
-    "gnosis":        GNOSIS_MAINNET_HABITAT,
-    "cronos":        CRONOS_MAINNET_HABITAT,
-    "celo":          CELO_MAINNET_HABITAT,
-    "zksync_era":    ZKSYNC_ERA_HABITAT,
-    "linea":         LINEA_MAINNET_HABITAT,
-    "scroll":        SCROLL_MAINNET_HABITAT,
-    "mantle":        MANTLE_MAINNET_HABITAT,
-    "metis":         METIS_MAINNET_HABITAT,
-    "mode":          MODE_MAINNET_HABITAT,
-    "okx":           OKX_MAINNET_HABITAT,
-    "aurora":        AURORA_MAINNET_HABITAT,
-    "etc":           ETC_MAINNET_HABITAT,
-    "manta":         MANTA_MAINNET_HABITAT,
-    "arc":           ARC_MAINNET_HABITAT,
-    "zora":          ZORA_MAINNET_HABITAT,
-    "harmony":       HARMONY_MAINNET_HABITAT,
-    "moonbeam":      MOONBEAM_MAINNET_HABITAT,
-    "moonriver":     MOONRIVER_MAINNET_HABITAT,
-    "blast":         BLAST_MAINNET_HABITAT,
-    "klaytn":        KLAYTN_MAINNET_HABITAT,
-    "kava_evm":      KAVA_EVM_HABITAT,
-    "polygon_zkevm": POLYGON_ZKEVM_HABITAT,
+    # every EVM chain in _EVM_CHAINS, bound to its EIP-155 chain_id
+    **_EVM_HABITATS,
     "btc":           BTC_MAINNET_HABITAT,
     "bch":           BCH_MAINNET_HABITAT,
     "ltc":           LTC_MAINNET_HABITAT,
@@ -438,6 +493,15 @@ ALL_HABITATS: dict[str, bytes] = {
     "injective":     INJECTIVE_HABITAT,
     "osmosis":       OSMOSIS_HABITAT,
     "stacks":        STACKS_HABITAT,
+    "tron":          TRON_MAINNET_HABITAT,
+    "xpr":           XPR_MAINNET_HABITAT,
+    "vaulta":        VAULTA_MAINNET_HABITAT,
+    "hyperliquid":   make_habitat_digest_named(NAMED_CHAINS["hyperliquid"]),
+    "mixin":         make_habitat_digest_named(NAMED_CHAINS["mixin"]),
+    "starknet":      make_habitat_digest_named(NAMED_CHAINS["starknet"]),
+    "thorchain":     make_habitat_digest_named(NAMED_CHAINS["thorchain"]),
+    "provenance":    make_habitat_digest_named(NAMED_CHAINS["provenance"]),
+    "dydx":          make_habitat_digest_named(NAMED_CHAINS["dydx"]),
 }
 
 
@@ -454,15 +518,22 @@ PROVENANCE_KINDS: dict[str, str] = {
     "eip155":            "bound to the EIP-155 chain_id; any genesis hash is documentary only",
     "earliest-ledger":   "derived from the earliest surviving ledger, not the genesis ledger",
     "passphrase-sha256": "SHA-256 of the network passphrase, not a genesis block hash",
+    "chain-id-sha256":   "the chain's own 32-byte Antelope chain_id, the SHA-256 of its genesis state; not a block header hash",
     "named":             "canonical network name only; NOT genesis-bound",
 }
 
 HABITAT_PROVENANCE: dict[str, dict[str, str]] = {}
 
 for _chain in ("algorand", "voi", "btc", "bch", "ltc", "doge",
-               "polkadot", "kusama", "solana"):
+               "polkadot", "kusama", "solana", "tron"):
     HABITAT_PROVENANCE[_chain] = {"kind": "genesis",
                                   "detail": PROVENANCE_KINDS["genesis"]}
+
+for _chain, _rec in (("xpr", XPR_MAINNET), ("vaulta", VAULTA_MAINNET)):
+    HABITAT_PROVENANCE[_chain] = {"kind": "chain-id-sha256",
+                                  "detail": PROVENANCE_KINDS["chain-id-sha256"],
+                                  "chain_id": _rec["chain_id"],
+                                  "source": _rec["source"]}
 
 for _chain in _EVM_CHAINS:
     HABITAT_PROVENANCE[_chain] = {"kind": "eip155",
@@ -491,3 +562,131 @@ for _chain in NAMED_CHAINS:
                                   "canonical_name": NAMED_CHAINS[_chain]}
 
 del _chain
+
+
+# ---------------------------------------------------------------------------
+# Chain ranking: the 50 chains by DeFi TVL, recorded with its source and the
+# day it was read.
+#
+# The ranking is data, not a comment: the README table and the docs table are
+# both generated from these tuples, and a test re-renders them and compares
+# the result with the committed files, so a habitat added or removed without
+# regenerating the tables fails the suite.
+# ---------------------------------------------------------------------------
+
+TVL_TOP_50: tuple[tuple[int, str, str], ...] = (
+    ( 1, "Ethereum", "ethereum"),
+    ( 2, "Solana", "solana"),
+    ( 3, "Tron", "tron"),
+    ( 4, "Base", "base"),
+    ( 5, "BSC", "bnb"),
+    ( 6, "Hyperliquid L1", "hyperliquid"),
+    ( 7, "Arbitrum", "arbitrum"),
+    ( 8, "Robinhood Chain", "robinhood"),
+    ( 9, "Monad", "monad"),
+    (10, "Bitcoin", "btc"),
+    (11, "Arc", "arc"),
+    (12, "Ink", "ink"),
+    (13, "Polygon", "polygon"),
+    (14, "Anubis", "anubis"),
+    (15, "Avalanche", "avalanche"),
+    (16, "OP Mainnet", "optimism"),
+    (17, "Plasma", "plasma"),
+    (18, "Sui", "sui"),
+    (19, "X Layer", "xlayer"),
+    (20, "Stable", "stable"),
+    (21, "Stellar", "stellar"),
+    (22, "Provenance", "provenance"),
+    (23, "Near", "near"),
+    (24, "Pharos", "pharos"),
+    (25, "Flare", "flare"),
+    (26, "Gnosis", "gnosis"),
+    (27, "Cronos", "cronos"),
+    (28, "Tempo", "tempo"),
+    (29, "Mixin", "mixin"),
+    (30, "dYdX", "dydx"),
+    (31, "Mantle", "mantle"),
+    (32, "Stacks", "stacks"),
+    (33, "Cardano", "cardano"),
+    (34, "Rootstock", "rootstock"),
+    (35, "PulseChain", "pulsechain"),
+    (36, "Algorand", "algorand"),
+    (37, "Aptos", "aptos"),
+    (38, "BOT Chain", "bot_chain"),
+    (39, "Starknet", "starknet"),
+    (40, "TON", "ton"),
+    (41, "RISE", "rise"),
+    (42, "XPR Network", "xpr"),
+    (43, "XRPL", "xrpl"),
+    (44, "Vaulta", "vaulta"),
+    (45, "THORChain", "thorchain"),
+    (46, "Katana", "katana"),
+    (47, "Berachain", "berachain"),
+    (48, "World Chain", "worldchain"),
+    (49, "Morph", "morph"),
+    (50, "Hedera", "hedera"),
+)
+
+TVL_TOP_50_KEYS: tuple[str, ...] = tuple(_key for _rank, _name, _key in TVL_TOP_50)
+
+#: Habitat keys that are supported but sit outside the recorded top 50.
+EXTRA_HABITATS: tuple[str, ...] = tuple(
+    sorted(set(ALL_HABITATS) - set(TVL_TOP_50_KEYS)))
+
+TVL_SNAPSHOT: dict = {
+    "source": "https://api.llama.fi/v2/chains",
+    "metric": "DeFi TVL in USD, all chains, ranked descending",
+    "fetched_utc": "2026-12-06",
+    "tvl_usd": {
+        "ethereum": 32272248261,
+        "solana": 4196078455,
+        "tron": 3743759474,
+        "base": 3656850948,
+        "bnb": 3647684640,
+        "hyperliquid": 2200149255,
+        "arbitrum": 1043635964,
+        "robinhood": 923027416,
+        "monad": 654399146,
+        "btc": 577879149,
+        "arc": 564632515,
+        "ink": 560503209,
+        "polygon": 551595726,
+        "anubis": 424722755,
+        "avalanche": 381609320,
+        "optimism": 360099638,
+        "plasma": 360063698,
+        "sui": 303824850,
+        "xlayer": 261382719,
+        "stable": 233913375,
+        "stellar": 198189779,
+        "provenance": 150324943,
+        "near": 135554718,
+        "pharos": 108841201,
+        "flare": 95353780,
+        "gnosis": 66295437,
+        "cronos": 64971102,
+        "tempo": 63125930,
+        "mixin": 58324019,
+        "dydx": 54923662,
+        "mantle": 51773780,
+        "stacks": 42659701,
+        "cardano": 39535529,
+        "rootstock": 39036261,
+        "pulsechain": 37856496,
+        "algorand": 36930350,
+        "aptos": 36431105,
+        "bot_chain": 34478067,
+        "starknet": 34137181,
+        "ton": 34016417,
+        "rise": 32636404,
+        "xpr": 31329709,
+        "xrpl": 25279599,
+        "vaulta": 24768924,
+        "thorchain": 24158745,
+        "katana": 23786171,
+        "berachain": 21900279,
+        "worldchain": 19906836,
+        "morph": 19059360,
+        "hedera": 18724581,
+    },
+}
