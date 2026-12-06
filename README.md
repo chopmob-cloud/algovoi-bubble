@@ -2,6 +2,7 @@
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python ≥ 3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+[![Agent Trust Bench](https://img.shields.io/badge/Agent_Trust_Bench-Tested-238636)](https://agent-trust-bench.algovoi.co.uk/coverage)
 
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
@@ -110,6 +111,7 @@ Measured 2026-12-06 on a clean-room Linux x86_64 container, Python 3.12.16,
 | Mutation harness (`mutation_harness.py`) | **12 / 13** killed, 1 documented survivor (M04-verdict-string-flip), 92.3% |
 | Second mutation harness (server-side, not published; 30 mutants over the sign/erasure/merge modules) | **30 / 30** killed, 100% |
 | Secret sweep (gitleaks) | 16 hits, every one an attributed golden-vector literal, file-scoped in `.gitleaks.toml` so a fresh clone scans clean; planted control fired exactly once |
+| ATB conformance lane (Agent Trust Bench) | **21 boundary behaviours In Place** in the bench's published coverage map (`test_bubble_sandbox`, read from `agent-trust-bench.algovoi.co.uk/coverage.json`); the lane is written by hand, not model-reviewed |
 | Independent model review | a calibrated reviewer (blocks a planted fail-open control) is clean on the final bytes; the second reviewer's fresh pass on one module could not be completed before its credit ran out, so that module carries a single clean independent verdict |
 
 The 2026-12-06 code-and-security review of this tree (1 HIGH, 5 MEDIUM,
