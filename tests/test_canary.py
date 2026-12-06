@@ -102,5 +102,61 @@ class PerEraControls(unittest.TestCase):
         self.assertEqual(out["records"], [])
 
 
+def _refusing_opener():
+    raise C.EraDestroyed("gone")
+
+
+class ErasureInputValidation(unittest.TestCase):
+    def test_a_negative_era_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_erasure(era=-1, open_canary=_refusing_opener,
+                            key_file_exists=False)
+
+    def test_a_bool_era_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_erasure(era=True, open_canary=_refusing_opener,
+                            key_file_exists=False)
+
+    def test_a_string_era_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_erasure(era="x", open_canary=_refusing_opener,
+                            key_file_exists=False)
+
+    def test_a_none_era_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_erasure(era=None, open_canary=_refusing_opener,
+                            key_file_exists=False)
+
+    def test_a_string_destroyed_eras_is_refused(self):
+        with self.assertRaises(TypeError):
+            C.prove_all_destroyed_eras(
+                destroyed_eras="12", canary_for=lambda e: None,
+                key_file_exists=lambda e: False)
+
+    def test_duplicate_eras_are_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_all_destroyed_eras(
+                destroyed_eras=[1, 1], canary_for=lambda e: None,
+                key_file_exists=lambda e: False)
+
+    def test_an_invalid_era_in_the_batch_is_refused(self):
+        with self.assertRaises(ValueError):
+            C.prove_all_destroyed_eras(
+                destroyed_eras=[1, -1], canary_for=lambda e: None,
+                key_file_exists=lambda e: False)
+
+    def test_a_non_callable_canary_for_is_refused(self):
+        with self.assertRaises(TypeError):
+            C.prove_all_destroyed_eras(
+                destroyed_eras=[1], canary_for=None,
+                key_file_exists=lambda e: False)
+
+    def test_a_non_callable_key_file_exists_is_refused(self):
+        with self.assertRaises(TypeError):
+            C.prove_all_destroyed_eras(
+                destroyed_eras=[1], canary_for=lambda e: None,
+                key_file_exists=None)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
