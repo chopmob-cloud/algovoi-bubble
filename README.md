@@ -288,4 +288,5 @@ Run `PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` 
 
 Bubble is free and open, Apache-2.0. We need donations to support the ongoing
 research and development. If the product is useful to you, please support us
-at [www.algovoi.co.uk](https://www.algovoi.co.uk).
+on [GitHub Sponsors](https://github.com/sponsors/chopmob-cloud) or at
+[www.algovoi.co.uk](https://www.algovoi.co.uk).

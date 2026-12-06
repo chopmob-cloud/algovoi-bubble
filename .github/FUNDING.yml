@@ -1,4 +1,4 @@
-# GitHub "Support this project" route.
-# The chopmob-cloud account has no GitHub Sponsors listing, so the button
-# links out to the AlgoVoi site, where donations support ongoing research.
+# GitHub "Support this project" route: GitHub Sponsors first, site as the
+# secondary option. Donations support ongoing research and development.
+github: [chopmob-cloud]
 custom: ["https://www.algovoi.co.uk"]
