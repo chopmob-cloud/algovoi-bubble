@@ -1,13 +1,15 @@
 # Benchmarks
 
 SATS/1 measured 2026-12-03. Bubble re-measured 2026-12-04 after the ratchet-scaling fix
-described below. Every figure is read from the committed JSON in `evidence/`, not typed,
-and `sats/test_benchmarks_doc.py` asserts that the tables here still match those files.
-Reproduce with the commands at the foot of this page.
+described below. Every figure is read from the committed JSON in `evidence/`, not typed.
+The harness that produced those files, and the check that keeps these tables equal to them,
+live in the private estate under `sats/`, so this page can be checked against the shipped JSON
+but not regenerated from this repository.
 
-> **Reading this document in the public bundle.** Source, test and script filenames cited below
-> live in the **private source tree** and are not shipped here. The figures this document quotes
-> are re-proved by the files in `evidence/`, which are shipped.
+> **What is shipped.** The recorded JSON in `evidence/` is shipped, and every figure below is
+> read from it. The harnesses that produced it (`sats/bench_bubble.py`, `sats/bench_sats.py`,
+> `sats/test_benchmarks_doc.py`) live in the private estate and are not shipped, so the
+> *Reproduce* commands require that tree.
 
 ## Platform
 

@@ -8,6 +8,12 @@ allowed to quietly become a standard model with a different name.
 These are the properties that must survive every change. Each names the code that enforces it and the
 check that fails if it is removed.
 
+> **Scope.** This document describes the full estate. Of the modules named below, `bubble_merge.py`
+> is shipped in `src/`, and the conformance and KAT gates are shipped as `bubble_conform.py` and
+> `bubble_kat.py`. `epoch_store`, `bubble_life`, `gate_run`, `sats_seal`, `pack_verify` and
+> `exposure` are private and are not shipped here, so a command that names them cannot be run
+> from this repository.
+
 ## I1 — The era is the unit of risk, and a shredded era never returns
 
 Risk is carried per era, not per message. Destroying an era destroys every message in it, and no later
@@ -83,7 +89,7 @@ transcript is refused at seal time.
 * Enforced: `gate_run.run_gate`, `sats_seal.add_stage`, `pack_verify` (`EMPTY_FILE`, `REPRO_UNHASHED`).
 * Checked: `test_gate_run` (20 tests) and `test_pack_verify` (32 tests), both inside the 1066-test suite
   reported in `evidence/cleanroom-public-20261204.txt`. The errata record they exercise lives in the
-  private source tree and is not part of this bundle.
+  private source tree and is not part of this repository.
 
 ## I8 — Do not collapse bubble into the standard model
 
@@ -98,11 +104,24 @@ convenient it looks.
 * Checked: every change to `bubble_life`, `epoch_store`, `exposure` or `bubble_merge` cites the
   invariant it preserves, in the commit message and in the gate.
 
+## I10 — A host without the primitive refuses; it does not pass quietly
+
+A run is valid only when every required primitive is importable and usable. A toolchain that
+cannot provide ML-DSA or ML-KEM reports FAIL with exit 2, never OK and never a skip, so a green
+gate cannot be bought by installing less.
+
+* Enforced: `bubble_conform.py` (exit 2 on a missing or unusable primitive, naming what is
+  missing) and `bubble_kat.py` (an absent fixture set is refused with exit 2 rather than
+  reported as zero failures).
+* Checked: `test_bubble_conform.test_missing_primitive_fails_not_skips` and
+  `test_kat.test_missing_fixtures_gate_refuses`, both in the shipped suite.
+
 ## Verifying the whole set
 
-These commands run against the **private source tree**. They are recorded here so the checks behind each
-invariant are named, not so they can be run from this bundle, which contains documentation and evidence
-only.
+These commands run against the **private estate**. They are recorded here so the checks behind each
+invariant are named. This repository ships a subset (`src/`, `tests/`, `vectors/`, `kat/`) and its own
+suite runs with `PYTHONPATH=src python -m unittest discover -s tests`; the commands below need `sats/`
+and the operational modules, which are not shipped.
 
     cd sats
     python -W ignore -m unittest test_bubble_merge test_exposure test_epoch_store test_bubble_life

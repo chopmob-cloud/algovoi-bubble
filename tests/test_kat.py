@@ -5,7 +5,8 @@ ACVP-Server known-answer verdicts for ML-DSA-65 and ML-KEM-768, and
 that documented-unreachable checks are reported as unreachable (never
 silently skipped, never falsely passed).
 
-Fixtures: cavp/ (8 JSON files, usnistgov/ACVP-Server commit
+Fixtures: kat/cavp/ (8 JSON files, default; KAT_CAVP_DIR overrides),
+usnistgov/ACVP-Server commit
 c719d09ba78c58c8a2083f0967c23fafb2e088bc).
 """
 from __future__ import annotations
@@ -20,7 +21,8 @@ from bubble_kat import run_all, main, HYBRID_PQC_AVAILABLE, _oqs
 
 CAVP_DIR = os.environ.get(
     "KAT_CAVP_DIR",
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "cavp"))
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                 "kat", "cavp"))
 
 
 def _tamper_cavp(tmpdir, mutate):

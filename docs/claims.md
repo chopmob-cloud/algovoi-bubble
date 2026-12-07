@@ -4,11 +4,12 @@ Every line here is a claim the project is allowed to make, the test that would f
 being true, and what the claim does **not** cover. If a claim has no test, it does not belong in a
 sales conversation, a README or a handover.
 
-> **Reading this register in the public bundle.** The test names, module names and cross-referenced
-> documents below live in the **private source tree** and are not shipped here. Figures carried by
-> rows C20, C21 and C24 are historical measurements from that private estate, recorded with their
-> dates; they are not re-proved by the evidence files in this bundle. The figures that *are*
-> re-proved here are the ones in `evidence/`, and they are the ones the README quotes.
+> **Reading this register.** This is the register of the full estate. The tests named below live
+> in the private estate and are not shipped in this repository, so a row here is a claim the
+> private suite enforces, not a test you can run from here. Rows C20, C21 and C24 carry historical
+> measurements from that estate, recorded with their dates, and are not re-proved by the evidence
+> files shipped here. What this repository re-proves is its own 384-test suite and the recorded
+> outputs in `evidence/`, and those are the figures the README quotes.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|

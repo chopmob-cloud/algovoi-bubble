@@ -281,10 +281,20 @@ def _gate_ok(results: dict) -> bool:
     return True
 
 
+def _default_cavp_dir() -> str:
+    """The shipped fixtures live at <repo>/kat/cavp, not beside the module."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(here)
+    for cand in (os.path.join(repo_root, "kat", "cavp"),
+                 os.path.join(here, "cavp")):
+        if os.path.isdir(cand):
+            return cand
+    return os.path.join(repo_root, "kat", "cavp")
+
+
 def main(argv=None):
     argv = argv or sys.argv
-    cavp_dir = argv[1] if len(argv) > 1 else os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cavp")
+    cavp_dir = argv[1] if len(argv) > 1 else _default_cavp_dir()
     try:
         results = run_all(cavp_dir)
     except FileNotFoundError as ex:

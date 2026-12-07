@@ -8,10 +8,10 @@ against a `git archive` of the committed tree. Raw results:
 `evidence/redteam-controls-cleanroom-20261203.json`; the suite count it reports
 (1049) predates the benchmark fix and is not the current figure.
 
-> **Scope.** This repository publishes the evidence, not the implementation. The attack
-> harness, its mutation controls and the secret sweep live in the private source tree under
-> `validation/`, so the commands in *Reproduce* require access to that tree. The scored JSON
-> and the raw logs are published so the results can be scrutinised without it.
+> **Scope.** This repository publishes the reference modules and their tests, and the evidence
+> below. The attack harness, its mutation controls and the secret sweep live in the private
+> estate under `validation/`, so the commands in *Reproduce* require access to that tree. The
+> scored JSON and the raw logs are shipped so the results can be scrutinised without it.
 
 ## Headline
 
@@ -289,9 +289,9 @@ The scored JSON above is derived from these run logs, which are committed alongs
 
 ## Reproduce
 
-These commands run against the **private source tree**, which contains `validation/`
-and `sats/`. They are recorded here so the procedure is auditable; they cannot be run
-from this public bundle, which contains documentation and evidence only.
+These commands run against the **private estate**, which contains `validation/` and `sats/`.
+They are recorded here so the procedure is auditable; they cannot be run from this
+repository, which ships the reference modules, their tests, the vectors and the evidence.
 
 ```bash
 # from the repository root
