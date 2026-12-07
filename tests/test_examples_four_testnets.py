@@ -13,9 +13,8 @@ import unittest
 
 _HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE.parent / "src"))
-sys.path.insert(0, str(_HERE.parent / "examples"))
 
-import four_testnet_demos as D  # noqa: E402
+import bubble_demo as D  # noqa: E402
 
 
 class FourTestnetDemoTests(unittest.TestCase):

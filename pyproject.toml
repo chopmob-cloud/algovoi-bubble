@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "algovoi-bubble"
+dynamic = ["version"]
+description = "PQC reference modules: era keys bound to a chain habitat, frozen conformance vectors, NIST CAVP known-answer tests"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Chris Hopley" }]
+keywords = ["post-quantum", "pqc", "ml-dsa", "ml-kem", "hkdf", "aes-gcm", "crypto-shredding"]
+classifiers = [
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security :: Cryptography",
+]
+dependencies = ["cryptography>=50"]
+
+[project.urls]
+Homepage = "https://chopmob-cloud.github.io/algovoi-bubble/"
+Repository = "https://github.com/chopmob-cloud/algovoi-bubble"
+Documentation = "https://github.com/chopmob-cloud/algovoi-bubble/blob/main/README.md"
+
+[project.scripts]
+bubble-demo = "bubble_demo:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["bubble_conform", "bubble_demo", "bubble_kat", "bubble_merge", "bubble_version", "canary", "chain_context", "destroy_order", "era_kdf", "exposure_report", "falcon_agility", "make_bubble_vectors", "migration_window", "rng_policy", "shred_intent", "sign_binding", "suite_providers", "suite_registry"]
+
+[tool.setuptools.dynamic]
+version = { attr = "bubble_version.__version__" }

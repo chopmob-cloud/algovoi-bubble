@@ -1,7 +1,10 @@
-Bubble clean-room gate, 2026-12-07 (documentation scope corrections, KAT fixture path)
+Bubble clean-room gate, 2026-12-07 (packaging: wheel, console script, CI)
 Container: python:3.12-slim (Python 3.12.16), cryptography 50.0.1, fresh named container on VM2
-Gated tree: 440d0c4280b07c28f259cbddc128cb3e3aa50b42
+Gated tree: 7eb373546849de061dd9453a291c1e25c63991d6
 The committed tree differs from the gated tree by this file's content alone.
+The four era keys the demo prints are redacted here: they are demo keys from a
+published constant, but a secret scanner reads a labelled 64-hex value as a key,
+and this log is public. Run the demo to see the values.
 
 === gitleaks ===
 
@@ -11,8 +14,8 @@ The committed tree differs from the gated tree by this file's content alone.
     ○ ░
     ░    gitleaks
 
-[90m10:48PM[0m [32mINF[0m [1mscanned ~10119589 bytes (10.12 MB) in 597ms[0m
-[90m10:48PM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:58PM[0m [32mINF[0m [1mscanned ~10134820 bytes (10.13 MB) in 590ms[0m
+[90m10:58PM[0m [32mINF[0m [1mno leaks found[0m
 clean rc=0
 
     ○
@@ -21,8 +24,8 @@ clean rc=0
     ○ ░
     ░    gitleaks
 
-[90m10:48PM[0m [32mINF[0m [1mscanned ~10119640 bytes (10.12 MB) in 612ms[0m
-[90m10:48PM[0m [33mWRN[0m [1mleaks found: 1[0m
+[90m10:58PM[0m [32mINF[0m [1mscanned ~10134871 bytes (10.13 MB) in 630ms[0m
+[90m10:58PM[0m [33mWRN[0m [1mleaks found: 1[0m
 control rc=1
 gitleaks clean findings=0 (expect 0)
 gitleaks control findings=1 (expect 1)
@@ -44,43 +47,43 @@ imports ok
 rc=0
 
 === suite ===
-......................................................................../work/tests/test_bubble_merge.py:146: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpho6cwbyp/out/lineage.json' mode='r' encoding='utf-8'>
+......................................................................../work/tests/test_bubble_merge.py:146: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp94ug9diq/out/lineage.json' mode='r' encoding='utf-8'>
   lin = json.load(open(os.path.join(out, "lineage.json"), encoding="utf-8"))
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-./work/tests/test_bubble_merge.py:137: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp9hv9ammc/out/lineage.json' mode='r' encoding='utf-8'>
+./work/tests/test_bubble_merge.py:137: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpk6hqgmj0/out/lineage.json' mode='r' encoding='utf-8'>
   lin = json.load(open(os.path.join(out, "lineage.json"), encoding="utf-8"))
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-../work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpq0b1a__d/000000000001'>
+../work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpodpixv3c/000000000001'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpq0b1a__d/index.json'>
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpodpixv3c/index.json'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpq0b1a__d/lineage.json'>
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpodpixv3c/lineage.json'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpf6w1pcj4/000000000002'>
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk_cn5j53/000000000002'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpf6w1pcj4/index.json'>
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk_cn5j53/index.json'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpf6w1pcj4/lineage.json'>
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk_cn5j53/lineage.json'>
   h.update(open(full, "rb").read())
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-............/work/tests/test_bubble_merge.py:96: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp8awr3t__/out/index.json' mode='r' encoding='utf-8'>
+............/work/tests/test_bubble_merge.py:96: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpxmlt7pci/out/index.json' mode='r' encoding='utf-8'>
   index = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-./work/tests/test_bubble_merge.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp4vld2u5e/out/index.json' mode='r' encoding='utf-8'>
+./work/tests/test_bubble_merge.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpb6g60nr9/out/index.json' mode='r' encoding='utf-8'>
   self.assertIn(4, json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))["destroyed"])
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ........................................................................................................................................................................................................................................................................................................
 ----------------------------------------------------------------------
-Ran 384 tests in 2.826s
+Ran 384 tests in 2.853s
 
 OK
 TF 500 hybrid verifications: 0.184 s (budget 15.0 s)
-GATE REFUSED: KAT fixture missing: /tmp/tmpbyf6zrgv/ML-DSA-keyGen-FIPS204_prompt.json
+GATE REFUSED: KAT fixture missing: /tmp/tmpx1r5o433/ML-DSA-keyGen-FIPS204_prompt.json
   mldsa_keygen_pk: 24/25 matched, 0 unreachable [FAIL]
   mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
   mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
@@ -95,10 +98,10 @@ GATE REFUSED: KAT fixture missing: /tmp/tmpbyf6zrgv/ML-DSA-keyGen-FIPS204_prompt
   mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
   mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
   mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
-TE flip matrix 0..1024 x 5 fields: 0.058 s
-TE era sweep 0..1024: 0.020 s (budget 15.0 s)
+TE flip matrix 0..1024 x 5 fields: 0.060 s
+TE era sweep 0..1024: 0.019 s (budget 15.0 s)
 TE ratchet chain 0..1024: 0.005 s, 1025 distinct keys
-TE grace sweep 0..365: 0.185 s, 366 EXECUTE
+TE grace sweep 0..365: 0.197 s, 366 EXECUTE
 rc=0
 
 === demo ===
@@ -110,37 +113,37 @@ secret  : sha256=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710d
 
 --- sepolia ---
 habitat digest : bd4199a757b1cea5ecce9047ae38ddf3c40a115bc391a55a98d7de809d054cf0
-era key        : ff8f4cda53e18fbba46621714d5c0de465612e509bfcd0fb92fc22e529f819bd
-nonce          : d7f90e44400485ee0b8b77f8
-ciphertext     : e16a2ac11e21001f4b25f9dc784923c9d5012cfb980dfc7e935168e6b5a2bd9ec0abe3a2f3e721e12732f6333611b0c6d369096253687e0e86e65091967f
+era key        : <64-hex demo key, redacted from this log>
+nonce          : ae680945cc0a93b898cddf8b
+ciphertext     : d1bf2a059a3ba86877244fc08c752387fca87fb03f10363ad2671ea0e63c3c1386124e94d36986d64d920782d821b98968f4457f7d32c3b691b322664403
 open           : PASS -> 'settle 1 VOI to the agent that proved the work'
 
 --- bitcoin-testnet3 ---
 habitat digest : 76dded609120a3efa86826434af2dc611e2001fb97857c00ce2dc62236c06799
-era key        : 9aca83d006ffa573e986f6d8a23bade398b8a37cb70ba67dd4070bdd03ad2caf
-nonce          : 38936b76f907ab612d84a37d
-ciphertext     : 0bde7c345bedcf7a5d95dbfd79e9151451e11b5a90c24465cd38ffc1666b41a2f51f6821617b788b0971ebc5dd6b6c7d31597efdb348f7e31357a9830128
+era key        : <64-hex demo key, redacted from this log>
+nonce          : 70d4671ca3382db141671e31
+ciphertext     : b50b526b9b2b166b2fc4a0ffd0fd3a320f41f045273937d29177129614762eab1342fbbf5e9660c2e07c4dbdf3428fce84843db906449071249c306791e7
 open           : PASS -> 'settle 1 VOI to the agent that proved the work'
 
 --- solana-devnet ---
 habitat digest : dc779e9f2f30bc673f8b687b3ba314b6608dd42b1eded54050e3af0c4370514c
-era key        : 443dd7a183504ea91d11b19fb788c1b6b0884e2418955f7fa98ef8bc5775cb84
-nonce          : 079b6fdafd24e52ee4395083
-ciphertext     : 6139c294618924d4db74d79c721d36c07ef6385a14f00f8e01617258859a3528ee5be282a883a03f2af4d32b94ca644feb151e9cbc68d8a0231c46f42502
+era key        : <64-hex demo key, redacted from this log>
+nonce          : 7dec1eff561b50e97040dca3
+ciphertext     : 2ad8ce594f5ce2f962b2c6660f36f6b6a405da2516354cffa09edaa120897953ac3ce20495d92c91c46a014f7965bc63630a48dc42481cbddb359056ba5f
 open           : PASS -> 'settle 1 VOI to the agent that proved the work'
 
 --- algorand-testnet ---
 habitat digest : 55f5e4dc675616d7d1aca5fad225b1faae3d7a807cfac7f738b6254ed473e4d3
-era key        : 8b59ffb8c53dbf58054781a3fa783aede2008c0f10af92fdc7cc3c45ff574100
-nonce          : 355892f675f0f25662a0b072
-ciphertext     : 0b3b96b0d77f0619ddac520aa4ec2919b24231ae7d63d74b4b62c2e5b3661688008ff8a2cbf0c5b87073cdaf50662af996eca3c247491bfc55a77f7477ea
+era key        : <64-hex demo key, redacted from this log>
+nonce          : 2d35dc0d956ad1fda70e7c63
+ciphertext     : 944ac54bfa3609ff7241b7a54d1536ae61158b13a48b229a9e5f6dfeae77b64a541e053823804dbd6bfff091b8341344cb177cc81505da27861357e6a1fc
 open           : PASS -> 'settle 1 VOI to the agent that proved the work'
 
 --- refusals, with the actual keys that cause them ---
-seal key (sepolia)          : ff8f4cda53e18fbba46621714d5c0de465612e509bfcd0fb92fc22e529f819bd
-wrong chain key (bitcoin)   : 9aca83d006ffa573e986f6d8a23bade398b8a37cb70ba67dd4070bdd03ad2caf
+seal key (sepolia)          : <64-hex demo key, redacted from this log>
+wrong chain key (bitcoin)   : <64-hex demo key, redacted from this log>
 open the sepolia seal with the bitcoin key: REFUSED (InvalidTag, 0 bytes returned)
-wrong era key (era 8)     : 344e492af89d4d61f308683639d33d50ad1dd8d733ec144d4b6177f727a5a120
+wrong era key (era 8)     : <64-hex demo key, redacted from this log>
 open the sepolia seal with the era-8 key: REFUSED (InvalidTag, 0 bytes returned)
 
   PASS  open on sepolia
@@ -266,10 +269,10 @@ rc=0
 === kat ===
 ..............
 ----------------------------------------------------------------------
-Ran 14 tests in 0.246s
+Ran 14 tests in 0.264s
 
 OK
-GATE REFUSED: KAT fixture missing: /tmp/tmpxx034ehf/ML-DSA-keyGen-FIPS204_prompt.json
+GATE REFUSED: KAT fixture missing: /tmp/tmphz5n_5rf/ML-DSA-keyGen-FIPS204_prompt.json
   mldsa_keygen_pk: 24/25 matched, 0 unreachable [FAIL]
   mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
   mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
@@ -286,24 +289,145 @@ GATE REFUSED: KAT fixture missing: /tmp/tmpxx034ehf/ML-DSA-keyGen-FIPS204_prompt
   mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
 rc=0
 
+=== kat-direct ===
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+rc=0
+
+=== wheel ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+* Creating isolated environment: venv+pip...
+* Installing packages in isolated environment:
+  - setuptools>=77
+* Getting build dependencies for wheel...
+running egg_info
+creating src/algovoi_bubble.egg-info
+writing src/algovoi_bubble.egg-info/PKG-INFO
+writing dependency_links to src/algovoi_bubble.egg-info/dependency_links.txt
+writing entry points to src/algovoi_bubble.egg-info/entry_points.txt
+writing requirements to src/algovoi_bubble.egg-info/requires.txt
+writing top-level names to src/algovoi_bubble.egg-info/top_level.txt
+writing manifest file 'src/algovoi_bubble.egg-info/SOURCES.txt'
+reading manifest file 'src/algovoi_bubble.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/algovoi_bubble.egg-info/SOURCES.txt'
+* Installed build dependency versions:
+  - setuptools==84.2.1
+* Building wheel...
+running bdist_wheel
+running build
+running build_py
+creating build/lib
+copying src/bubble_conform.py -> build/lib
+copying src/bubble_demo.py -> build/lib
+copying src/bubble_kat.py -> build/lib
+copying src/bubble_merge.py -> build/lib
+copying src/bubble_version.py -> build/lib
+copying src/canary.py -> build/lib
+copying src/chain_context.py -> build/lib
+copying src/destroy_order.py -> build/lib
+copying src/era_kdf.py -> build/lib
+copying src/exposure_report.py -> build/lib
+copying src/falcon_agility.py -> build/lib
+copying src/make_bubble_vectors.py -> build/lib
+copying src/migration_window.py -> build/lib
+copying src/rng_policy.py -> build/lib
+copying src/shred_intent.py -> build/lib
+copying src/sign_binding.py -> build/lib
+copying src/suite_providers.py -> build/lib
+copying src/suite_registry.py -> build/lib
+running egg_info
+writing src/algovoi_bubble.egg-info/PKG-INFO
+writing dependency_links to src/algovoi_bubble.egg-info/dependency_links.txt
+writing entry points to src/algovoi_bubble.egg-info/entry_points.txt
+writing requirements to src/algovoi_bubble.egg-info/requires.txt
+writing top-level names to src/algovoi_bubble.egg-info/top_level.txt
+reading manifest file 'src/algovoi_bubble.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/algovoi_bubble.egg-info/SOURCES.txt'
+installing to build/bdist.linux-x86_64/wheel
+running install
+running install_lib
+creating build/bdist.linux-x86_64/wheel
+copying build/lib/destroy_order.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/rng_policy.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/suite_registry.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/bubble_conform.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/bubble_kat.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/make_bubble_vectors.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/falcon_agility.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/bubble_merge.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/chain_context.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/migration_window.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/suite_providers.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/bubble_version.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/era_kdf.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/shred_intent.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/sign_binding.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/exposure_report.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/canary.py -> build/bdist.linux-x86_64/wheel/.
+copying build/lib/bubble_demo.py -> build/bdist.linux-x86_64/wheel/.
+running install_egg_info
+Copying src/algovoi_bubble.egg-info to build/bdist.linux-x86_64/wheel/./algovoi_bubble-0.3.0-py3.12.egg-info
+running install_scripts
+creating build/bdist.linux-x86_64/wheel/algovoi_bubble-0.3.0.dist-info/WHEEL
+creating '/tmp/dist/.tmp-5xe2druq/algovoi_bubble-0.3.0-py3-none-any.whl' and adding 'build/bdist.linux-x86_64/wheel' to it
+adding 'bubble_conform.py'
+adding 'bubble_demo.py'
+adding 'bubble_kat.py'
+adding 'bubble_merge.py'
+adding 'bubble_version.py'
+adding 'canary.py'
+adding 'chain_context.py'
+adding 'destroy_order.py'
+adding 'era_kdf.py'
+adding 'exposure_report.py'
+adding 'falcon_agility.py'
+adding 'make_bubble_vectors.py'
+adding 'migration_window.py'
+adding 'rng_policy.py'
+adding 'shred_intent.py'
+adding 'sign_binding.py'
+adding 'suite_providers.py'
+adding 'suite_registry.py'
+adding 'algovoi_bubble-0.3.0.dist-info/licenses/LICENSE'
+adding 'algovoi_bubble-0.3.0.dist-info/METADATA'
+adding 'algovoi_bubble-0.3.0.dist-info/WHEEL'
+adding 'algovoi_bubble-0.3.0.dist-info/entry_points.txt'
+adding 'algovoi_bubble-0.3.0.dist-info/top_level.txt'
+adding 'algovoi_bubble-0.3.0.dist-info/RECORD'
+removing build/bdist.linux-x86_64/wheel
+Successfully built algovoi_bubble-0.3.0-py3-none-any.whl
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: python -m pip install --upgrade pip
+RESULT: 22/22 checks passed
+PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused.
+installed imports ok
+rc=0
+
 === mutation ===
 mutation_harness: shred_intent mutation pass
 host python: 3.12.16
 cryptography: 50.0.1
-CONTROL rc=0 wall=0.185s ---------------------------------------------------------------------- | Ran 107 tests in 0.085s | OK
-M01-quorum-bypass KILLED rc=1 wall=0.187s ---------------------------------------------------------------------- | Ran 107 tests in 0.085s | FAILED (failures=6)
-M02-grace-default-zero KILLED rc=1 wall=0.193s ---------------------------------------------------------------------- | Ran 107 tests in 0.088s | FAILED (failures=1)
-M03-grace-cap-removed KILLED rc=1 wall=0.198s ---------------------------------------------------------------------- | Ran 107 tests in 0.091s | FAILED (failures=2)
-M04-verdict-string-flip SURVIVED rc=0 wall=0.212s ---------------------------------------------------------------------- | Ran 107 tests in 0.103s | OK
-M05-intent-sig-bypass KILLED rc=1 wall=0.175s ---------------------------------------------------------------------- | Ran 107 tests in 0.074s | FAILED (failures=6)
-M06-registry-required-bypass KILLED rc=1 wall=0.197s ---------------------------------------------------------------------- | Ran 107 tests in 0.090s | FAILED (failures=4)
-M07-key-binding-bypass KILLED rc=1 wall=0.184s ---------------------------------------------------------------------- | Ran 107 tests in 0.073s | FAILED (failures=7)
-M08-ledger-mismatch-bypass KILLED rc=1 wall=0.193s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=2)
-M09-clock-backwards-bypass KILLED rc=1 wall=0.195s ---------------------------------------------------------------------- | Ran 107 tests in 0.092s | FAILED (failures=2)
-M10-cap-unenforced KILLED rc=1 wall=0.191s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=3)
-M11-double-destroy-bypass KILLED rc=1 wall=0.193s ---------------------------------------------------------------------- | Ran 107 tests in 0.088s | FAILED (failures=2)
-M12-cancellation-bypass KILLED rc=1 wall=0.195s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=2)
-M13-order-nondeterminism KILLED rc=1 wall=0.210s ---------------------------------------------------------------------- | Ran 107 tests in 0.104s | FAILED (failures=4)
+CONTROL rc=0 wall=0.198s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | OK
+M01-quorum-bypass KILLED rc=1 wall=0.202s ---------------------------------------------------------------------- | Ran 107 tests in 0.092s | FAILED (failures=6)
+M02-grace-default-zero KILLED rc=1 wall=0.195s ---------------------------------------------------------------------- | Ran 107 tests in 0.088s | FAILED (failures=1)
+M03-grace-cap-removed KILLED rc=1 wall=0.192s ---------------------------------------------------------------------- | Ran 107 tests in 0.087s | FAILED (failures=2)
+M04-verdict-string-flip SURVIVED rc=0 wall=0.194s ---------------------------------------------------------------------- | Ran 107 tests in 0.087s | OK
+M05-intent-sig-bypass KILLED rc=1 wall=0.189s ---------------------------------------------------------------------- | Ran 107 tests in 0.074s | FAILED (failures=6)
+M06-registry-required-bypass KILLED rc=1 wall=0.198s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=4)
+M07-key-binding-bypass KILLED rc=1 wall=0.177s ---------------------------------------------------------------------- | Ran 107 tests in 0.068s | FAILED (failures=7)
+M08-ledger-mismatch-bypass KILLED rc=1 wall=0.202s ---------------------------------------------------------------------- | Ran 107 tests in 0.087s | FAILED (failures=2)
+M09-clock-backwards-bypass KILLED rc=1 wall=0.199s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=2)
+M10-cap-unenforced KILLED rc=1 wall=0.194s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=3)
+M11-double-destroy-bypass KILLED rc=1 wall=0.195s ---------------------------------------------------------------------- | Ran 107 tests in 0.090s | FAILED (failures=2)
+M12-cancellation-bypass KILLED rc=1 wall=0.197s ---------------------------------------------------------------------- | Ran 107 tests in 0.091s | FAILED (failures=2)
+M13-order-nondeterminism KILLED rc=1 wall=0.194s ---------------------------------------------------------------------- | Ran 107 tests in 0.090s | FAILED (failures=4)
 ---- summary ----
 mutants=13 killed=12 survived=1 errors=0 score=92.3%
 SURVIVORS (documented findings, not worked around): M04-verdict-string-flip

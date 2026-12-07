@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: suite, demo, conformance, KAT, mutation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install
+        run: pip install -e .
+      - name: compile
+        run: python -m compileall -q src tests examples
+      - name: suite
+        run: python -m unittest discover -s tests
+      - name: demo (module)
+        run: python -m bubble_demo
+      - name: demo (documented path)
+        run: python examples/four_testnet_demos.py
+      - name: conformance
+        run: python -m bubble_conform --corpus vectors/bubble_vectors_v3.json
+      - name: KAT
+        run: python -m bubble_kat kat/cavp
+      - name: mutation
+        run: python mutation_harness.py
+      - name: secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  wheel:
+    name: build the wheel and run it installed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: build
+        run: |
+          pip install build
+          python -m build
+      - name: install the wheel in a clean venv
+        run: |
+          python -m venv /tmp/wheelcheck
+          /tmp/wheelcheck/bin/pip install --no-cache-dir dist/*.whl
+          /tmp/wheelcheck/bin/bubble-demo > /tmp/demo.txt
+          tail -2 /tmp/demo.txt
+          /tmp/wheelcheck/bin/python -c "import era_kdf, chain_context, bubble_conform, bubble_kat; print('imports ok')"
+      - name: upload the distributions
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/*

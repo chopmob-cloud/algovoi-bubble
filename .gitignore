@@ -43,3 +43,7 @@ id_*
 # Local config
 local.env
 config.local.yaml
+
+# Build artefacts
+build/
+dist/
