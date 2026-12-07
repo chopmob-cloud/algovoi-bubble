@@ -18,8 +18,16 @@
           border:1px solid #333; border-radius:4px; }
   p.spec { color:var(--dim); font-size:.85rem; margin:.75rem 0 1.5rem; }
   a { color:var(--secondary); }
+  h2 { color:var(--primary); font-size:1.1rem; margin:1.9rem 0 .4rem; font-weight:600; }
+  pre { background:#111; border:1px solid #333; border-radius:4px; padding:.75rem 1rem;
+        overflow-x:auto; margin:.6rem 0; }
+  code { font-family:inherit; }
+  .buttons { display:flex; flex-wrap:wrap; gap:.6rem; margin:.8rem 0 0; }
+  .btn { display:inline-block; padding:.5rem .9rem; border:1px solid var(--primary);
+         border-radius:4px; color:var(--primary); text-decoration:none; font-size:.9rem;
+         line-height:1.2; }
+  .btn:hover { background:rgba(88,196,221,.12); }
   nav { margin-top:1.5rem; font-size:.9rem; }
-  nav a { margin-right:1.25rem; }
   footer { margin-top:2.5rem; color:var(--dim); font-size:.8rem;
            border-top:1px solid #333; padding-top:1rem; }
 </style>
@@ -34,16 +42,26 @@
     Your browser cannot play this video.
     <a href="media/what-is-bubble.mp4">Download the MP4</a>.
   </video>
-  <p class="spec">1920×1080, 60 fps, 92 s, H264, 3.98 MB &middot; captions are burned in, so it plays with sound off.</p>
-  <nav>
-    <a href="https://github.com/chopmob-cloud/algovoi-bubble">Repository</a>
-    <a href="https://github.com/chopmob-cloud/algovoi-bubble/blob/main/README.md">Overview</a>
-    <a href="https://github.com/chopmob-cloud/algovoi-bubble/tree/main/evidence">Evidence</a>
-    <a href="media/what-is-bubble.mp4" download>Download MP4</a>
+  <p class="spec">1920×1080, 60 fps, 92 s, H264, 3.99 MB (3,993,486 bytes) &middot; captions are burned in, so it plays with sound off.</p>
+  <section>
+    <h2>Run the demo</h2>
+    <p>One secret, four testnets, four keys, and every cross-chain open refused:</p>
+    <pre><code>python examples/four_testnet_demos.py</code></pre>
+    <p class="spec">Prints 22/22 checks: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era refusals, 2 controls. The bindings are Sepolia, Bitcoin testnet3, Solana devnet and Algorand testnet.</p>
+    <div class="buttons">
+      <a class="btn" href="https://github.com/chopmob-cloud/algovoi-bubble/blob/main/examples/four_testnet_demos.py">Open the demo</a>
+      <a class="btn" href="https://github.com/chopmob-cloud/algovoi-bubble/blob/main/README.md#run-it-in-five-seconds">How to run it</a>
+    </div>
+  </section>
+  <nav class="buttons">
+    <a class="btn" href="https://github.com/chopmob-cloud/algovoi-bubble">Repository</a>
+    <a class="btn" href="https://github.com/chopmob-cloud/algovoi-bubble/blob/main/README.md">Overview</a>
+    <a class="btn" href="https://github.com/chopmob-cloud/algovoi-bubble/tree/main/evidence">Evidence</a>
+    <a class="btn" href="media/what-is-bubble.mp4" download>Download MP4</a>
   </nav>
   <footer>
     Every figure on screen is read from a file in the repository's <code>evidence/</code> directory.
-    The implementation is private; this repository publishes documentation and scored evidence only.
+    The implementation, the test suite and the demo are public in the same repository.
   </footer>
 </main>
 </body>
