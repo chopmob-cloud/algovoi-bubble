@@ -38,9 +38,11 @@ proves that no seal opens on the wrong chain or the wrong era:
 python examples/four_testnet_demos.py
 ```
 
-It prints the habitat digest and key fingerprint for each chain, then **22 / 22**
-checks: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era refusals, and 2
-binding controls. The exit code is 0 only if every expected open succeeds and
+It prints the actual value at every step: the message and the demo secret's
+fingerprint, then for each chain the habitat digest, era key, nonce, ciphertext
+and the plaintext that comes back, then the two refusals with both keys side by
+side and the exception each raised. After that, **22 / 22** checks: 4 same-chain
+opens, 12 cross-chain refusals, 4 wrong-era refusals, and 2 binding controls. The exit code is 0 only if every expected open succeeds and
 every expected refusal actually fires. The four chain bindings were read live on
 2026-12-07 and are recorded in the file, so no network access is needed to run
 it. `tests/test_examples_four_testnets.py` covers the same code, including a

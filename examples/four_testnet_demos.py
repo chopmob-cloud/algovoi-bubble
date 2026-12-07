@@ -1,28 +1,30 @@
 #!/usr/bin/env python3
-"""four_testnet_demos.py — one secret, four testnets, four keys, no cross-open.
+"""four_testnet_demos.py - one secret, four testnets, four keys, no cross-open.
 
 Run from the repository root:
 
     python examples/four_testnet_demos.py
 
-What it does, in about five seconds:
+It prints the actual value at every step, so you can see the mechanism rather
+than a green tick:
 
-1. One secret, one era (7), one message.
-2. For each of four testnets (Sepolia, Bitcoin testnet3, Solana devnet,
-   Algorand testnet) it derives an era key bound to that chain's habitat and
-   seals the message with AES-256-GCM.
-3. It opens each message again on its own chain: 4/4 must succeed.
-4. It tries every cross-chain open (4 chains, 3 wrong chains each = 12):
-   every one MUST be refused.
-5. It tries the wrong era on each chain: 4/4 must be refused.
-6. It prints the habitat digest and key fingerprint per chain, so you can see
-   four distinct keys come out of the same secret.
+  1. the message, the AAD, and the demo secret fingerprint
+  2. per chain: the habitat digest, the derived era key, the nonce, the
+     ciphertext, and the plaintext that comes back
+  3. the real refusals, with both keys side by side and the exception each
+     raised: a seal from one chain opened with another chain's key, and a seal
+     opened with the next era's key
+  4. the full matrix: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era
+     refusals, and 2 controls
 
-Exit code is 0 only if every expected open succeeds and every expected
-refusal actually happens. A demo that cannot fail is not a proof.
+Exit code is 0 only if every expected open succeeds and every expected refusal
+actually fires. A demo that cannot fail is not a proof.
 
-Chain bindings below were read live on 2026-12-07 and are recorded with their
-source, because a habitat digest is a constant once created:
+The demo secret is a published constant, so every key printed below is a demo
+key and must never be used for anything real.
+
+The chain bindings were read live on 2026-12-07 and are recorded here, because a
+habitat digest is a constant once created:
 
   Sepolia          EIP-155 chain id 11155111 (eth_chainId on
                    ethereum-sepolia-rpc.publicnode.com)
@@ -44,6 +46,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import os
+import platform
 import sys
 from pathlib import Path
 
@@ -124,12 +127,19 @@ def seal(habitat: bytes, message: bytes, era: int = ERA) -> tuple[bytes, bytes]:
     return nonce, ct
 
 
-def try_open(habitat: bytes, nonce: bytes, ct: bytes, era: int = ERA) -> bytes | None:
-    """Open, or return None if the AEAD refuses."""
+def open_attempt(habitat: bytes, nonce: bytes, ct: bytes,
+                 era: int = ERA) -> tuple[bytes | None, str | None]:
+    """Open, returning (plaintext, None) or (None, exception name)."""
     try:
-        return AESGCM(key_for(habitat, era)).decrypt(nonce, ct, AAD)
+        return AESGCM(key_for(habitat, era)).decrypt(nonce, ct, AAD), None
     except InvalidTag:
-        return None
+        return None, "InvalidTag"
+
+
+def try_open(habitat: bytes, nonce: bytes, ct: bytes,
+             era: int = ERA) -> bytes | None:
+    """Open, or return None if the AEAD refuses."""
+    return open_attempt(habitat, nonce, ct, era)[0]
 
 
 def check_all() -> list[tuple[str, bool]]:
@@ -177,13 +187,41 @@ def check_all() -> list[tuple[str, bool]]:
 def main() -> int:
     hab = habitats()
     print("Bubble four-testnet demo: one secret, four chains, four keys")
-    print(f"suite={SUITE_ID} era={ERA} purpose={PURPOSE}")
-    print(f"secret sha256 = {hashlib.sha256(DEMO_SECRET).hexdigest()[:16]}...")
+    print(f"python {platform.python_version()}  era={ERA}  suite={SUITE_ID}")
+    print(f"message : {MESSAGE.decode()}")
+    print(f"aad     : {AAD.decode()}")
+    print(f"secret  : sha256={hashlib.sha256(DEMO_SECRET).hexdigest()}")
     print()
-    print(f"{'chain':<18}{'habitat digest':<20}{'era key = sha256'}")
+
+    sealed = {}
     for name, h in hab.items():
         k = key_for(h)
-        print(f"{name:<18}{h.hex()[:16] + '...':<20}{hashlib.sha256(k).hexdigest()[:16]}...")
+        nonce, ct = seal(h, MESSAGE)
+        sealed[name] = (nonce, ct)
+        back = try_open(h, nonce, ct)
+        print(f"--- {name} ---")
+        print(f"habitat digest : {h.hex()}")
+        print(f"era key        : {k.hex()}")
+        print(f"nonce          : {nonce.hex()}")
+        print(f"ciphertext     : {ct.hex()}")
+        print(f"open           : {'PASS' if back == MESSAGE else 'FAIL'}"
+              f" -> {back.decode() if back is not None else None!r}")
+        print()
+
+    eth, btc = hab["sepolia"], hab["bitcoin-testnet3"]
+    nonce, ct = sealed["sepolia"]
+    print("--- refusals, with the actual keys that cause them ---")
+    print(f"seal key (sepolia)          : {key_for(eth).hex()}")
+    print(f"wrong chain key (bitcoin)   : {key_for(btc).hex()}")
+    plain, err = open_attempt(btc, nonce, ct)
+    print(f"open the sepolia seal with the bitcoin key: "
+          f"{'REFUSED' if plain is None else 'OPENED'}"
+          f" ({err or 'no error'}, {0 if plain is None else len(plain)} bytes returned)")
+    print(f"wrong era key (era {ERA + 1})     : {key_for(eth, ERA + 1).hex()}")
+    plain, err = open_attempt(eth, nonce, ct, era=ERA + 1)
+    print(f"open the sepolia seal with the era-{ERA + 1} key: "
+          f"{'REFUSED' if plain is None else 'OPENED'}"
+          f" ({err or 'no error'}, {0 if plain is None else len(plain)} bytes returned)")
     print()
 
     results = check_all()
