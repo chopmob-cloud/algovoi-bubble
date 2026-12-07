@@ -1,0 +1,282 @@
+Bubble clean-room gate, 2026-12-07 (four-testnet demo + README demo section)
+Container: python:3.12-slim (Python 3.12.16), cryptography 50.0.1, fresh named container on VM2
+Gated tree: 96c7dfab7dfecce995c52cd73cd961091e2d8fb1
+Archive sha256: 233f95166d49762f61ef58f58c8cd5316411277690fa44a448baf951ec2bf88e
+The committed tree differs from the gated tree by this file's content alone.
+
+=== gitleaks ===
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+[90m10:08PM[0m [32mINF[0m [1mscanned ~15605739 bytes (15.61 MB) in 704ms[0m
+[90m10:08PM[0m [32mINF[0m [1mno leaks found[0m
+clean rc=0
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+[90m10:08PM[0m [32mINF[0m [1mscanned ~15605790 bytes (15.61 MB) in 713ms[0m
+[90m10:08PM[0m [33mWRN[0m [1mleaks found: 1[0m
+control rc=1
+gitleaks clean findings=0 (expect 0)
+gitleaks control findings=1 (expect 1)
+gitleaks verdict: PASS
+
+=== pip-install ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+50.0.1
+rc=0
+
+=== compile ===
+rc=0
+
+=== imports ===
+imports ok
+rc=0
+
+=== suite ===
+......................................................................../work/tests/test_bubble_merge.py:146: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmp94u3rx0c/out/lineage.json' mode='r' encoding='utf-8'>
+  lin = json.load(open(os.path.join(out, "lineage.json"), encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./work/tests/test_bubble_merge.py:137: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpsa667ac1/out/lineage.json' mode='r' encoding='utf-8'>
+  lin = json.load(open(os.path.join(out, "lineage.json"), encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+../work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk1gob34h/000000000001'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk1gob34h/index.json'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmpk1gob34h/lineage.json'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmp_a_prkzj/000000000002'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmp_a_prkzj/index.json'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/work/tests/test_bubble_merge.py:36: ResourceWarning: unclosed file <_io.BufferedReader name='/tmp/tmp_a_prkzj/lineage.json'>
+  h.update(open(full, "rb").read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+............/work/tests/test_bubble_merge.py:96: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpishcag9m/out/index.json' mode='r' encoding='utf-8'>
+  index = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+./work/tests/test_bubble_merge.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/tmpvig0sivs/out/index.json' mode='r' encoding='utf-8'>
+  self.assertIn(4, json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))["destroyed"])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+........................................................................................................................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 384 tests in 2.876s
+
+OK
+TF 500 hybrid verifications: 0.190 s (budget 15.0 s)
+GATE REFUSED: KAT fixture missing: /tmp/tmpdd26tg4f/ML-DSA-keyGen-FIPS204_prompt.json
+  mldsa_keygen_pk: 24/25 matched, 0 unreachable [FAIL]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_prehash: 11/15 matched, 4 unreachable [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+TE flip matrix 0..1024 x 5 fields: 0.057 s
+TE era sweep 0..1024: 0.024 s (budget 15.0 s)
+TE ratchet chain 0..1024: 0.007 s, 1025 distinct keys
+TE grace sweep 0..365: 0.185 s, 366 EXECUTE
+rc=0
+
+=== demo ===
+Bubble four-testnet demo: one secret, four chains, four keys
+suite=bubble-hybrid-2026 era=7 purpose=era-key
+secret sha256 = 630dcd2966c43366...
+
+chain             habitat digest      era key = sha256
+sepolia           bd4199a757b1cea5... de53a679ece97d6b...
+bitcoin-testnet3  76dded609120a3ef... 1545cbc9a0ce5283...
+solana-devnet     dc779e9f2f30bc67... f3d2e00173c427fe...
+algorand-testnet  55f5e4dc675616d7... 29aec9715f599e74...
+
+  PASS  open on sepolia
+  PASS  open on bitcoin-testnet3
+  PASS  open on solana-devnet
+  PASS  open on algorand-testnet
+  PASS  refuse bitcoin-testnet3 opening a sepolia seal
+  PASS  refuse solana-devnet opening a sepolia seal
+  PASS  refuse algorand-testnet opening a sepolia seal
+  PASS  refuse sepolia opening a bitcoin-testnet3 seal
+  PASS  refuse solana-devnet opening a bitcoin-testnet3 seal
+  PASS  refuse algorand-testnet opening a bitcoin-testnet3 seal
+  PASS  refuse sepolia opening a solana-devnet seal
+  PASS  refuse bitcoin-testnet3 opening a solana-devnet seal
+  PASS  refuse algorand-testnet opening a solana-devnet seal
+  PASS  refuse sepolia opening a algorand-testnet seal
+  PASS  refuse bitcoin-testnet3 opening a algorand-testnet seal
+  PASS  refuse solana-devnet opening a algorand-testnet seal
+  PASS  refuse era 8 opening a sepolia era-7 seal
+  PASS  refuse era 8 opening a bitcoin-testnet3 era-7 seal
+  PASS  refuse era 8 opening a solana-devnet era-7 seal
+  PASS  refuse era 8 opening a algorand-testnet era-7 seal
+  PASS  control: same habitat gives the same key
+  PASS  control: different habitat gives a different key
+
+RESULT: 22/22 checks passed
+PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused.
+rc=0
+
+=== conform ===
+libraries: python 3.12.16, cryptography 50.0.1
+I10 GATE: OK — all required primitives present
+PASS era_kdf/derive_base
+PASS era_kdf/flip_suite_id
+PASS era_kdf/flip_era
+PASS era_kdf/flip_habitat_digest
+PASS era_kdf/flip_mlkem_ct_digest
+PASS era_kdf/flip_purpose
+PASS era_kdf/ratchet_chain_4_eras
+PASS era_kdf/era_key_chain_5_eras
+PASS sign_binding/context_string
+PASS sign_binding/classical_half
+PASS sign_binding/pqc_half
+PASS sign_binding/verify_ok
+PASS sign_binding/verify_wrong_era
+PASS sign_binding/verify_wrong_suite
+PASS sign_binding/verify_tampered_payload
+PASS sign_binding/bundle_missing_classical
+PASS sign_binding/bundle_missing_pqc
+PASS sign_binding/bundle_cross_half_replay
+PASS shred_intent/execute_two_independent_signals
+PASS shred_intent/single_signal_no_quorum
+PASS shred_intent/same_verifier_twice_no_quorum
+PASS shred_intent/signals_disagree_on_ledger_refused
+PASS shred_intent/malformed_signal_refused
+PASS shred_intent/era_list_refused
+PASS shred_intent/era_zero_refused
+PASS shred_intent/grace_still_open
+PASS shred_intent/clock_rewind_suspends
+PASS shred_intent/already_destroyed_refused
+PASS shred_intent/signed_cancellation_blocks
+PASS shred_intent/unsigned_cancellation_does_not_veto
+PASS shred_intent/bad_signature_refused
+PASS shred_intent/activation_cap_earliest_wins
+PASS shred_intent/unsigned_signals_no_registry_refused
+PASS destroy_order/fresh_destroy
+PASS destroy_order/store_already_gone
+PASS destroy_order/envelope_already_gone
+PASS destroy_order/interrupted_between_steps
+PASS destroy_order/resume_does_not_redo
+PASS destroy_order/no_restore_api
+PASS exposure_report/regenerate_kem
+PASS exposure_report/regenerate_total
+PASS exposure_report/unknown_break_kind
+PASS exposure_report/consume_fresh_report
+PASS exposure_report/consume_stale_head
+PASS exposure_report/consume_stale_destroyed_set
+PASS exposure_report/validate_tampered_count
+PASS exposure_report/make_report_bad_head
+PASS canary/refused_absent_proves
+PASS canary/exposed_disproves
+PASS canary/refused_but_key_present
+PASS canary/prove_all_proven
+PASS canary/prove_all_one_exposed
+PASS suite_registry/negotiate_by_window
+PASS suite_registry/shred_is_permanent
+PASS suite_registry/adopt_outside_window_refused
+PASS suite_registry/measure_within_budget
+PASS suite_registry/measure_over_budget_exceeded
+PASS migration_window/open_window_verifies_both
+PASS migration_window/close_requires_conformance_then_deprecates
+PASS migration_window/same_algorithm_refused
+PASS bubble_merge/clash_unrelated_roots
+PASS bubble_merge/clash_same_root_divergent
+PASS bubble_merge/clash_sibling
+PASS bubble_merge/clash_ancestor
+PASS bubble_merge/clash_same
+PASS bubble_merge/merge_sibling_destruction_wins
+PASS bubble_merge/merge_unrelated_refused
+PASS bubble_merge/merge_into_existing_refused
+PASS bubble_merge/lineage_missing_refused
+PASS pqc_kat/mlkem768_seeded_key
+PASS pqc_kat/mlkem768_encaps_roundtrip
+PASS pqc_kat/mlkem768_seed_length_enforced
+PASS pqc_kat/mldsa65_seeded_key
+PASS pqc_kat/mldsa65_sign_verify
+PASS pqc_kat/ed25519_seeded_key
+PASS hybrid_sig/hybrid_seeded_keys
+PASS hybrid_sig/hybrid_roundtrip_verdict
+PASS hybrid_sig/hybrid_wrong_era_refused
+PASS hybrid_sig/hybrid_wrong_suite_refused
+PASS hybrid_sig/hybrid_tampered_payload_refused
+PASS hybrid_sig/hybrid_pqc_half_not_replayable_as_classical
+PASS hybrid_sig/hybrid_classical_half_not_replayable_as_pqc
+PASS hybrid_sig/hybrid_missing_pqc_half_refused
+PASS hybrid_sig/hybrid_missing_classical_half_refused
+PASS hybrid_sig/hybrid_tampered_pqc_half_refused
+PASS hybrid_sig/hybrid_seed_length_enforced
+vectors: 86/86 matched
+overall: PASS
+rc=0
+
+=== kat ===
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.260s
+
+OK
+GATE REFUSED: KAT fixture missing: /tmp/tmp037g55fe/ML-DSA-keyGen-FIPS204_prompt.json
+  mldsa_keygen_pk: 24/25 matched, 0 unreachable [FAIL]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_prehash: 11/15 matched, 4 unreachable [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+rc=0
+
+=== mutation ===
+mutation_harness: shred_intent mutation pass
+host python: 3.12.16
+cryptography: 50.0.1
+CONTROL rc=0 wall=0.203s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | OK
+M01-quorum-bypass KILLED rc=1 wall=0.198s ---------------------------------------------------------------------- | Ran 107 tests in 0.086s | FAILED (failures=6)
+M02-grace-default-zero KILLED rc=1 wall=0.193s ---------------------------------------------------------------------- | Ran 107 tests in 0.088s | FAILED (failures=1)
+M03-grace-cap-removed KILLED rc=1 wall=0.191s ---------------------------------------------------------------------- | Ran 107 tests in 0.090s | FAILED (failures=2)
+M04-verdict-string-flip SURVIVED rc=0 wall=0.188s ---------------------------------------------------------------------- | Ran 107 tests in 0.086s | OK
+M05-intent-sig-bypass KILLED rc=1 wall=0.179s ---------------------------------------------------------------------- | Ran 107 tests in 0.072s | FAILED (failures=6)
+M06-registry-required-bypass KILLED rc=1 wall=0.206s ---------------------------------------------------------------------- | Ran 107 tests in 0.100s | FAILED (failures=4)
+M07-key-binding-bypass KILLED rc=1 wall=0.177s ---------------------------------------------------------------------- | Ran 107 tests in 0.070s | FAILED (failures=7)
+M08-ledger-mismatch-bypass KILLED rc=1 wall=0.202s ---------------------------------------------------------------------- | Ran 107 tests in 0.092s | FAILED (failures=2)
+M09-clock-backwards-bypass KILLED rc=1 wall=0.243s ---------------------------------------------------------------------- | Ran 107 tests in 0.104s | FAILED (failures=2)
+M10-cap-unenforced KILLED rc=1 wall=0.202s ---------------------------------------------------------------------- | Ran 107 tests in 0.095s | FAILED (failures=3)
+M11-double-destroy-bypass KILLED rc=1 wall=0.240s ---------------------------------------------------------------------- | Ran 107 tests in 0.092s | FAILED (failures=2)
+M12-cancellation-bypass KILLED rc=1 wall=0.206s ---------------------------------------------------------------------- | Ran 107 tests in 0.091s | FAILED (failures=2)
+M13-order-nondeterminism KILLED rc=1 wall=0.191s ---------------------------------------------------------------------- | Ran 107 tests in 0.089s | FAILED (failures=4)
+---- summary ----
+mutants=13 killed=12 survived=1 errors=0 score=92.3%
+SURVIVORS (documented findings, not worked around): M04-verdict-string-flip
+rc=0
+
+GATE_FAIL=0

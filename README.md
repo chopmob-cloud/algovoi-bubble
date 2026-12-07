@@ -28,6 +28,27 @@ SATS/1 (`sats/1`) is the sealed handshake and transaction protocol underneath it
 
 ---
 
+## Run it in five seconds
+
+One secret, four testnets, four keys. This seals the same message under an era
+key bound to Sepolia, Bitcoin testnet3, Solana devnet and Algorand testnet, then
+proves that no seal opens on the wrong chain or the wrong era:
+
+```bash
+python examples/four_testnet_demos.py
+```
+
+It prints the habitat digest and key fingerprint for each chain, then **22 / 22**
+checks: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era refusals, and 2
+binding controls. The exit code is 0 only if every expected open succeeds and
+every expected refusal actually fires. The four chain bindings were read live on
+2026-12-07 and are recorded in the file, so no network access is needed to run
+it. `tests/test_examples_four_testnets.py` covers the same code, including a
+control that forces two chains to share a habitat and requires the demo to go
+red.
+
+---
+
 ## What is Bubble? — the 92-second video
 
 [![What is Bubble?](media/what-is-bubble-poster.png)](https://chopmob-cloud.github.io/algovoi-bubble/video.html)
@@ -206,13 +227,14 @@ The following documents were compiled from live hash collections taken 2026-12-0
 
 ### Current validation state
 
-Measured 2026-12-06 on a clean-room Linux x86_64 container, Python 3.12.16,
+Measured 2026-12-07 on a clean-room Linux x86_64 container, Python 3.12.16,
 `cryptography` 50.0.1, from the committed tree (not a working checkout). The
-run's own log is [`evidence/cleanroom-public-20261206.txt`](evidence/cleanroom-public-20261206.txt):
+run's own log is [`evidence/cleanroom-public-20261207.txt`](evidence/cleanroom-public-20261207.txt):
 
 | gate | result |
 |---|---|
-| Full test suite (`unittest discover`) | **378 / 378** passed, 0 failed, 0 errored, 0 skipped |
+| Full test suite (`unittest discover`) | **384 / 384** passed, 0 failed, 0 errored, 0 skipped |
+| Four-testnet demo (`examples/four_testnet_demos.py`) | **22 / 22** checks passed: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era refusals, 2 controls |
 | Conformance vectors (`bubble_conform.py`) | **86 / 86** matched |
 | NIST CAVP KAT (`bubble_kat.py`) | **7 / 7** families pass (sigVer noCtx/preHash and ML-KEM encapDecap carry documented unreachable cases) |
 | Mutation harness (`mutation_harness.py`) | **12 / 13** killed, 1 documented survivor (M04-verdict-string-flip), 92.3% |
@@ -250,7 +272,7 @@ destroy the evidence. The tally defect was subsequently fixed in the
 implementation's `worker_gate.py`; that is a self-report, the post-fix gate log
 is not published in this edition, and it is not the basis for the corrected row.
 
-This private-tree suite is a different tree from the 378-test suite above, and
+This private-tree suite is a different tree from the 384-test suite above, and
 the two are not to be read as one suite shrinking.
 
 Details, the full attack catalogue and reproduction commands:
@@ -335,7 +357,8 @@ than passed.
 ```bash
 pip install cryptography==50.0.1
 
-PYTHONPATH=src python -m unittest discover -s tests -v      # 378 tests
+PYTHONPATH=src python -m unittest discover -s tests -v      # 384 tests
+python examples/four_testnet_demos.py                      # 22/22 demo checks
 PYTHONPATH=src python src/bubble_conform.py                # 86/86 vectors
 PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v   # 7 KAT families
 PYTHONPATH=src python mutation_harness.py                  # 12/13, M04 survives by design
@@ -388,7 +411,8 @@ The commands that produced these artefacts are listed in
 | path | contents |
 |---|---|
 | `src/` | reference implementation (**16 modules**: era_kdf, rng_policy, shred_intent, sign_binding, migration_window, suite_registry, suite_providers, canary, destroy_order, exposure_report, bubble_merge, bubble_conform, bubble_kat, falcon_agility, make_bubble_vectors, **chain_context**) |
-| `tests/` | test suite (**20 modules**, **378 tests**: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds, **test_chain_context**) |
+| `tests/` | test suite (**21 modules**, **384 tests**: test_era_kdf, test_rng_policy, test_shred_intent, test_sign_binding, test_migration_window, test_suite_registry, test_suite_providers, test_canary, test_destroy_order, test_exposure_report, test_bubble_merge, test_bubble_conform, test_kat, test_hybrid_sig, test_adversarial, test_compromise, test_sweeps, test_falcon_agility, test_grace_bounds, **test_chain_context**, **test_examples_four_testnets**) |
+| `examples/` | `four_testnet_demos.py` — the five-second demo: one secret, four testnets, and the cross-chain refusals |
 | `tools/` | `gen_chain_table.py` — renders the chain-coverage tables in this README and the interoperability doc from `chain_context` (`--check` fails when a document is stale) |
 | `vectors/` | golden conformance vectors (bubble_vectors_v3.json — 86 vectors across 11 families) |
 | `kat/` | NIST CAVP KAT cross-validation (bubble_kat.py + 8 vendored CAVP files in cavp/) |
@@ -419,6 +443,7 @@ attributable to a raw log committed under [`evidence/`](evidence/), and you can 
 figure matches the log. **You CAN now re-run the suite, the harness and the gates
 from this repository** — the code that produces them is published here.
 Run `PYTHONPATH=src python -m unittest discover -s tests -v` to execute the test suite.
+Run `python examples/four_testnet_demos.py` for the five-second four-testnet demo.
 Run `PYTHONPATH=src python mutation_harness.py` for mutation testing.
 Run `PYTHONPATH=src KAT_CAVP_DIR=kat/cavp python -m unittest tests.test_kat -v` for KAT cross-validation.
 
