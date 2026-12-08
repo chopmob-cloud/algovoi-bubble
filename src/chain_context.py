@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 110 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 60 retained habitats: VOI, the Bitcoin-family
+Coverage: 111 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 61 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "gatelayer": (10088, None),  # added 2026-12-08, expansion unit 32
     "movement": (3073, None),  # added 2026-12-08, expansion unit 30
     "bob": (60808, None),  # added 2026-12-08, expansion unit 28
     "kub": (96, None),  # added 2026-12-08, expansion unit 26
@@ -500,6 +501,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+GATELAYER_HABITAT: bytes = make_habitat_digest_evm(10088, "gatelayer")
 INITIA_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["initia"])
 MOVEMENT_HABITAT: bytes = make_habitat_digest_evm(3073, "movement")
 VERUS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["verus"])
@@ -538,6 +540,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "gatelayer": GATELAYER_HABITAT,
     "initia": INITIA_MAINNET_HABITAT,
     "movement": MOVEMENT_HABITAT,
     "verus": VERUS_MAINNET_HABITAT,
