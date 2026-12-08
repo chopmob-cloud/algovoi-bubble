@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 93 |
+| chains Bubble binds | 94 |
 | of those, name-only (not genesis-bound) | 22 |
 | habitats the source does not list | 1 |
 
@@ -101,7 +101,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 72 | Strato | $12.8m | not bound | |
 | 73 | Fluent | $12.5m | not bound | |
 | 74 | Citrea | $11.8m | not bound | |
-| 75 | Flow | $11.8m | not bound | |
+| 75 | Flow | $11.8m | `flow` | EIP-155 chain id |
 | 76 | Chainflip | $11.2m | `chainflip` | canonical name only (not genesis-bound) |
 | 77 | Immutable zkEVM | $10.8m | `immutable` | EIP-155 chain id |
 | 78 | Bifrost Network | $10.2m | not bound | |
