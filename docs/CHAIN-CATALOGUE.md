@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 112 |
+| chains Bubble binds | 114 |
 | of those, name-only (not genesis-bound) | 33 |
 | habitats the source does not list | 1 |
 
@@ -143,7 +143,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 114 | Dusk | $2.3m | not bound | |
 | 115 | Dexalot | $2.2m | not bound | |
 | 116 | Telos | $2.1m | not bound | |
-| 117 | Somnia Tokyo | $2.1m | not bound | |
+| 117 | Somnia Tokyo | $2.1m | `somnia` | EIP-155 chain id |
 | 118 | Zcash | $2.0m | not bound | |
 | 119 | Metis | $2.0m | `metis` | EIP-155 chain id |
 | 120 | Gala | $2.0m | not bound | |
@@ -160,7 +160,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 131 | NEO | $1.1m | not bound | |
 | 132 | CORE | $1.1m | not bound | |
 | 133 | Doge | $1.1m | `doge` | genesis hash |
-| 134 | Somnia | $1.0m | not bound | |
+| 134 | Somnia | $1.0m | `somnia` | EIP-155 chain id |
 | 135 | ApeChain | $962k | not bound | |
 | 136 | IOTA | $951k | not bound | |
 | 137 | Op_Bnb | $838k | not bound | |

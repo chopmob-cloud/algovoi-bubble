@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 112 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 62 retained habitats: VOI, the Bitcoin-family
+Coverage: 113 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 63 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "somnia": (50321, None),  # added 2026-12-08, expansion unit 34
     "gatelayer": (10088, None),  # added 2026-12-08, expansion unit 32
     "movement": (3073, None),  # added 2026-12-08, expansion unit 30
     "bob": (60808, None),  # added 2026-12-08, expansion unit 28
@@ -502,6 +503,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+SOMNIA_HABITAT: bytes = make_habitat_digest_evm(50321, "somnia")
 ZIGCHAIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["zigchain"])
 GATELAYER_HABITAT: bytes = make_habitat_digest_evm(10088, "gatelayer")
 INITIA_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["initia"])
@@ -542,6 +544,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "somnia": SOMNIA_HABITAT,
     "zigchain": ZIGCHAIN_MAINNET_HABITAT,
     "gatelayer": GATELAYER_HABITAT,
     "initia": INITIA_MAINNET_HABITAT,
