@@ -15,6 +15,14 @@ This repository is the reference implementation and its proof: 18 modules, 384 t
 frozen conformance vectors, NIST CAVP known-answer tests, and the recorded clean-room
 evidence.
 
+Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The guides:
+
+| guide | what it covers |
+|---|---|
+| [`examples/README.md`](examples/README.md) | the four-testnet demo: how to run it, and what it prints |
+| [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **78 habitats**, and how each one is bound |
+| [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
+
 ## Install and run
 
 ```bash
