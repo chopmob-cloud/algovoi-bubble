@@ -75,26 +75,45 @@ def _usd(amount: float) -> str:
     return f"${amount:.0f}"
 
 
+def _claim(store: dict, slot, key: str, what: str) -> None:
+    """Claim one slot in an index, failing loudly on a distinct-key collision.
+
+    Habitat keys, top-50 display names and aliases each occupy exactly one slot
+    per index. If two *distinct* keys ever normalise onto the same slot the join
+    would be ambiguous, so we stop instead of guessing: silent first-/last-wins
+    resolution hides the ambiguity until a chain binds to the wrong habitat.
+    """
+    existing = store.get(slot)
+    if existing is not None and existing != key:
+        raise SystemExit(
+            f"build_index collision ({what}): slot {slot!r} is claimed by both "
+            f"{existing!r} and {key!r}"
+        )
+    store.setdefault(slot, key)
+
+
 def build_index() -> tuple[dict[int, str], dict[str, str], dict[str, str]]:
     """(chain_id, gecko slug, normalised name) -> habitat key.
 
     The id and slug indexes are exact and are tried first; the name index is the
     last fallback, and every entry in it is a habitat key, a top-50 display name,
-    or an alias written down in this file.
+    or an alias written down in this file. Every slot is claimed through
+    `_claim`, so an ambiguous join fails loudly instead of resolving silently by
+    insertion order.
     """
     by_id: dict[int, str] = {}
     by_slug: dict[str, str] = {}
     by_name: dict[str, str] = {}
     for key, rec in CC.HABITAT_PROVENANCE.items():
         if rec.get("kind") == "eip155" and rec.get("chain_id"):
-            by_id[int(rec["chain_id"])] = key
-        by_slug.setdefault(_norm(key), key)
-        by_name.setdefault(_norm(key), key)
+            _claim(by_id, int(rec["chain_id"]), key, "by_id")
+        _claim(by_slug, _norm(key), key, "by_slug")
+        _claim(by_name, _norm(key), key, "by_name")
     for _rank, name, key in CC.TVL_TOP_50:
-        by_name[_norm(name)] = key
+        _claim(by_name, _norm(name), key, "by_name (top-50 display name)")
     for key, name in ALIASES.items():
         assert key in CC.HABITAT_PROVENANCE, f"alias for unknown habitat: {key}"
-        by_name[_norm(name)] = key
+        _claim(by_name, _norm(name), key, "by_name (alias)")
     return by_id, by_slug, by_name
 
 
