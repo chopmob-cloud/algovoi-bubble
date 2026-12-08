@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 101 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 51 retained habitats: VOI, the Bitcoin-family
+Coverage: 102 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 52 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -268,6 +268,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "conflux": "conflux:mainnet",  # added 2026-12-08, expansion unit 23
     "merlin": "merlin:mainnet",  # added 2026-12-08, expansion unit 22
     "icp": "icp:mainnet",  # added 2026-12-08, expansion unit 21
     "bifrostnetwork": "bifrostnetwork:mainnet",  # added 2026-12-08, expansion unit 19
@@ -491,6 +492,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+CONFLUX_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["conflux"])
 MERLIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["merlin"])
 ICP_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["icp"])
 FLUENT_HABITAT: bytes = make_habitat_digest_evm(25363, "fluent")
@@ -520,6 +522,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "conflux": CONFLUX_MAINNET_HABITAT,
     "merlin": MERLIN_MAINNET_HABITAT,
     "icp": ICP_MAINNET_HABITAT,
     "fluent": FLUENT_HABITAT,
