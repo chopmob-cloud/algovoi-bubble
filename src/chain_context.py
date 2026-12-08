@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 84 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 34 retained habitats: VOI, the Bitcoin-family
+Coverage: 85 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 35 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -259,6 +259,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "canton": "canton:mainnet",  # added 2026-12-08, expansion unit 6
     "sei": "sei:mainnet",  # added 2026-12-08, expansion unit 3
     "tezos": "tezos:mainnet",  # added 2026-12-08, expansion unit 1
     "cosmos_hub":  "cosmos:cosmoshub-4",
@@ -474,6 +475,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+CANTON_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["canton"])
 FRAXTAL_HABITAT: bytes = make_habitat_digest_evm(252, "fraxtal")
 ETHERLINK_HABITAT: bytes = make_habitat_digest_evm(42793, "etherlink")
 SEI_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["sei"])
@@ -486,6 +488,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "canton": CANTON_MAINNET_HABITAT,
     "fraxtal": FRAXTAL_HABITAT,
     "etherlink": ETHERLINK_HABITAT,
     "sei": SEI_MAINNET_HABITAT,
