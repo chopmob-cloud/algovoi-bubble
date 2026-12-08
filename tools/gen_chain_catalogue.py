@@ -41,6 +41,9 @@ ALIASES = {
     "voi": "Voi Network",
     "xpr": "Proton",
     "xrpl": "Ripple",
+    # DeFiLlama renamed HydraDX -> Hydration on 2026-12-08; the pinned
+    # 12-07 snapshot still lists the old name.
+    "hydration": "HydraDX",
 }
 
 KIND_LABEL = {
