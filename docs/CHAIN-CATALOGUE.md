@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 80 |
+| chains Bubble binds | 81 |
 | of those, name-only (not genesis-bound) | 17 |
 | habitats the source does not list | 0 |
 
@@ -89,7 +89,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 60 | Etherlink | $19.7m | not bound | |
 | 61 | Sonic | $19.5m | not bound | |
 | 62 | HydraDX | $19.2m | `hydration` | canonical name only (not genesis-bound) |
-| 63 | Unichain | $19.1m | not bound | |
+| 63 | Unichain | $19.1m | `unichain` | EIP-155 chain id |
 | 64 | Tezos | $18.0m | `tezos` | canonical name only (not genesis-bound) |
 | 65 | Klaytn | $16.1m | `klaytn` | EIP-155 chain id |
 | 66 | Elysium Kinetiq | $15.5m | not bound | |
