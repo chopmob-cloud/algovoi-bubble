@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 99 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 49 retained habitats: VOI, the Bitcoin-family
+Coverage: 100 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 50 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -268,6 +268,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "icp": "icp:mainnet",  # added 2026-12-08, expansion unit 21
     "bifrostnetwork": "bifrostnetwork:mainnet",  # added 2026-12-08, expansion unit 19
     "multiversx": "multiversx:mainnet",  # added 2026-12-08, expansion unit 13
     "chainflip": "chainflip:mainnet",  # added 2026-12-08, expansion unit 9
@@ -489,6 +490,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+ICP_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["icp"])
 FLUENT_HABITAT: bytes = make_habitat_digest_evm(25363, "fluent")
 BIFROSTNETWORK_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["bifrostnetwork"])
 CITREA_HABITAT: bytes = make_habitat_digest_evm(4114, "citrea")
@@ -516,6 +518,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "icp": ICP_MAINNET_HABITAT,
     "fluent": FLUENT_HABITAT,
     "bifrostnetwork": BIFROSTNETWORK_MAINNET_HABITAT,
     "citrea": CITREA_HABITAT,

@@ -19,8 +19,8 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 98 |
-| of those, name-only (not genesis-bound) | 23 |
+| chains Bubble binds | 99 |
+| of those, name-only (not genesis-bound) | 24 |
 | habitats the source does not list | 1 |
 
 `covered` means a habitat exists for that chain. It does not mean the binding is equally strong: the *Binding* column names the kind, and `canonical name only` is not genesis-bound.
@@ -106,7 +106,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 77 | Immutable zkEVM | $10.8m | `immutable` | EIP-155 chain id |
 | 78 | Bifrost Network | $10.2m | `bifrostnetwork` | canonical name only (not genesis-bound) |
 | 79 | Soneium | $10.1m | `soneium` | EIP-155 chain id |
-| 80 | ICP | $10.0m | not bound | |
+| 80 | ICP | $10.0m | `icp` | canonical name only (not genesis-bound) |
 | 81 | Reya Network | $9.7m | `reya` | EIP-155 chain id |
 | 82 | Waves | $9.3m | not bound | |
 | 83 | Kava | $8.8m | `kava_evm` | EIP-155 chain id |
