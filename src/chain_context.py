@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 88 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 38 retained habitats: VOI, the Bitcoin-family
+Coverage: 89 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 39 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "immutable": (13371, None),  # added 2026-12-08, expansion unit 10
     "fraxtal": (252, None),  # added 2026-12-08, expansion unit 5
     "etherlink": (42793, None),  # added 2026-12-08, expansion unit 4
     "unichain": (130, None),  # added 2026-12-08, expansion unit 2
@@ -478,6 +479,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+IMMUTABLE_HABITAT: bytes = make_habitat_digest_evm(13371, "immutable")
 CHAINFLIP_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["chainflip"])
 ELYSIUM_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["elysium"])
 STRATOCHAIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["stratochain"])
@@ -494,6 +496,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "immutable": IMMUTABLE_HABITAT,
     "chainflip": CHAINFLIP_MAINNET_HABITAT,
     "elysium": ELYSIUM_MAINNET_HABITAT,
     "stratochain": STRATOCHAIN_MAINNET_HABITAT,
