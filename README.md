@@ -11,9 +11,9 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository is the reference implementation and its proof: 18 modules, 397 tests,
-frozen conformance vectors, NIST CAVP known-answer tests, and the recorded clean-room
-evidence.
+This repository is the reference implementation and its proof: 19 modules, 455 tests,
+frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
+evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 
 Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The guides:
 
@@ -58,7 +58,7 @@ validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KE
 
 | check | result |
 |---|---|
-| test suite | **397 / 397** |
+| test suite | **455 / 455** |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
@@ -91,18 +91,19 @@ CI runs the same suite, demo, conformance and KAT on every push
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
 | [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | 32 attacks, mutation controls, secret sweep |
 | [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | primitive surface and binding families |
+| [`docs/BUBBLE-SCITT-INTEROP.md`](docs/BUBBLE-SCITT-INTEROP.md) | SCITT interop: the statement and receipt binding, the live SCRAPI adapter, and what remains unproven |
 
 ## Layout
 
 | path | contents |
 |---|---|
-| `src/` | 18 modules: the reference implementation and the demo |
-| `tests/` | 23 modules, 397 tests |
+| `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
+| `tests/` | 28 modules, 455 tests |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |
 | `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, and the era-vs-keys benchmark (`--check` validates committed evidence) |
-| `docs/` | claims, invariants, coverage, benchmarks, validation, status |
+| `docs/` | claims, invariants, coverage, benchmarks, validation, SCITT interop |
 | `evidence/` | machine-readable results and the raw logs |
 
 ## Security
