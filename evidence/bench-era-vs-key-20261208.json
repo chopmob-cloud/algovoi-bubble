@@ -1,0 +1,110 @@
+{
+  "schema": "era-vs-key/1",
+  "generated_utc": "2026-12-08T09:40:06+00:00",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "cpu_count": 8,
+    "cryptography": "51.0.1",
+    "commit": "5f960a59d3caa69312d8219bb635b1d00cfcfba7",
+    "note": "single-host lab measurement; not a production deployment"
+  },
+  "n_scale": 1.0,
+  "measurements": {
+    "era_derive": {
+      "n": 2000,
+      "median_us": 5.095,
+      "mean_us": 5.6601,
+      "p95_us": 5.453,
+      "ops_per_s": 176676.2
+    },
+    "ratchet_step": {
+      "n": 2000,
+      "median_us": 3.305,
+      "mean_us": 3.6346,
+      "p95_us": 3.521,
+      "ops_per_s": 275131.2
+    },
+    "ratchet_chain_200": {
+      "steps": 200,
+      "reps": 5,
+      "per_step_us": 3.4229,
+      "scaling_ratio": 0.672
+    },
+    "seal_open_4k_era": {
+      "n": 20000,
+      "median_us": 3.491,
+      "mean_us": 3.6457,
+      "p95_us": 3.693,
+      "ops_per_s": 274297.1
+    },
+    "seal_open_4k_static": {
+      "n": 20000,
+      "median_us": 3.058,
+      "mean_us": 3.1155,
+      "p95_us": 3.142,
+      "ops_per_s": 320974.9
+    },
+    "binding_overhead_pct": 14.16,
+    "aead_1mib": {
+      "encrypt_mb_per_s": 11774.9,
+      "decrypt_mb_per_s": 11804.9,
+      "n": 200,
+      "payload_bytes": 1048576
+    },
+    "rotation": {
+      "era_rotation_us": 3.2955,
+      "static_reencrypt_k": 1000,
+      "static_reencrypt_total_ms": 1.652,
+      "static_reencrypt_per_blob_us": 1.6518,
+      "ratio": 501.2
+    },
+    "shredding": {
+      "execute_destroy_ms": 0.0731,
+      "store_has_after": false,
+      "open_after_destroy_refused": true,
+      "receipts": 2,
+      "restore_api_present": false
+    },
+    "cross_chain_matrix": {
+      "chains": 78,
+      "attempts": 6006,
+      "refused": 6006,
+      "wall_ms": 5.61
+    },
+    "wrong_era_refusals": {
+      "chains": 78,
+      "refused": 78
+    },
+    "guards": {
+      "type_coercion": true,
+      "era_ceiling": true,
+      "field_cap": true,
+      "fired": 3
+    },
+    "field_collision_fix": true,
+    "blast_radius": {
+      "captured_key_opens_eras": 1,
+      "eras_available": 1025,
+      "pct_of_era_space": 0.0976,
+      "static_key_opens_eras": "all eras sealed under it, until rotated"
+    },
+    "keys_at_rest": {
+      "era_model_bytes": 32,
+      "static_model_bytes": 2558400,
+      "chains": 78,
+      "ratio": 79950
+    }
+  },
+  "controls": {
+    "determinism": true,
+    "distinct_keys": true,
+    "ratchet_no_inverse": true,
+    "shred_irreversible": true,
+    "cross_refusals_complete": true,
+    "wrong_era_complete": true,
+    "guards_fired": true
+  },
+  "verdict": "PASS",
+  "bounded": true
+}

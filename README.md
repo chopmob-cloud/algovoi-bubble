@@ -11,7 +11,7 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository is the reference implementation and its proof: 18 modules, 384 tests,
+This repository is the reference implementation and its proof: 18 modules, 397 tests,
 frozen conformance vectors, NIST CAVP known-answer tests, and the recorded clean-room
 evidence.
 
@@ -19,7 +19,8 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 
 | guide | what it covers |
 |---|---|
-| [`examples/README.md`](examples/README.md) | the four-testnet demo: how to run it, and what it prints |
+| [`examples/README.md`](examples/README.md) | the demo: four testnets, five mainnet chains, all 78 habitats — how to run it, and what it prints |
+| [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys, with measured numbers |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **78 habitats**, and how each one is bound |
 | [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
 | [`docs/CHAIN-CATALOGUE.md`](docs/CHAIN-CATALOGUE.md) | every chain the DeFiLlama source lists, bound or not |
@@ -35,10 +36,11 @@ Python 3.12 or later, `cryptography` 50 or later. From a clone, `pip install .` 
 `python examples/four_testnet_demos.py`.
 
 The demo seals one message under era keys bound to four testnets: Sepolia, Bitcoin
-testnet3, Solana devnet and Algorand testnet. It prints the habitat digest, era key,
-nonce and ciphertext for each chain, the plaintext that comes back, and the refusals
-with both keys side by side and the exception each raised. It ends at **22 / 22** and
-exits non-zero if any expected refusal does not fire.
+testnet3, Solana devnet and Algorand testnet; it then proves the same binding on the
+five largest mainnet chains by TVL and sweeps all **78 habitats** one at a time. It
+prints the habitat digest, era key, nonce and ciphertext for each chain, the plaintext
+that comes back, and the refusals with both keys side by side and the exception each
+raised. It ends at **136 / 136** and exits non-zero if any expected refusal does not fire.
 
 The 92-second explainer is at
 [chopmob-cloud.github.io/algovoi-bubble](https://chopmob-cloud.github.io/algovoi-bubble/).
@@ -49,13 +51,19 @@ Measured in a clean room on VM2 (`python:3.12-slim`, Python 3.12.16, `cryptograp
 50.0.1) against tree `7eb37354`; the log is
 [`evidence/cleanroom-public-20261207.txt`](evidence/cleanroom-public-20261207.txt).
 
+Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) on
+2026-12-08 against tree `5f960a5`; the benchmark evidence is
+[`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
+validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
+
 | check | result |
 |---|---|
-| test suite | **384 / 384** |
-| four-testnet demo | **22 / 22** |
+| test suite | **397 / 397** |
+| demo (testnets + mainnet + 78-habitat sweep) | **136 / 136** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
 | mutation | **12 / 13 killed**, one documented survivor |
+| era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
 
@@ -80,6 +88,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 78 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
+| [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
 | [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | 32 attacks, mutation controls, secret sweep |
 | [`docs/BUBBLE-STATUS.md`](docs/BUBBLE-STATUS.md) | current state and known limitations |
 | [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | primitive surface and binding families |
@@ -89,11 +98,11 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 18 modules: the reference implementation and the demo |
-| `tests/` | 21 modules, 384 tests |
+| `tests/` | 23 modules, 397 tests |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |
-| `tools/` | the chain-table generator (`--check` fails on a stale document) |
+| `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, and the era-vs-keys benchmark (`--check` validates committed evidence) |
 | `docs/` | claims, invariants, coverage, benchmarks, validation, status |
 | `evidence/` | machine-readable results and the raw logs |
 

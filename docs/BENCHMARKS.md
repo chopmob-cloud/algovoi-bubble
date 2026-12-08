@@ -154,3 +154,42 @@ python -W ignore -c "import json,bench_bubble;print(json.dumps(bench_bubble.run(
 python -W ignore -m unittest test_bench_bubble
 python -W ignore -m unittest test_benchmarks_doc
 ```
+
+## Era vs stored keys (alignment lane, 2026-12-08)
+
+Source: `evidence/bench-era-vs-key-20261208.json`, produced by
+`tools/bench_era_vs_key.py` — **shipped in this repository**, so unlike the tables above
+this section is reproducible from a clean clone:
+
+```bash
+PYTHONPATH=src python tools/bench_era_vs_key.py     # measure, write the JSON; exit 0 only on PASS
+PYTHONPATH=src python tools/bench_era_vs_key.py --check evidence/bench-era-vs-key-20261208.json
+```
+
+Environment: Python 3.12.3, Linux-6.8.0-149-generic-x86_64, 8 CPUs, `cryptography`
+51.0.1, tree `5f960a5`. Single-host lab measurement; not a production deployment.
+
+| measurement | value |
+|---|---|
+| era-key derivation | median 5.095 µs, 176,676.2 ops/s (n=2000) |
+| ratchet step | median 3.305 µs, 275,131.2 ops/s (n=2000) |
+| 200-step ratchet chain | 3.4229 µs/step, scaling ratio 0.672 |
+| seal+open 4 KiB, era path | median 3.491 µs, 274,297.1 ops/s (n=20000) |
+| seal+open 4 KiB, raw static path | median 3.058 µs, 320,974.9 ops/s |
+| binding overhead | 14.16% over raw AES-GCM |
+| AEAD 1 MiB | 11,774.9 MB/s encrypt, 11,804.9 MB/s decrypt (n=200) |
+| rotation | era 3.2955 µs (O(1)) vs static 1.652 ms at k=1000 (O(k)) — ratio 501.2 |
+| shredding | 0.0731 ms, store gone, open refused, 2 receipts, no restore API |
+| cross-chain refusals | 6006/6006 (78×77 matrix, 5.61 ms) |
+| wrong-era refusals | 78/78 |
+| guards | 3/3 fired (type coercion, era ceiling, field cap) |
+| keys at rest | 32 B vs 2,558,400 B — ratio 79,950 |
+| blast radius | captured key opens 1 of 1025 eras (0.0976%) |
+| verdict | **PASS**, 7/7 controls fired, bounded |
+
+Every measurement ships with a can-fail control; a control that does not fire forces
+verdict FAIL (exit code 2), and `--check` refuses a tampered JSON (7 tamper classes,
+gated in `tests/test_bench_era_vs_key.py`).
+
+The full argument — why era keys beat stored keys on security and performance, and what
+the numbers do not claim — is in [`docs/ERA-VS-KEYS.md`](ERA-VS-KEYS.md).
