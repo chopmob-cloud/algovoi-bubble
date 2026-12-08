@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 82 |
+| chains Bubble binds | 83 |
 | of those, name-only (not genesis-bound) | 18 |
 | habitats the source does not list | 0 |
 
@@ -86,7 +86,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 57 | Fraxtal | $23.2m | not bound | |
 | 58 | Sei | $22.1m | `sei` | canonical name only (not genesis-bound) |
 | 59 | BSquared | $21.5m | not bound | |
-| 60 | Etherlink | $19.7m | not bound | |
+| 60 | Etherlink | $19.7m | `etherlink` | EIP-155 chain id |
 | 61 | Sonic | $19.5m | not bound | |
 | 62 | HydraDX | $19.2m | `hydration` | canonical name only (not genesis-bound) |
 | 63 | Unichain | $19.1m | `unichain` | EIP-155 chain id |
