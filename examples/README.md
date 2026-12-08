@@ -2,7 +2,7 @@
 
 ## four_testnet_demos.py
 
-One secret, four testnets, five mainnet chains, all 115 habitats — and no cross-chain
+One secret, four testnets, five mainnet chains, all 116 habitats — and no cross-chain
 open. This is the entry point the root [README](../README.md) uses.
 
 The implementation is [`src/bubble_demo.py`](../src/bubble_demo.py), which is what the wheel
@@ -17,15 +17,15 @@ pip install . && bubble-demo
 
 It prints the actual value at every step: per chain the habitat digest, era key, nonce and
 ciphertext, then the plaintext that comes back, then the two refusals with both keys side by
-side and the exception each raised. It ends at **173 / 173** and exits non-zero if any expected
+side and the exception each raised. It ends at **174 / 174** and exits non-zero if any expected
 refusal does not fire.
 
 The bindings are Sepolia (EIP-155 11155111), Bitcoin testnet3, Solana devnet and Algorand
 testnet, read live on 2026-12-07 and recorded in the module, so the demo needs no network.
 
 Acts 5 and 6 extend it: the five largest mainnet chains by DeFiLlama TVL, read from the
-shipped table (never re-typed), and a per-chain sweep of all 115 bound habitats with the
-full 115×114 cross-chain refusal matrix.
+shipped table (never re-typed), and a per-chain sweep of all 116 bound habitats with the
+full 116×115 cross-chain refusal matrix.
 
 The test that guards it is [`tests/test_examples_four_testnets.py`](../tests/test_examples_four_testnets.py),
 which includes a control that forces two chains to share a habitat and requires the demo to go
