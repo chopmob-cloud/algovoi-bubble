@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 108 |
+| chains Bubble binds | 109 |
 | of those, name-only (not genesis-bound) | 31 |
 | habitats the source does not list | 1 |
 
@@ -137,7 +137,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 108 | Fantom | $2.5m | `fantom` | EIP-155 chain id |
 | 109 | Acala | $2.5m | not bound | |
 | 110 | Aleo | $2.5m | not bound | |
-| 111 | Movement | $2.4m | not bound | |
+| 111 | Movement | $2.4m | `movement` | EIP-155 chain id |
 | 112 | WEMIX | $2.4m | not bound | |
 | 113 | GateLayer | $2.3m | not bound | |
 | 114 | Dusk | $2.3m | not bound | |
