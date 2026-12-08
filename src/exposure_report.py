@@ -33,7 +33,10 @@ def regenerate(*, eras: set, destroyed: set, break_kind: str) -> dict:
         raise UnknownBreakKind(f"break_kind {break_kind!r} is not known")
     eras = set(eras)
     destroyed = set(destroyed)
-    exposed = sorted(eras - destroyed) if break_kind != "total" else sorted(eras)
+    # Owner ruling 2026-12-08 (F-3): destroyed eras are never counted as
+    # exposed, whatever the break kind — the data is gone. 'total' used to
+    # include them; that inconsistency is closed here.
+    exposed = sorted(eras - destroyed)
     return {
         "eras": sorted(eras),
         "destroyed": sorted(destroyed),

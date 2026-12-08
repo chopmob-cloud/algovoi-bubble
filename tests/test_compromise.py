@@ -164,8 +164,10 @@ class TestTFCompromiseMatrix(unittest.TestCase):
         priv, pub = SI.sandbox_keypair(b"tf-shred-signer")
         v1p, v1pub = SI.sandbox_keypair(b"tf-v1")
         v2p, v2pub = SI.sandbox_keypair(b"tf-v2")
-        sig1 = SI.sign_signal(v1p, verifier_id="v1", ledger_id="ledger-tf")
-        sig2 = SI.sign_signal(v2p, verifier_id="v2", ledger_id="ledger-tf")
+        sig1 = SI.sign_signal(v1p, verifier_id="v1", ledger_id="ledger-tf",
+                              observation_digest="sha256:" + "ab" * 32)
+        sig2 = SI.sign_signal(v2p, verifier_id="v2", ledger_id="ledger-tf",
+                              observation_digest="sha256:" + "ab" * 32)
         intent = SI.sign_intent(priv, intent_id="tf-i1", era=3,
                                 ledger_id="ledger-tf", signals=[sig1, sig2],
                                 created_at="2025-01-01T00:00:00Z")

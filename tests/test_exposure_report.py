@@ -21,9 +21,13 @@ class RegenerationControls(unittest.TestCase):
         self.assertEqual(r["exposed_count"], 2)  # eras {1,3} survive
         self.assertEqual(r["truly_destroyed_count"], 1)
 
-    def test_a_total_break_exposes_everything_not_truly_destroyed(self):
+    def test_a_total_break_also_excludes_destroyed_eras(self):
+        # Owner ruling 2026-12-08 (F-3): destroyed eras are not exposed
+        # whatever the break kind. Can-fail: reverting to the old 'total'
+        # behaviour would report 3 and fail here.
         r = _report(break_kind="total")
-        self.assertEqual(r["exposed_count"], 3)
+        self.assertEqual(r["exposed_count"], 2)
+        self.assertEqual(r["exposed_eras"], [1, 3])
         self.assertEqual(r["truly_destroyed_count"], 1)
 
     def test_an_unknown_break_kind_is_refused(self):

@@ -154,10 +154,15 @@ def _parse(ts: str) -> datetime:
 
 
 def _signal_ok(sig: dict) -> bool:
+    # F-2 (security review 2026-12-08, owner ruling 2026-12-08): a signal
+    # must commit to an observation. The empty default of sign_signal()
+    # used to pass this gate, so a signal committing to nothing still
+    # counted toward quorum. Fail closed: non-empty, non-whitespace only.
+    obs = sig.get("observation_digest") if isinstance(sig, dict) else None
     return (isinstance(sig, dict)
             and sig.get("verdict") == FAIL_VERDICT
             and isinstance(sig.get("verifier_id"), str) and sig["verifier_id"]
-            and isinstance(sig.get("observation_digest"), str))
+            and isinstance(obs, str) and obs.strip() != "")
 
 
 def evaluate(intents: list, cancellations: list, destroyed_eras: set,

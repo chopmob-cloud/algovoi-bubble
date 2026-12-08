@@ -169,9 +169,11 @@ class TestGraceSweep(unittest.TestCase):
         v2p, v2pub = SI.sandbox_keypair(b"te-verifier-2")
         self.registry = {"v1": v1pub, "v2": v2pub}
         self.sig1 = SI.sign_signal(v1p, verifier_id="v1",
-                                   ledger_id="ledger-te")
+                                   ledger_id="ledger-te",
+                                   observation_digest="sha256:" + "ab" * 32)
         self.sig2 = SI.sign_signal(v2p, verifier_id="v2",
-                                   ledger_id="ledger-te")
+                                   ledger_id="ledger-te",
+                                   observation_digest="sha256:" + "ab" * 32)
 
     def _intent(self, grace_days, created_at=None):
         return SI.sign_intent(self.priv, intent_id="te-intent", era=3,

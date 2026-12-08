@@ -1,5 +1,5 @@
 {
- "note": "FROZEN golden vectors for the Bubble framework (charter v0.2 P5, corpus v3 \u2014 A2 real-hybrid P2 upgrade (ML-DSA-65 + Ed25519); v2 lineage: D1 signed signals with verifier_registry_hex; hardened era-KDF info encoding). Generated under the freeze toolchain and replayed on .171: the pinned venv toolchain must reproduce every value byte-for-byte; a toolchain that cannot import a required primitive reports FAIL at the I10 gate, never OK and never skip.",
+ "note": "FROZEN golden vectors for the Bubble framework (charter v0.2 P5, corpus v3 \u2014 A2 real-hybrid P2 upgrade (ML-DSA-65 + Ed25519); v2 lineage: D1 signed signals with verifier_registry_hex; hardened era-KDF info encoding). Generated under the freeze toolchain and replayed on .171: the pinned venv toolchain must reproduce every value byte-for-byte; a toolchain that cannot import a required primitive reports FAIL at the I10 gate, never OK and never skip. 2026-12-08: regenerate_total expected values updated per owner ruling F-3 (destroyed eras are not exposed under any break kind).",
  "frozen_under": {
   "python": "3.14.7",
   "cryptography": "50.0.1",
@@ -1200,10 +1200,9 @@
       "break_kind": "total",
       "exposed_eras": [
        1,
-       2,
        3
       ],
-      "exposed_count": 3,
+      "exposed_count": 2,
       "truly_destroyed_count": 1
      }
     }

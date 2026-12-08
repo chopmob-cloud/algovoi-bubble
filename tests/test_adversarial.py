@@ -75,7 +75,9 @@ def _registry():
 
 def _mk_signals(ledger=LEDGER, ids=("v_a", "v_b")):
     names = {"v_a": "verifier_a", "v_b": "verifier_b"}
-    return [SI.sign_signal(_priv(names[vid]), verifier_id=vid, ledger_id=ledger)
+    obs = "sha256:" + "ab" * 32  # F-2: every signal commits to an observation
+    return [SI.sign_signal(_priv(names[vid]), verifier_id=vid, ledger_id=ledger,
+                           observation_digest=obs)
             for vid in ids]
 
 
@@ -135,7 +137,8 @@ class TestRegistryPoisoning(unittest.TestCase):
 
     def test_attacker_signed_signal_not_bound(self):
         forged = SI.sign_signal(_priv("attacker"), verifier_id="v_b",
-                                ledger_id=LEDGER)
+                                ledger_id=LEDGER,
+                                observation_digest="sha256:" + "ab" * 32)
         res = _run([_mk_intent(signals=[_mk_signals()[0], forged])],
                    registry=_registry())
         self.assertTrue(_refused(res, "not bound to a registered verifier key"),
@@ -143,7 +146,8 @@ class TestRegistryPoisoning(unittest.TestCase):
 
     def test_self_declared_verifier_not_in_registry(self):
         rogue = SI.sign_signal(_priv("rogue"), verifier_id="v_ghost",
-                               ledger_id=LEDGER)
+                               ledger_id=LEDGER,
+                               observation_digest="sha256:" + "ab" * 32)
         res = _run([_mk_intent(signals=[_mk_signals()[0], rogue])],
                    registry=_registry())
         self.assertTrue(_refused(res, "not bound to a registered verifier key"),
@@ -248,8 +252,11 @@ class TestQuorumSpoof(unittest.TestCase):
 
     def test_same_verifier_twice_no_quorum(self):
         priv = _priv("verifier_a")
-        dup = [SI.sign_signal(priv, verifier_id="v_a", ledger_id=LEDGER),
-               SI.sign_signal(priv, verifier_id="v_a", ledger_id=LEDGER)]
+        obs = "sha256:" + "ab" * 32
+        dup = [SI.sign_signal(priv, verifier_id="v_a", ledger_id=LEDGER,
+                              observation_digest=obs),
+               SI.sign_signal(priv, verifier_id="v_a", ledger_id=LEDGER,
+                              observation_digest=obs)]
         res = _run([_mk_intent(signals=dup)], registry=_registry())
         self.assertTrue(_refused(res, "no quorum: 2 signal(s) from 1 verifier(s)"),
                         res["reasons"])
@@ -268,7 +275,8 @@ class TestQuorumSpoof(unittest.TestCase):
 
     def test_unbound_signal_breaks_quorum(self):
         forged = SI.sign_signal(_priv("attacker"), verifier_id="v_b",
-                                ledger_id=LEDGER)
+                                ledger_id=LEDGER,
+                                observation_digest="sha256:" + "ab" * 32)
         res = _run([_mk_intent(signals=[_mk_signals()[0], forged])],
                    registry=_registry())
         self.assertTrue(_refused(res, "not bound to a registered verifier key"),
@@ -281,7 +289,9 @@ class TestQuorumSpoof(unittest.TestCase):
                         res["reasons"])
 
     def test_signal_missing_ledger_refused(self):
-        sig = SI.sign_signal(_priv("verifier_b"), verifier_id="v_b")  # no ledger_id
+        # no ledger_id — refused for that, not for the digest (F-2)
+        sig = SI.sign_signal(_priv("verifier_b"), verifier_id="v_b",
+                             observation_digest="sha256:" + "ab" * 32)
         res = _run([_mk_intent(signals=[_mk_signals()[0], sig])],
                    registry=_registry())
         self.assertTrue(_refused(res, "do not name the intent's ledger"),

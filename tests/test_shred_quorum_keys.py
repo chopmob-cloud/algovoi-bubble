@@ -25,8 +25,10 @@ class TestQuorumCountsDistinctKeys(unittest.TestCase):
         shared, shared_pub = SI.sandbox_keypair(b"f1-shared-key")
         self.shared_registry = {"v1": shared_pub, "v2": shared_pub}
         self.shared_signals = [
-            SI.sign_signal(shared, verifier_id="v1", ledger_id="ledger-f1"),
-            SI.sign_signal(shared, verifier_id="v2", ledger_id="ledger-f1"),
+            SI.sign_signal(shared, verifier_id="v1", ledger_id="ledger-f1",
+                           observation_digest="sha256:" + "ab" * 32),
+            SI.sign_signal(shared, verifier_id="v2", ledger_id="ledger-f1",
+                           observation_digest="sha256:" + "ab" * 32),
         ]
 
     def _intent(self, signals, intent_id="f1-intent"):
@@ -49,8 +51,10 @@ class TestQuorumCountsDistinctKeys(unittest.TestCase):
         p2, pub2 = SI.sandbox_keypair(b"f1-verifier-2")
         registry = {"v1": pub1, "v2": pub2}
         signals = [
-            SI.sign_signal(p1, verifier_id="v1", ledger_id="ledger-f1"),
-            SI.sign_signal(p2, verifier_id="v2", ledger_id="ledger-f1"),
+            SI.sign_signal(p1, verifier_id="v1", ledger_id="ledger-f1",
+                           observation_digest="sha256:" + "ab" * 32),
+            SI.sign_signal(p2, verifier_id="v2", ledger_id="ledger-f1",
+                           observation_digest="sha256:" + "ab" * 32),
         ]
         res = SI.evaluate([self._intent(signals, "f1-intent2")], [], set(),
                           self.NOW, self.opub, verifier_registry=registry)
