@@ -239,7 +239,20 @@ def evaluate(intents: list, cancellations: list, destroyed_eras: set,
                 reasons.append(f"{iid}: refused — signal(s) from {off_ledger} "
                                "do not name the intent's ledger")
                 continue
-        verifiers = {s["verifier_id"] for s in signals}
+        # I9 independence counts DISTINCT KEYS, not distinct labels
+        # (security review 2026-12-08, F-1): two verifier ids sharing one
+        # key are one independent voice, not two. Bound signals always have
+        # their verifier_id in the registry (checked above), and a non-dict
+        # registry is already refused, so a dict is the only case that can
+        # reach a bound signal here.
+        if verifier_registry is not None and isinstance(verifier_registry, dict):
+            verifiers = set()
+            for s in signals:
+                vpub = verifier_registry.get(s.get("verifier_id"))
+                if vpub is not None:
+                    verifiers.add(vpub.public_bytes_raw())
+        else:
+            verifiers = {s["verifier_id"] for s in signals}
         if len(signals) < QUORUM_MIN_SIGNALS or len(verifiers) < QUORUM_MIN_SIGNALS:
             reasons.append(f"{iid}: refused — no quorum: {len(signals)} signal(s) "
                            f"from {len(verifiers)} verifier(s); I9 requires "
