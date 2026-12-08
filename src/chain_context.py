@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 83 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 33 retained habitats: VOI, the Bitcoin-family
+Coverage: 84 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 34 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "fraxtal": (252, None),  # added 2026-12-08, expansion unit 5
     "etherlink": (42793, None),  # added 2026-12-08, expansion unit 4
     "unichain": (130, None),  # added 2026-12-08, expansion unit 2
     "ethereum":     (1,            "d4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3"),
@@ -473,6 +474,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+FRAXTAL_HABITAT: bytes = make_habitat_digest_evm(252, "fraxtal")
 ETHERLINK_HABITAT: bytes = make_habitat_digest_evm(42793, "etherlink")
 SEI_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["sei"])
 UNICHAIN_HABITAT: bytes = make_habitat_digest_evm(130, "unichain")
@@ -484,6 +486,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "fraxtal": FRAXTAL_HABITAT,
     "etherlink": ETHERLINK_HABITAT,
     "sei": SEI_MAINNET_HABITAT,
     "unichain": UNICHAIN_HABITAT,

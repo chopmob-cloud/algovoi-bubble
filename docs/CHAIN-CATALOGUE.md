@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 83 |
+| chains Bubble binds | 84 |
 | of those, name-only (not genesis-bound) | 18 |
 | habitats the source does not list | 0 |
 
@@ -83,7 +83,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 54 | Plume Mainnet | $27.6m | not bound | |
 | 55 | Linea | $26.1m | `linea` | EIP-155 chain id |
 | 56 | Injective | $24.9m | `injective` | canonical name only (not genesis-bound) |
-| 57 | Fraxtal | $23.2m | not bound | |
+| 57 | Fraxtal | $23.2m | `fraxtal` | EIP-155 chain id |
 | 58 | Sei | $22.1m | `sei` | canonical name only (not genesis-bound) |
 | 59 | BSquared | $21.5m | not bound | |
 | 60 | Etherlink | $19.7m | `etherlink` | EIP-155 chain id |
