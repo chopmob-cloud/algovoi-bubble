@@ -11,7 +11,7 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository is the reference implementation and its proof: 19 modules, 455 tests,
+This repository is the reference implementation and its proof: 19 modules, 464 tests,
 frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
 evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 
@@ -61,7 +61,7 @@ are read from that gate.
 
 | check | result |
 |---|---|
-| test suite | **455 / 455** |
+| test suite | **464 / 464** |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
@@ -101,7 +101,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
-| `tests/` | 28 modules, 455 tests |
+| `tests/` | 28 modules, 464 tests |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |
