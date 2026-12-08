@@ -1,8 +1,9 @@
 # Bubble × SCITT — interop analysis
 
-Date: 2026-12-08. Status: design analysis + offline client prep landed
-(`src/scitt_binding.py` + `tests/test_scitt_binding.py`; no live TS contact,
-nothing registered).
+Date: 2026-12-08. Status: design analysis + offline client prep landed, plus
+the live SCRAPI adapter (`src/scitt_binding.py` `ScrapiTransport`: transport,
+TS endpoint and auth all operator-supplied, no network inside the library).
+No Transparency Service has been selected and nothing has been registered.
 Grounded in RFC 9943/9942/9995 (all published June 2026, IETF SCITT WG),
 RFC 9162/9052 texts, and Bubble's shipped primitives at HEAD `fac1d57`.
 
@@ -95,8 +96,10 @@ fact others can verify, not a claim only the operator makes.
 - **Phase 1 (client)**: `src/scitt_binding.py` — signs statements with the
   existing Ed25519 keys; COSE_Sign1 encoding via `cbor2` (declared in
   `pyproject.toml`); RFC 9162 MTH + inclusion verification implemented
-  verbatim; queue-on-unreachable. **LANDED offline** — the live SCRAPI POST
-  adapter is the remaining Phase 1 piece, added when a TS is selected.
+  verbatim; queue-on-unreachable; live SCRAPI adapter (`ScrapiTransport`)
+  implemented against an injected HTTP transport. The remaining Phase 1 piece
+  is selecting a Transparency Service and validating the async operation
+  shape against a reference implementation.
 - **Phase 2 (verifier side)**: optional receipt witness on verifier signals —
   a signal may cite a TS receipt; `_bound` already binds signals to the
   registry, so this is additive.

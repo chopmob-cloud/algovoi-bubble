@@ -22,7 +22,8 @@ Design boundary (docs/BUBBLE-SCITT-INTEROP.md):
   async attestation; the local quorum stays authoritative. Mirrors the
   standing rule that judging stays off the request path.
 - No network in this module. Transports are injected; the live SCRAPI
-  adapter is added when the operator selects a Transparency Service.
+  adapter (``ScrapiTransport``) is provided, and the operator selects the
+  TS endpoint, auth and HTTP implementation.
 
 Wire-format caveat: statements are signed over the exact protected-header
 bytes embedded in the object. Canonical-CBOR interop with third-party TS
@@ -30,6 +31,8 @@ implementations must be validated against a reference implementation
 before any live registration (open question for the SCITT ecosystem).
 """
 import hashlib
+import json
+import time
 
 import cbor2
 from cryptography.exceptions import InvalidSignature
@@ -436,3 +439,137 @@ def register(priv, stmt, key_id, transport):
     when the statement was queued (TS unavailable)."""
     wire = sign_statement(priv, stmt, key_id)
     return transport.submit(wire)
+
+
+# --- Live SCRAPI adapter (draft-ietf-scitt-scrapi-11) ---------------------
+
+class RegistrationRejected(ScittError):
+    """The Transparency Service refused a statement (auth or policy)."""
+
+
+class ScrapiTransport:
+    """Live SCRAPI adapter: submits a signed statement to a TS and returns
+    its receipt.
+
+    Everything that talks to the network is operator-supplied, so this
+    module still makes no network call of its own. ``base_url`` names the
+    service; ``token`` (optional) is sent as a bearer token; ``http`` is an
+    injected callable with the signature
+
+        http(method, url, *, headers, body, timeout) -> (status, headers, body)
+
+    where ``status`` is an int, ``headers`` a dict of lower-cased names to
+    values, and ``body`` the raw response bytes (b"" when none). The caller
+    backs it with urllib, requests, httpx or a test double.
+
+    Registration is synchronous (201 with the receipt) or asynchronous
+    (202 with an operation Location, polled until it succeeds) per
+    draft-ietf-scitt-scrapi-11. A network failure raises
+    ``TransportUnavailable`` so a ``QueuedTransport`` in front of this one
+    buffers the statement instead of changing a shred verdict.
+
+    Wire-format caveat (inherited from the module): the async operation
+    shape and the receipt media type are implemented per the draft but have
+    not been exercised against a reference TS implementation.
+    """
+
+    def __init__(self, base_url, http, *, token=None, poll_interval=1.0,
+                 max_attempts=20, timeout=None):
+        if not base_url or not isinstance(base_url, str):
+            raise ValueError("base_url must be a non-empty string")
+        if http is None:
+            raise ValueError("an injected http callable is required")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be >= 1")
+        self._base = base_url.rstrip("/")
+        self._http = http
+        self._token = token
+        self._poll_interval = poll_interval
+        self._max_attempts = max_attempts
+        self._timeout = timeout
+
+    def _request(self, method, url, *, headers, body=b""):
+        try:
+            kwargs = {"headers": headers, "body": body}
+            if self._timeout is not None:
+                kwargs["timeout"] = self._timeout
+            status, rheaders, rbody = self._http(method, url, **kwargs)
+            return int(status), dict(rheaders), rbody
+        except ScittError:
+            raise
+        except Exception as exc:
+            raise TransportUnavailable(
+                f"TS {method} {url} unreachable: {exc}") from exc
+
+    def _auth_headers(self, extra=None):
+        headers = {"Content-Type": "application/cose",
+                   "Accept": "application/cose"}
+        if self._token:
+            headers["Authorization"] = f"Bearer {self._token}"
+        if extra:
+            headers.update(extra)
+        return headers
+
+    def _resolve(self, loc):
+        if loc.startswith(("http://", "https://")):
+            return loc
+        return f"{self._base}/{loc.lstrip('/')}"
+
+    def submit(self, wire):
+        status, headers, body = self._request(
+            "POST", f"{self._base}/entries",
+            headers=self._auth_headers(), body=wire)
+        if status == 201:
+            if body:
+                return body
+            loc = headers.get("location")
+            if loc:
+                return self._get_receipt(self._resolve(loc))
+            raise ScittVerificationError(
+                "201 without a receipt body or Location header")
+        if status == 202:
+            loc = headers.get("location")
+            if not loc:
+                raise ScittVerificationError(
+                    "SCRAPI 202 Accepted without a Location header")
+            return self._poll(self._resolve(loc))
+        raise RegistrationRejected(
+            f"TS refused registration: HTTP {status} {body[:200]!r}")
+
+    def _poll(self, op_url):
+        for _ in range(self._max_attempts):
+            status, headers, body = self._request(
+                "GET", op_url,
+                headers=self._auth_headers({"Accept": "application/json"}))
+            if status in (301, 302, 303, 307, 308):
+                loc = headers.get("location")
+                if loc:
+                    op_url = self._resolve(loc)
+                    continue
+            if status != 200:
+                raise RegistrationRejected(f"operation poll HTTP {status}")
+            try:
+                op = json.loads(body)
+            except Exception as exc:
+                raise ScittVerificationError(
+                    f"operation body is not JSON ({exc})") from None
+            state = op.get("status")
+            if state == "succeeded":
+                entry = op.get("entry_id")
+                if entry is None:
+                    raise ScittVerificationError(
+                        "operation succeeded without an entry_id")
+                return self._get_receipt(self._resolve(f"/entries/{entry}"))
+            if state == "failed":
+                raise RegistrationRejected(
+                    f"operation failed: {op.get('error', {})!r}")
+            time.sleep(self._poll_interval)
+        raise TransportUnavailable(
+            f"operation did not complete within {self._max_attempts} polls")
+
+    def _get_receipt(self, url):
+        status, _headers, body = self._request(
+            "GET", url, headers=self._auth_headers())
+        if status != 200:
+            raise RegistrationRejected(f"receipt fetch HTTP {status}")
+        return body
