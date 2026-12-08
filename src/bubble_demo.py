@@ -1,4 +1,4 @@
-"""bubble_demo.py — one secret, four testnets, five mainnet chains, all 105 habitats.
+"""bubble_demo.py — one secret, four testnets, five mainnet chains, all 106 habitats.
 
 The demo is the executable proof. It seals one message under era keys bound
 to chain habitats and prints, at every step, the mechanism that produced the
@@ -16,7 +16,7 @@ Acts:
        5 opens, 20 cross-chain refusals, 5 wrong-era refusals, 2 controls.
   6    full sweep: every bound chain in the shipped table, one at a time —
        each chain gets its own line (open, era+1 refusal, three foreign
-       refusals), plus aggregates: the full 105x104 cross matrix, distinct
+       refusals), plus aggregates: the full 106x105 cross matrix, distinct
        keys/habitats, provenance completeness, and coverage of the table.
 
 Exit code is 0 only if every check passes. A demo that cannot fail is not
@@ -145,7 +145,7 @@ def try_open(habitat: bytes, nonce: bytes, ct: bytes,
 def check_all() -> list[tuple[str, bool]]:
     """Every expected success and every expected refusal, as (label, passed).
 
-    163 checks: 22 testnet, 32 mainnet top-five, 109 full-sweep.
+    164 checks: 22 testnet, 32 mainnet top-five, 110 full-sweep.
     """
     hab = habitats()
     names = list(hab)
@@ -282,7 +282,7 @@ def check_all() -> list[tuple[str, bool]]:
 def main() -> int:
     hab = habitats()
     print("Bubble demo: one secret, four testnets, five mainnet chains, "
-          "all 105 bound habitats")
+          "all 106 bound habitats")
     print(f"python {platform.python_version()}  era={ERA}  suite={SUITE_ID}")
     print(f"message : {MESSAGE.decode()}")
     print(f"aad     : {AAD.decode()}")
@@ -351,7 +351,7 @@ def main() -> int:
         k = key_for(h)
         back = try_open(h, *seal(h, MESSAGE))
         prov = CC.HABITAT_PROVENANCE.get(name, {})
-        print(f"  {i + 1:2d}/105 {name:<14} {prov.get('kind', '?'):<16} "
+        print(f"  {i + 1:2d}/106 {name:<14} {prov.get('kind', '?'):<16} "
               f"habitat {h.hex()[:16]}… key {k.hex()[:16]}… "
               f"open {'PASS' if back == MESSAGE else 'FAIL'}")
     print()
