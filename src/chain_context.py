@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 107 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 57 retained habitats: VOI, the Bitcoin-family
+Coverage: 108 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 58 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -270,6 +270,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "verus": "verus:mainnet",  # added 2026-12-08, expansion unit 29
     "ontology": "ontology:mainnet",  # added 2026-12-08, expansion unit 27
     "fuelignition": "fuelignition:mainnet",  # added 2026-12-08, expansion unit 25
     "waves": "waves:mainnet",  # added 2026-12-08, expansion unit 24
@@ -497,6 +498,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+VERUS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["verus"])
 BOB_HABITAT: bytes = make_habitat_digest_evm(60808, "bob")
 ONTOLOGY_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["ontology"])
 KUB_HABITAT: bytes = make_habitat_digest_evm(96, "kub")
@@ -532,6 +534,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "verus": VERUS_MAINNET_HABITAT,
     "bob": BOB_HABITAT,
     "ontology": ONTOLOGY_MAINNET_HABITAT,
     "kub": KUB_HABITAT,
