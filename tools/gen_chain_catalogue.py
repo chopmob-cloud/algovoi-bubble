@@ -44,6 +44,8 @@ ALIASES = {
     # DeFiLlama renamed HydraDX -> Hydration on 2026-12-08; the pinned
     # 12-07 snapshot still lists the old name.
     "hydration": "HydraDX",
+    # snapshot joins for expansion unit 8
+    "elysium": "Elysium Kinetiq",
 }
 
 KIND_LABEL = {
