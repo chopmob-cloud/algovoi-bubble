@@ -21,7 +21,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | chains listed by the source | 441 |
 | chains Bubble binds | 85 |
 | of those, name-only (not genesis-bound) | 19 |
-| habitats the source does not list | 0 |
+| habitats the source does not list | 1 |
 
 `covered` means a habitat exists for that chain. It does not mean the binding is equally strong: the *Binding* column names the kind, and `canonical name only` is not genesis-bound.
 
@@ -468,6 +468,8 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 439 | Xone Chain | $0 | not bound | |
 | 440 | Zero Network | $0 | not bound | |
 | 441 | zkSync | $0 | not bound | |
+
+Habitats in `src/chain_context.py` that the source does not list (1): `stratochain`.
 <!-- END chain-catalogue -->
 
 ## Regenerating
