@@ -1,46 +1,27 @@
-#!/usr/bin/env python3
-"""four_testnet_demos.py - one secret, four testnets, four keys, no cross-open.
+"""bubble_demo.py — one secret, four testnets, five mainnet chains, all 78 habitats.
 
-Run it from the repository root, or after `pip install .`:
+The demo is the executable proof. It seals one message under era keys bound
+to chain habitats and prints, at every step, the mechanism that produced the
+result: the habitat digest, the era key, the nonce, the ciphertext, and the
+recovered plaintext. Refusals are printed with both keys side by side and
+the exception each raised — a seal from one chain opened with another chain's
+key, and a seal opened with the next era's key.
 
-    python examples/four_testnet_demos.py
-    python -m bubble_demo
-    bubble-demo
+Acts:
+  1-4  four testnets (Sepolia, Bitcoin testnet3, Solana devnet, Algorand
+       testnet): same-chain open, cross-chain refusals, wrong-era refusals,
+       two controls. 22 checks.
+  5    mainnet alignment: the top-five DeFiLlama TVL chains (read from the
+       shipped table, never re-typed), sealed through the same mechanism.
+       5 opens, 20 cross-chain refusals, 5 wrong-era refusals, 2 controls.
+  6    full sweep: every bound chain in the shipped table, one at a time —
+       each chain gets its own line (open, era+1 refusal, three foreign
+       refusals), plus aggregates: the full 78x77 cross matrix, distinct
+       keys/habitats, provenance completeness, and coverage of the table.
 
-It prints the actual value at every step, so you can see the mechanism rather
-than a green tick:
-
-  1. the message, the AAD, and the demo secret fingerprint
-  2. per chain: the habitat digest, the derived era key, the nonce, the
-     ciphertext, and the plaintext that comes back
-  3. the real refusals, with both keys side by side and the exception each
-     raised: a seal from one chain opened with another chain's key, and a seal
-     opened with the next era's key
-  4. the full matrix: 4 same-chain opens, 12 cross-chain refusals, 4 wrong-era
-     refusals, and 2 controls
-
-Exit code is 0 only if every expected open succeeds and every expected refusal
-actually fires. A demo that cannot fail is not a proof.
-
-The demo secret is a published constant, so every key printed below is a demo
-key and must never be used for anything real.
-
-The chain bindings were read live on 2026-12-07 and are recorded here, because a
-habitat digest is a constant once created:
-
-  Sepolia          EIP-155 chain id 11155111 (eth_chainId on
-                   ethereum-sepolia-rpc.publicnode.com)
-  Bitcoin testnet3 block 0
-                   000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943
-                   (blockstream.info/testnet/api/block-height/0)
-  Solana devnet    EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
-                   (getGenesisHash on api.devnet.solana.com)
-  Algorand testnet genesis id testnet-v1.0, genesis hash
-                   SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=
-                   (block header "gh" on testnet-api.algonode.cloud)
-
-No network access is needed at run time: the values above are fixed bindings,
-the same way chain_context.py records mainnet ones.
+Exit code is 0 only if every check passes. A demo that cannot fail is not
+a proof, so tests/test_demo_mainnet_sweep.py forces habitat collisions and
+a dropped chain and requires check_all() to go red.
 """
 
 from __future__ import annotations
@@ -107,6 +88,28 @@ def habitats() -> dict[str, bytes]:
     }
 
 
+def mainnet_habitats() -> dict[str, bytes]:
+    """The top-five DeFiLlama TVL chains, read from the shipped table.
+
+    Never re-typed here: the names come from CC.TVL_TOP_50_KEYS and the
+    digests from CC.ALL_HABITATS, so the demo cannot drift from the table
+    that docs/CHAIN-COVERAGE.md is generated from.
+    """
+    top5 = list(CC.TVL_TOP_50_KEYS[:5])
+    return {name: CC.ALL_HABITATS[name] for name in top5}
+
+
+def sweep_habitats() -> dict[str, bytes]:
+    """Every bound chain in the shipped table, TVL rank order first.
+
+    TVL_TOP_50_KEYS order for the top 50, then the remaining bound chains
+    alphabetically. Coverage of the table is itself a check (see check_all).
+    """
+    order = [n for n in CC.TVL_TOP_50_KEYS if n in CC.ALL_HABITATS]
+    order += sorted(n for n in CC.ALL_HABITATS if n not in CC.TVL_TOP_50_KEYS)
+    return {name: CC.ALL_HABITATS[name] for name in order}
+
+
 def key_for(habitat: bytes, era: int = ERA) -> bytes:
     """The era key for one chain, from the shared demo secret."""
     return era_kdf.derive_era_key(
@@ -140,12 +143,15 @@ def try_open(habitat: bytes, nonce: bytes, ct: bytes,
 
 
 def check_all() -> list[tuple[str, bool]]:
-    """Every expected success and every expected refusal, as (label, passed)."""
+    """Every expected success and every expected refusal, as (label, passed).
+
+    136 checks: 22 testnet, 32 mainnet top-five, 82 full-sweep.
+    """
     hab = habitats()
     names = list(hab)
     results: list[tuple[str, bool]] = []
 
-    # 1. Same chain, same era: the message comes back.
+    # Act 1-4: testnets. Same chain, same era: the message comes back.
     sealed = {}
     for name in names:
         nonce, ct = seal(hab[name], MESSAGE)
@@ -153,7 +159,7 @@ def check_all() -> list[tuple[str, bool]]:
         results.append(
             (f"open on {name}", try_open(hab[name], nonce, ct) == MESSAGE))
 
-    # 2. Cross-chain: every wrong chain MUST be refused.
+    # Cross-chain: every wrong chain MUST be refused.
     for name in names:
         nonce, ct = sealed[name]
         for other in names:
@@ -163,27 +169,120 @@ def check_all() -> list[tuple[str, bool]]:
                 (f"refuse {other} opening a {name} seal",
                  try_open(hab[other], nonce, ct) is None))
 
-    # 3. Wrong era on the same chain MUST be refused.
+    # Wrong era on the same chain MUST be refused.
     for name in names:
         nonce, ct = sealed[name]
         results.append(
             (f"refuse era {ERA + 1} opening a {name} era-{ERA} seal",
              try_open(hab[name], nonce, ct, era=ERA + 1) is None))
 
-    # 4. Control: the refusals above come from the habitat binding, not from a
-    #    broken cipher. With the binding removed (both sides use one habitat)
-    #    the "wrong chain" open SUCCEEDS, and the keys are visibly equal.
+    # Controls: the refusals above come from the habitat binding, not from a
+    # broken cipher. With the binding removed (both sides use one habitat)
+    # the "wrong chain" open SUCCEEDS, and the keys are visibly equal.
     control_key = key_for(hab["sepolia"])
     results.append(("control: same habitat gives the same key",
                     control_key == key_for(hab["sepolia"])))
     results.append(("control: different habitat gives a different key",
                     control_key != key_for(hab["bitcoin-testnet3"])))
+
+    # Act 5: mainnet alignment — top-five DeFiLlama TVL chains from the
+    # shipped table, sealed through the same mechanism.
+    mhab = mainnet_habitats()
+    mnames = list(mhab)
+    msealed = {}
+    for name in mnames:
+        nonce, ct = seal(mhab[name], MESSAGE)
+        msealed[name] = (nonce, ct)
+        results.append(
+            (f"mainnet open on {name}",
+             try_open(mhab[name], nonce, ct) == MESSAGE))
+    for name in mnames:
+        nonce, ct = msealed[name]
+        for other in mnames:
+            if other == name:
+                continue
+            results.append(
+                (f"mainnet refuse {other} opening a {name} seal",
+                 try_open(mhab[other], nonce, ct) is None))
+    for name in mnames:
+        nonce, ct = msealed[name]
+        results.append(
+            (f"mainnet refuse era {ERA + 1} opening a {name} era-{ERA} seal",
+             try_open(mhab[name], nonce, ct, era=ERA + 1) is None))
+    mkeys = {name: key_for(h) for name, h in mhab.items()}
+    tkeys = {key_for(h) for h in hab.values()}
+    results.append(("control: mainnet keys differ from testnet keys",
+                    not (set(mkeys.values()) & tkeys)))
+    results.append(("control: five mainnet chains give five distinct keys",
+                    len(set(mkeys.values())) == len(mnames)))
+
+    # Act 6: full sweep — every bound chain, one at a time.
+    shab = sweep_habitats()
+    skeys = {name: key_for(h) for name, h in shab.items()}
+    sciphers = {name: AESGCM(k) for name, k in skeys.items()}
+    snext = {name: AESGCM(key_for(h, ERA + 1)) for name, h in shab.items()}
+    results.append(("sweep covers every bound chain in the shipped table",
+                    set(shab) == set(CC.ALL_HABITATS)))
+    snonce: dict[str, bytes] = {}
+    sct: dict[str, bytes] = {}
+    names6 = list(shab)
+    for i, name in enumerate(names6):
+        try:
+            nonce = os.urandom(12)
+            ct = sciphers[name].encrypt(nonce, MESSAGE, AAD)
+            snonce[name], sct[name] = nonce, ct
+            parts: list[str] = []
+            if sciphers[name].decrypt(nonce, ct, AAD) != MESSAGE:
+                parts.append("open FAILED")
+            try:
+                snext[name].decrypt(nonce, ct, AAD)
+                parts.append("era+1 OPENED")
+            except InvalidTag:
+                pass
+            for k in (1, 2, 3):
+                other = names6[(i + k) % len(names6)]
+                try:
+                    sciphers[other].decrypt(nonce, ct, AAD)
+                    parts.append(f"{other} OPENED")
+                except InvalidTag:
+                    pass
+            results.append(
+                (f"sweep {name}: open, era+1 refused, 3 foreign refused"
+                 if not parts else f"sweep {name}: {'; '.join(parts)}",
+                 not parts))
+        except Exception as e:  # a broken habitat must fail the chain's check
+            results.append((f"sweep {name}: ERROR {type(e).__name__}: {e}", False))
+
+    # Aggregates.
+    refused = 0
+    attempts = 0
+    for i, ni in enumerate(names6):
+        nonce, ct = snonce[ni], sct[ni]
+        for j, nj in enumerate(names6):
+            if i == j:
+                continue
+            attempts += 1
+            try:
+                sciphers[nj].decrypt(nonce, ct, AAD)
+            except InvalidTag:
+                refused += 1
+    results.append((f"sweep aggregate: {refused}/{attempts} foreign opens refused",
+                    refused == attempts == len(names6) * (len(names6) - 1)))
+    results.append((f"sweep aggregate: {len(names6)} distinct habitats and "
+                    f"{len(names6)} distinct era keys",
+                    len(set(shab.values())) == len(names6) == len(set(skeys.values()))))
+    results.append(("sweep aggregate: every chain has habitat provenance",
+                    all(name in CC.HABITAT_PROVENANCE
+                        and CC.HABITAT_PROVENANCE[name].get("kind")
+                        and CC.HABITAT_PROVENANCE[name].get("detail")
+                        for name in names6)))
     return results
 
 
 def main() -> int:
     hab = habitats()
-    print("Bubble four-testnet demo: one secret, four chains, four keys")
+    print("Bubble demo: one secret, four testnets, five mainnet chains, "
+          "all 78 bound habitats")
     print(f"python {platform.python_version()}  era={ERA}  suite={SUITE_ID}")
     print(f"message : {MESSAGE.decode()}")
     print(f"aad     : {AAD.decode()}")
@@ -221,6 +320,42 @@ def main() -> int:
           f" ({err or 'no error'}, {0 if plain is None else len(plain)} bytes returned)")
     print()
 
+    mhab = mainnet_habitats()
+    print("--- mainnet alignment: top-five DeFiLlama TVL chains, shipped table ---")
+    for name, h in mhab.items():
+        prov = CC.HABITAT_PROVENANCE.get(name, {})
+        k = key_for(h)
+        nonce, ct = seal(h, MESSAGE)
+        back = try_open(h, nonce, ct)
+        print(f"--- {name} ---")
+        print(f"provenance     : {prov.get('kind', '?')} — {prov.get('detail', '?')}")
+        print(f"habitat digest : {h.hex()}")
+        print(f"era key        : {k.hex()}")
+        print(f"open           : {'PASS' if back == MESSAGE else 'FAIL'}")
+    print()
+    first, second = mnames_pair(mhab)
+    nonce, ct = seal(mhab[first], MESSAGE)
+    print(f"seal key ({first})            : {key_for(mhab[first]).hex()}")
+    print(f"wrong chain key ({second}) : {key_for(mhab[second]).hex()}")
+    plain, err = open_attempt(mhab[second], nonce, ct)
+    print(f"open the {first} seal with the {second} key: "
+          f"{'REFUSED' if plain is None else 'OPENED'}"
+          f" ({err or 'no error'})")
+    print(f"open the {first} seal with the era-{ERA + 1} key: "
+          f"{'REFUSED' if (try_open(mhab[first], nonce, ct, era=ERA + 1) is None) else 'OPENED'}")
+    print()
+
+    print("--- full sweep: every bound chain, one at a time ---")
+    shab = sweep_habitats()
+    for i, (name, h) in enumerate(shab.items()):
+        k = key_for(h)
+        back = try_open(h, *seal(h, MESSAGE))
+        prov = CC.HABITAT_PROVENANCE.get(name, {})
+        print(f"  {i + 1:2d}/78 {name:<14} {prov.get('kind', '?'):<16} "
+              f"habitat {h.hex()[:16]}… key {k.hex()[:16]}… "
+              f"open {'PASS' if back == MESSAGE else 'FAIL'}")
+    print()
+
     results = check_all()
     for label, ok in results:
         print(f"  {'PASS' if ok else 'FAIL'}  {label}")
@@ -232,9 +367,16 @@ def main() -> int:
     if passed != total:
         print("FAIL: a refusal did not happen, or an open did not return the message.")
         return 1
-    print("PASS: every seal opened on its own chain, and every wrong chain and "
-          "wrong era was refused.")
+    print("PASS: every seal opened on its own chain, and every wrong chain "
+          "and wrong era was refused — four testnets, five mainnet chains and "
+          f"all {len(shab)} bound habitats.")
     return 0
+
+
+def mnames_pair(mhab: dict[str, bytes]) -> tuple[str, str]:
+    """The first two mainnet chain names, for the refusal display."""
+    names = list(mhab)
+    return names[0], names[1]
 
 
 if __name__ == "__main__":
