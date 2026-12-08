@@ -9,7 +9,10 @@ import hashlib
 import unittest
 
 import cbor2
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 import scitt_binding as sb
 from era_kdf import MAX_ERA
@@ -54,6 +57,22 @@ def _receipt_wire(ts_priv, proofs):
     outer_unprot = {394: [inner]}
     outer_sig = ts_priv.sign(sb._sig_structure(outer_prot, None))
     return cbor2.dumps(cbor2.CBORTag(18, [outer_prot, outer_unprot, None, outer_sig]))
+
+
+def _merkle_receipt_wire(ts_priv, *, alg, tree_size, leaf_index, path, root):
+    """Build a merkle-tree-proofs receipt (the shape the reference TS scittles
+    issues): a single Sign1 with VDS (395) in the protected header, the proof
+    (396/-1) in the unprotected header, and the Merkle root as the detached
+    payload authenticated by the signature."""
+    prot = cbor2.dumps({1: alg, 395: 1})
+    uhdr = {396: {-1: [cbor2.dumps([tree_size, leaf_index, path])]}}
+    if alg == -8:
+        sig = ts_priv.sign(sb._sig_structure(prot, root))
+    else:
+        der = ts_priv.sign(sb._sig_structure(prot, root), ec.ECDSA(hashes.SHA256()))
+        r, s = decode_dss_signature(der)
+        sig = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+    return cbor2.dumps(cbor2.CBORTag(18, [prot, uhdr, None, sig]))
 
 
 # --- RFC 9162 s2.1.5 worked example (structural KAT) ----------------------
@@ -359,6 +378,81 @@ class StatementBinding(unittest.TestCase):
     def test_payload_bytes_rejects_non_cose(self):
         with self.assertRaises(sb.ScittVerificationError):
             sb.payload_bytes(b"\xff" * 8)
+
+
+class MerkleReceiptVerification(unittest.TestCase):
+    """The merkle-tree-proofs receipt shape (draft-ietf-cose-merkle-tree-proofs,
+    as issued by the reference TS scittles): single Sign1, VDS in protected,
+    proof in unprotected, detached root. ES256 and Ed25519."""
+
+    def setUp(self):
+        self.entries = _entries(3)
+        self.root = sb.mth(self.entries)
+        self.leaf = _leaf(self.entries[1])
+        self.proof = sb.inclusion_proof(1, self.entries)
+        self.ed_priv, self.ed_pub = _keypair()
+        self.ec_priv = ec.generate_private_key(ec.SECP256R1())
+        self.ec_pub = self.ec_priv.public_key()
+
+    def _wire_ed(self, **over):
+        kw = dict(alg=-8, tree_size=3, leaf_index=1, path=self.proof, root=self.root)
+        kw.update(over)
+        return _merkle_receipt_wire(self.ed_priv, **kw)
+
+    def _wire_ec(self, **over):
+        kw = dict(alg=-7, tree_size=3, leaf_index=1, path=self.proof, root=self.root)
+        kw.update(over)
+        return _merkle_receipt_wire(self.ec_priv, **kw)
+
+    def test_es256_receipt_verifies(self):
+        self.assertTrue(sb.verify_receipt(self._wire_ec(), self.ec_pub,
+                                          self.leaf, 1, (3, self.root)))
+
+    def test_ed25519_receipt_verifies(self):
+        self.assertTrue(sb.verify_receipt(self._wire_ed(), self.ed_pub,
+                                          self.leaf, 1, (3, self.root)))
+
+    def test_es256_key_from_coords_verifies(self):
+        nums = self.ec_pub.public_numbers()
+        pub = sb.p256_public_key(nums.x, nums.y)
+        self.assertTrue(sb.verify_receipt(self._wire_ec(), pub,
+                                          self.leaf, 1, (3, self.root)))
+
+    def test_wrong_key_refused(self):
+        _, other = _keypair()
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(self._wire_ec(), other, self.leaf, 1, (3, self.root))
+
+    def test_tampered_proof_breaks_signature(self):
+        bad = list(self.proof)
+        bad[0] = hashlib.sha256(b"tamper").digest()
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(self._wire_ec(path=bad), self.ec_pub,
+                              self.leaf, 1, (3, self.root))
+
+    def test_stale_tree_size_refused(self):
+        self.assertFalse(sb.verify_receipt(self._wire_ec(), self.ec_pub,
+                                           self.leaf, 1, (4, self.root)))
+
+    def test_misbound_leaf_index_refused(self):
+        self.assertFalse(sb.verify_receipt(self._wire_ec(), self.ec_pub,
+                                           _leaf(self.entries[0]), 0, (3, self.root)))
+
+    def test_unknown_shape_refused(self):
+        prot = cbor2.dumps({1: -8})
+        sig = self.ed_priv.sign(sb._sig_structure(prot, None))
+        wire = cbor2.dumps(cbor2.CBORTag(18, [prot, {}, None, sig]))
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(wire, self.ed_pub, self.leaf, 1, (3, self.root))
+
+    def test_single_leaf_empty_path_verifies(self):
+        # A one-entry tree has an empty inclusion proof (RFC 9162 s2.1.3.1:
+        # PATH(0, D[1]) = []); the root is the leaf itself.
+        root = sb.mth([self.entries[0]])
+        leaf = sb.leaf_hash(self.entries[0])
+        wire = _merkle_receipt_wire(self.ec_priv, alg=-7, tree_size=1, leaf_index=0,
+                                    path=[], root=root)
+        self.assertTrue(sb.verify_receipt(wire, self.ec_pub, leaf, 0, (1, root)))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ Grounding (verified against IETF text, 2026-12-08):
   (s2.1.3.1) and verification (s2.1.3.2) — implemented here verbatim,
   pinned by the s2.1.5 worked example in tests/test_scitt_binding.py.
 - RFC 9052: COSE_Sign1 structure; Ed25519 is alg -8 with raw 64-byte
-  signatures over Sig_structure ["Signature", body_protected,
+  signatures over Sig_structure ["Signature1", body_protected,
   external_aad (empty), suffix (payload; empty when payload is nil)].
 
 Design boundary (docs/BUBBLE-SCITT-INTEROP.md):
@@ -35,14 +35,18 @@ import time
 
 import cbor2
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,  # noqa: F401  (re-exported for callers/tests)
     Ed25519PublicKey,  # noqa: F401
 )
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
 from era_kdf import MAX_ERA
 
 ALG_ED25519 = -8
+ALG_ES256 = -7
 COSE_SIGN1_TAG = 18
 HDR_ALG = 1
 HDR_KID = 4
@@ -179,11 +183,11 @@ def _protected_header():
 
 
 def _sig_structure(body_protected, payload):
-    # RFC 9052 Sig_structure for COSE_Sign1: context "Signature",
+    # RFC 9052 Sig_structure for COSE_Sign1: context "Signature1",
     # body_protected, external_aad (empty), suffix (payload; empty when
     # the payload is nil).
     suffix = b"" if payload is None else payload
-    return cbor2.dumps(["Signature", body_protected, b"", suffix])
+    return cbor2.dumps(["Signature1", body_protected, b"", suffix])
 
 
 def sign_statement(priv, stmt, key_id=None):
@@ -287,15 +291,16 @@ def inclusion_proof(m, entries):
     return path(m, nodes)
 
 
-def verify_inclusion(leaf_h, leaf_index, tree_size, path, root_hash):
-    """RFC 9162 s2.1.3.2 verification, verbatim. Returns bool."""
+def _recompute_root(leaf_h, leaf_index, tree_size, path):
+    """Recompute the RFC 9162 root from a leaf and its path. Returns the root
+    bytes, or None when the path is malformed for the given index/size."""
     if leaf_index >= tree_size:
-        return False
+        return None
     fn, sn = leaf_index, tree_size - 1
     r = leaf_h
     for p in path:
         if sn == 0:
-            return False
+            return None
         if (fn & 1) or fn == sn:
             r = hashlib.sha256(b"\x01" + p + r).digest()
             if not (fn & 1):
@@ -306,7 +311,13 @@ def verify_inclusion(leaf_h, leaf_index, tree_size, path, root_hash):
             r = hashlib.sha256(b"\x01" + r + p).digest()
         fn >>= 1
         sn >>= 1
-    return sn == 0 and r == root_hash
+    return r if sn == 0 else None
+
+
+def verify_inclusion(leaf_h, leaf_index, tree_size, path, root_hash):
+    """RFC 9162 s2.1.3.2 verification, verbatim. Returns bool."""
+    r = _recompute_root(leaf_h, leaf_index, tree_size, path)
+    return r is not None and r == root_hash
 
 
 # --- Receipt verification (RFC 9942) ------------------------------------
@@ -321,6 +332,59 @@ def _check_cose_sign1(obj, what):
     if not hasattr(hdr, "get") or hdr.get(HDR_ALG) != ALG_ED25519:
         raise ScittVerificationError(f"{what} algorithm is not Ed25519 (-8); refusing")
     return protected, unprotected, payload, signature
+
+
+def _parse_sign1(obj, what):
+    """Parse a COSE_Sign1 without enforcing an algorithm (a receipt may be
+    Ed25519 or ES256)."""
+    if not isinstance(obj, cbor2.CBORTag) or obj.tag != COSE_SIGN1_TAG:
+        raise ScittVerificationError(f"{what} is not a COSE_Sign1 (#6.18)")
+    protected, unprotected, payload, signature = obj.value
+    if not isinstance(protected, bytes) or not isinstance(signature, bytes):
+        raise ScittVerificationError(f"malformed {what}")
+    hdr = _loads_cbor(protected, what)
+    if not hasattr(hdr, "get"):
+        raise ScittVerificationError(f"{what} protected header is not a map")
+    return protected, hdr, unprotected, payload, signature
+
+
+def _verify_sig_alg(ts_pub, alg, signature, protected, payload, what):
+    """Verify a signature over Sig_structure for Ed25519 (-8) or ES256 (-7)."""
+    data = _sig_structure(protected, payload)
+    if alg == ALG_ED25519:
+        try:
+            ts_pub.verify(signature, data)
+        except InvalidSignature:
+            raise ScittVerificationError(f"{what} signature does not verify") from None
+        except Exception:
+            raise ScittVerificationError(
+                f"{what} algorithm is Ed25519 but the TS key does not match") from None
+    elif alg == ALG_ES256:
+        if not isinstance(ts_pub, ec.EllipticCurvePublicKey):
+            raise ScittVerificationError(
+                f"{what} algorithm is ES256 but the TS key is not a P-256 EC key")
+        if not isinstance(signature, bytes) or len(signature) != 64:
+            raise ScittVerificationError("ES256 signature must be 64 bytes (raw r||s)")
+        r = int.from_bytes(signature[:32], "big")
+        s = int.from_bytes(signature[32:], "big")
+        try:
+            ts_pub.verify(encode_dss_signature(r, s), data, ec.ECDSA(hashes.SHA256()))
+        except InvalidSignature:
+            raise ScittVerificationError(f"{what} signature does not verify") from None
+    else:
+        raise ScittVerificationError(f"{what} uses unsupported algorithm {alg}")
+
+
+def p256_public_key(x, y):
+    """Build a P-256 (ES256) public key from raw 32-byte coordinates, e.g. the
+    ``x``/``y`` members of a TS's published JWK. Use as ``ts_pub`` in
+    ``verify_receipt`` for an ES256 TS."""
+    xb = x.to_bytes(32, "big") if isinstance(x, int) else x
+    yb = y.to_bytes(32, "big") if isinstance(y, int) else y
+    if not (isinstance(xb, bytes) and len(xb) == 32
+            and isinstance(yb, bytes) and len(yb) == 32):
+        raise ScittVerificationError("P-256 coordinates must be 32 bytes each")
+    return ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b"\x04" + xb + yb)
 
 
 def _verify_sig(pub, signature, protected, payload, what):
@@ -353,24 +417,17 @@ def _inclusion_proofs(inner, ts_pub):
         tree_size, leaf_index, path = content
         if (isinstance(tree_size, bool) or not isinstance(tree_size, int)
                 or isinstance(leaf_index, bool) or not isinstance(leaf_index, int)
-                or not isinstance(path, (list, tuple)) or not path
+                or not isinstance(path, (list, tuple))
                 or not all(isinstance(h, bytes) for h in path)):
             raise ScittVerificationError("malformed inclusion-proof fields")
         out.append((tree_size, leaf_index, path))
     return out
 
 
-def verify_receipt(receipt_wire, ts_pub, leaf_h, leaf_index, expected):
-    """Verify a TS receipt against a pinned (tree_size, root_hash).
-
-    ``expected`` is operator-pinned state, never taken from the receipt:
-    a proof whose carried tree_size or leaf_index differs from what this
-    client expects is stale or misbound and is refused (RFC 9942 s4.4:
-    recompute; never trust carried identifiers). Every proof carried in
-    header 394 must verify against the pin. Returns True only then.
-    """
+def _rfc9942_receipt(obj, ts_pub, leaf_h, leaf_index, expected):
+    """Verify an RFC 9942 receipt: an outer Sign1 signed by the TS carries
+    inner receipts (header 394), each with VDS/VDP inclusion proofs. Ed25519."""
     exp_size, exp_root = expected
-    obj = _loads_cbor(receipt_wire, "receipt")
     protected, unprotected, payload, signature = _check_cose_sign1(obj, "receipt")
     _verify_sig(ts_pub, signature, protected, payload, "receipt")
     receipts = unprotected.get(HDR_RECEIPTS) if hasattr(unprotected, "get") else None
@@ -379,12 +436,86 @@ def verify_receipt(receipt_wire, ts_pub, leaf_h, leaf_index, expected):
     for rw in receipts:
         if not isinstance(rw, bytes):
             raise ScittVerificationError("header 394 entries must be bstr .cbor Receipt")
-        for tree_size, carried_index, path in _inclusion_proofs(_loads_cbor(rw, "receipt entry"), ts_pub):
+        for tree_size, carried_index, path in _inclusion_proofs(
+                _loads_cbor(rw, "receipt entry"), ts_pub):
             if tree_size != exp_size or carried_index != leaf_index:
                 return False
             if not verify_inclusion(leaf_h, leaf_index, tree_size, path, exp_root):
                 return False
     return True
+
+
+def _merkle_receipt(protected, hdr, unprotected, signature, ts_pub, leaf_h,
+                    leaf_index, expected):
+    """Verify a merkle-tree-proofs receipt (draft-ietf-cose-merkle-tree-proofs):
+    a single COSE_Sign1 with VDS (395) in the protected header and the proof
+    (396/-1) in the unprotected header. The detached payload is the Merkle
+    root, authenticated by the signature: the verifier recomputes the root
+    from the proof and checks the signature over it, so a tampered proof,
+    index or size changes the root and breaks the signature. ``expected``
+    pins the tree size; the root is proven by the signature. ES256 or
+    Ed25519."""
+    exp_size, _ = expected
+    if hdr.get(HDR_VDS) != VDS_RFC9162_SHA256:
+        raise ScittVerificationError("receipt VDS is not RFC9162_SHA256 (395: 1)")
+    alg = hdr.get(HDR_ALG)
+    proofs_map = unprotected.get(HDR_VDP) if hasattr(unprotected, "get") else None
+    if not hasattr(proofs_map, "get"):
+        raise ScittVerificationError("receipt has no VDP map (header 396)")
+    proofs = proofs_map.get(VDP_INCLUSION)
+    if not isinstance(proofs, (list, tuple)) or not proofs:
+        raise ScittVerificationError("receipt has no inclusion proofs (vdp -1)")
+    roots = []
+    for p in proofs:
+        if not isinstance(p, bytes):
+            raise ScittVerificationError("inclusion proof must be bstr .cbor content")
+        content = _loads_cbor(p, "inclusion proof")
+        if not isinstance(content, (list, tuple)) or len(content) != 3:
+            raise ScittVerificationError("malformed inclusion-proof content")
+        tree_size, carried_index, path = content
+        if (isinstance(tree_size, bool) or not isinstance(tree_size, int)
+                or isinstance(carried_index, bool) or not isinstance(carried_index, int)
+                or not isinstance(path, (list, tuple))
+                or not all(isinstance(h, bytes) for h in path)):
+            raise ScittVerificationError("malformed inclusion-proof fields")
+        if tree_size != exp_size or carried_index != leaf_index:
+            return False  # stale or misbound proof
+        root = _recompute_root(leaf_h, leaf_index, tree_size, path)
+        if root is None:
+            return False
+        roots.append(root)
+    if len(set(roots)) != 1:
+        raise ScittVerificationError("receipt inclusion proofs recompute to different roots")
+    _verify_sig_alg(ts_pub, alg, signature, protected, roots[0], "receipt")
+    return True
+
+
+def verify_receipt(receipt_wire, ts_pub, leaf_h, leaf_index, expected):
+    """Verify a TS receipt against operator-pinned state, in either shape.
+
+    - RFC 9942 (header 394): an outer COSE_Sign1 signed by the TS carries
+      inner receipts, each with VDS (395) and VDP (396) inclusion proofs.
+      Ed25519. ``expected`` is the pinned ``(tree_size, root_hash)``; a proof
+      whose carried size or index differs is stale or misbound and refused,
+      and every proof in header 394 must verify (RFC 9942 s4.4: recompute,
+      never trust carried identifiers).
+    - merkle-tree-proofs (protected 395): a single COSE_Sign1 with VDS (395)
+      in the protected header and the proof (396/-1) in the unprotected
+      header; the detached payload is the Merkle root, authenticated by the
+      signature. ES256 or Ed25519. ``expected[0]`` pins the tree size; the
+      root is proven by the signature.
+
+    Returns True only then.
+    """
+    obj = _loads_cbor(receipt_wire, "receipt")
+    protected, hdr, unprotected, _payload, signature = _parse_sign1(obj, "receipt")
+    if hasattr(unprotected, "get") and HDR_RECEIPTS in unprotected:
+        return _rfc9942_receipt(obj, ts_pub, leaf_h, leaf_index, expected)
+    if HDR_VDS in hdr:
+        return _merkle_receipt(protected, hdr, unprotected, signature,
+                               ts_pub, leaf_h, leaf_index, expected)
+    raise ScittVerificationError(
+        "receipt shape not recognised (neither header 394 nor protected VDS 395)")
 
 
 # --- Transport -----------------------------------------------------------

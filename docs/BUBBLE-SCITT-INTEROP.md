@@ -3,7 +3,9 @@
 Date: 2026-12-08. Status: design analysis + offline client prep landed, plus
 the live SCRAPI adapter (`src/scitt_binding.py` `ScrapiTransport`: transport,
 TS endpoint and auth all operator-supplied, no network inside the library).
-No Transparency Service has been selected and nothing has been registered.
+No Transparency Service has been selected and nothing has been registered;
+a live-interop test against a reference TS (vcon-dev/scittles) now verifies
+end-to-end (§11).
 Grounded in RFC 9943/9942/9995 (all published June 2026, IETF SCITT WG),
 RFC 9162/9052 texts, and Bubble's shipped primitives at HEAD `fac1d57`.
 
@@ -142,11 +144,14 @@ Common: `iss` (non-empty str), `era` (0..MAX_ERA), `ts` (int ≥ 0),
 `chain_context` binding). Statements are COSE_Sign1 (#6.18), Ed25519
 (alg −8), signed over the exact embedded protected-header bytes.
 
-Receipt verification (`verify_receipt`) recomputes everything per RFC 9942
-§4.4: the operator pins `(tree_size, root_hash)`; a proof whose carried
-tree_size or leaf_index differs is stale or misbound and is refused; every
-proof in header 394 must verify. RFC 9162 §2.1.5's worked example pins the
-Merkle machinery (proofs for d0/d3/d4/d6 of a 7-leaf tree checked node-for-node).
+Receipt verification (`verify_receipt`) recomputes everything (RFC 9942 §4.4:
+recompute, never trust carried identifiers) and accepts two shapes: the RFC 9942
+header-394 receipt (Ed25519) and the `draft-ietf-cose-merkle-tree-proofs` receipt
+(VDS (395) in the protected header, proof (396/-1) in the unprotected header,
+detached root authenticated by the signature; ES256 or Ed25519). The operator
+pins `tree_size` (and `root_hash` on the RFC 9942 path); a proof whose carried
+size or index differs is stale or misbound and refused. RFC 9162 §2.1.5's worked
+example pins the Merkle machinery (proofs for d0/d3/d4/d6 of a 7-leaf tree).
 
 ## 10. Questions for the SCITT ecosystem (approach list)
 
@@ -163,6 +168,38 @@ Merkle machinery (proofs for d0/d3/d4/d6 of a 7-leaf tree checked node-for-node)
    registration (the shape F-1's distinct-key quorum anticipates)?
 6. **Time anchoring**: status of Bitcoin-anchored temporal proofs
    (draft-fassbender-scitt-time-anchor) — usable for grace-window disputes?
+
+## 11. Live interop test against a reference TS (2026-12-08)
+
+`vcon-dev/scittles` (a self-hostable SCRAPI TS) was stood up on the gate host
+and a real `register()` call was exercised through `ScrapiTransport`, then the
+returned receipt verified with `verify_receipt`. Three defects surfaced and
+were fixed; the end-to-end path now verifies.
+
+1. **scittles-side dependency pin.** Registration 400'd with
+   `"Bytes cannot be decoded as COSE message"` because scittles resolved
+   `cbor2>=5.6.0` to 6.3.0, which breaks pycose 1.1.0's decoder. Pinning
+   `cbor2<6.0.0` in scittles' requirements (a scittles-side workaround, not
+   our code) let registration succeed. Our COSE_Sign1 wire was valid
+   throughout.
+2. **Our receipt verifier was single-shape and Ed25519-only.** scittles issues
+   the `draft-ietf-cose-merkle-tree-proofs` shape (single COSE_Sign1, VDS (395)
+   in the protected header, proof (396/-1) in the unprotected header, detached
+   Merkle root authenticated by the signature, ES256). `verify_receipt` now
+   dispatches on the shape and accepts ES256 or Ed25519.
+3. **A pre-existing RFC 9052 context bug.** The Sig_structure context was
+   `"Signature"`; RFC 9052 §4.4 requires `"Signature1"` for COSE_Sign1, so
+   every statement and receipt was signed over the wrong context (self-consistent
+   but non-interoperable). Fixed; the receipt signature now verifies against the
+   reference TS.
+
+`verify_receipt` was confirmed against a real scittles receipt (ES256,
+merkle-tree-proofs, tree of 5 entries): the recomputed root matched and the
+signature verified. cbor2 6.x decodes maps as `frozendict`, so header access
+uses `hasattr(..., "get")` rather than `isinstance(..., dict)`.
+
+None of this changed a shred verdict: registration stays async attestation and
+TS unavailability cannot fail an EXECUTE/REFUSE (see §5).
 
 ## Sources
 
