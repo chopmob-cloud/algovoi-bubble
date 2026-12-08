@@ -52,7 +52,7 @@ and are explicitly marked `DOCUMENTED_UNREACHABLE` in `bubble_kat.py`:
 - ML-KEM `encapDecap` both directions — `encapsulate()` takes no arguments in Bubble's API
 
 These are not test failures; they are **honest ceilings** documented in
-`docs/BUBBLE-STATUS.md` §7 and `docs/claims.md` (C12, C24).
+`docs/claims.md` (C12, C24).
 
 ## Reproducibility
 

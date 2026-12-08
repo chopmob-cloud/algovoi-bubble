@@ -90,7 +90,6 @@ CI runs the same suite, demo, conformance and KAT on every push
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
 | [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | 32 attacks, mutation controls, secret sweep |
-| [`docs/BUBBLE-STATUS.md`](docs/BUBBLE-STATUS.md) | current state and known limitations |
 | [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | primitive surface and binding families |
 
 ## Layout

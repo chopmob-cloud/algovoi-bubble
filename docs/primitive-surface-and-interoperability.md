@@ -102,9 +102,9 @@ Provided by `src/falcon_agility.py`. This is an optional extension for teams alr
 
 | Surface | liboqs present | Outcome |
 |---|---|---|
-| `.171` PQC venv (Linux, Python 3.12.3) | Yes — liboqs 0.16.0 | Falcon-512 round-trip OK; pk 897 B, sig 658 B |
+| Lab PQC venv (Linux, Python 3.12.3) | Yes — liboqs 0.16.0 | Falcon-512 round-trip OK; pk 897 B, sig 658 B |
 | Windows (Python 3.12.x) | No | `PrimitiveUnavailable` raised at bind (I10) |
-| Guest VMs 8020 / 8021 | No | `PrimitiveUnavailable` raised at bind (I10) |
+| Guest VMs | No | `PrimitiveUnavailable` raised at bind (I10) |
 | Any surface without liboqs | No | `PrimitiveUnavailable` raised at bind (I10) |
 
 The I10 refusal on surfaces without liboqs is **correct behaviour**, not a defect.
@@ -122,7 +122,7 @@ cmake --install liboqs/build --prefix /home/bubble/_oqs
 
 # Install oqs-python loader
 pip install oqs --index-url https://pypi.org/simple/
-# or use the oqslib PYTHONPATH loader (see /home/bubble/oqslib on .171)
+# or use the oqslib PYTHONPATH loader (see /home/bubble/oqslib)
 ```
 
 Then use `FalconProvider` via:
@@ -220,4 +220,4 @@ XRPL re-verify: POST to `s1.ripple.com:51234` with `method=ledger params=[{ledge
 - No hardware root of trust.
 - No production deployment or live wiring. Stage 4 (live wiring) is on HOLD pending a separate owner-minted approval.
 
-These limits are stated in `docs/BUBBLE-STATUS.md` and `docs/SECURITY-VALIDATION.md`.
+These limits are stated in `docs/SECURITY-VALIDATION.md`.
