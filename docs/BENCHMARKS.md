@@ -167,23 +167,23 @@ PYTHONPATH=src python tools/bench_era_vs_key.py --check evidence/bench-era-vs-ke
 ```
 
 Environment: Python 3.12.3, Linux-6.8.0-149-generic-x86_64, 8 CPUs, `cryptography`
-51.0.1, tree `5f960a5`. Single-host lab measurement; not a production deployment.
+51.0.1, tree `ac091f1`. Single-host lab measurement; not a production deployment.
 
 | measurement | value |
 |---|---|
-| era-key derivation | median 5.095 µs, 176,676.2 ops/s (n=2000) |
-| ratchet step | median 3.305 µs, 275,131.2 ops/s (n=2000) |
-| 200-step ratchet chain | 3.4229 µs/step, scaling ratio 0.672 |
-| seal+open 4 KiB, era path | median 3.491 µs, 274,297.1 ops/s (n=20000) |
-| seal+open 4 KiB, raw static path | median 3.058 µs, 320,974.9 ops/s |
-| binding overhead | 14.16% over raw AES-GCM |
-| AEAD 1 MiB | 11,774.9 MB/s encrypt, 11,804.9 MB/s decrypt (n=200) |
-| rotation | era 3.2955 µs (O(1)) vs static 1.652 ms at k=1000 (O(k)) — ratio 501.2 |
-| shredding | 0.0731 ms, store gone, open refused, 2 receipts, no restore API |
-| cross-chain refusals | 6006/6006 (78×77 matrix, 5.61 ms) |
-| wrong-era refusals | 78/78 |
+| era-key derivation | median 4.991 µs, 195,834.6 ops/s (n=2000) |
+| ratchet step | median 3.246 µs, 297,258.0 ops/s (n=2000) |
+| 200-step ratchet chain | 3.2901 µs/step, scaling ratio 0.659 |
+| seal+open 4 KiB, era path | median 3.546 µs, 275,337.9 ops/s (n=20000) |
+| seal+open 4 KiB, raw static path | median 3.119 µs, 314,417.2 ops/s |
+| binding overhead | 13.69% over raw AES-GCM |
+| AEAD 1 MiB | 11,733.9 MB/s encrypt, 12,004.9 MB/s decrypt (n=200) |
+| rotation | era 3.239 µs (O(1)) vs static 1.727 ms at k=1000 (O(k)) — ratio 533.3 |
+| shredding | 0.1042 ms, store gone, open refused, 2 receipts, no restore API |
+| cross-chain refusals | 13340/13340 (116×115 matrix, 12.29 ms) |
+| wrong-era refusals | 116/116 |
 | guards | 3/3 fired (type coercion, era ceiling, field cap) |
-| keys at rest | 32 B vs 2,558,400 B — ratio 79,950 |
+| keys at rest | 32 B vs 3,804,800 B — ratio 118,900 |
 | blast radius | captured key opens 1 of 1025 eras (0.0976%) |
 | verdict | **PASS**, 7/7 controls fired, bounded |
 

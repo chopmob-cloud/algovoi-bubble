@@ -19,9 +19,9 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 
 | guide | what it covers |
 |---|---|
-| [`examples/README.md`](examples/README.md) | the demo: four testnets, five mainnet chains, all 78 habitats — how to run it, and what it prints |
+| [`examples/README.md`](examples/README.md) | the demo: four testnets, five mainnet chains, all 116 habitats — how to run it, and what it prints |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys, with measured numbers |
-| [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **78 habitats**, and how each one is bound |
+| [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **116 habitats**, and how each one is bound |
 | [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
 | [`docs/CHAIN-CATALOGUE.md`](docs/CHAIN-CATALOGUE.md) | every chain the DeFiLlama source lists, bound or not |
 
@@ -37,10 +37,10 @@ Python 3.12 or later, `cryptography` 50 or later. From a clone, `pip install .` 
 
 The demo seals one message under era keys bound to four testnets: Sepolia, Bitcoin
 testnet3, Solana devnet and Algorand testnet; it then proves the same binding on the
-five largest mainnet chains by TVL and sweeps all **78 habitats** one at a time. It
+five largest mainnet chains by TVL and sweeps all **116 habitats** one at a time. It
 prints the habitat digest, era key, nonce and ciphertext for each chain, the plaintext
 that comes back, and the refusals with both keys side by side and the exception each
-raised. It ends at **136 / 136** and exits non-zero if any expected refusal does not fire.
+raised. It ends at **174 / 174** and exits non-zero if any expected refusal does not fire.
 
 The 92-second explainer is at
 [chopmob-cloud.github.io/algovoi-bubble](https://chopmob-cloud.github.io/algovoi-bubble/).
@@ -52,14 +52,14 @@ Measured in a clean room on VM2 (`python:3.12-slim`, Python 3.12.16, `cryptograp
 [`evidence/cleanroom-public-20261207.txt`](evidence/cleanroom-public-20261207.txt).
 
 Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) on
-2026-12-08 against tree `5f960a5`; the benchmark evidence is
+2026-12-08 against tree `ac091f1`; the benchmark evidence is
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
 | check | result |
 |---|---|
 | test suite | **397 / 397** |
-| demo (testnets + mainnet + 78-habitat sweep) | **136 / 136** |
+| demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
 | mutation | **12 / 13 killed**, one documented survivor |
@@ -86,7 +86,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 |---|---|
 | [`docs/claims.md`](docs/claims.md) | the claims register: each claim, the test behind it, what it does not cover |
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
-| [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 78 habitats, and how each one is bound |
+| [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
 | [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | 32 attacks, mutation controls, secret sweep |
