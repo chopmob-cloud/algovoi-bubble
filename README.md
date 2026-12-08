@@ -22,6 +22,7 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 | [`examples/README.md`](examples/README.md) | the four-testnet demo: how to run it, and what it prints |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **78 habitats**, and how each one is bound |
 | [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
+| [`docs/CHAIN-CATALOGUE.md`](docs/CHAIN-CATALOGUE.md) | every chain the DeFiLlama source lists, bound or not |
 
 ## Install and run
 

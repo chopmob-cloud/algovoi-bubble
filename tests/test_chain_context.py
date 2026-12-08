@@ -457,6 +457,12 @@ class TestCoverageRanking(unittest.TestCase):
         self.assertEqual(proc.returncode, 0,
                          msg=f"chain tables are stale, run tools/gen_chain_table.py\n"
                              f"{proc.stdout}{proc.stderr}")
+        proc = subprocess.run(
+            [sys.executable, str(root / "tools" / "gen_chain_catalogue.py"), "--check"],
+            cwd=str(root), env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0,
+                         msg=f"chain catalogue is stale, run tools/gen_chain_catalogue.py\n"
+                             f"{proc.stdout}{proc.stderr}")
 
 
 class TestSecp256k1Suites(unittest.TestCase):
