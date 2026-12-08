@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 94 |
+| chains Bubble binds | 95 |
 | of those, name-only (not genesis-bound) | 22 |
 | habitats the source does not list | 1 |
 
@@ -114,7 +114,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 85 | MegaETH | $8.0m | `megaeth` | EIP-155 chain id |
 | 86 | XDC | $7.5m | not bound | |
 | 87 | ZIGChain | $7.2m | not bound | |
-| 88 | Ronin | $7.0m | not bound | |
+| 88 | Ronin | $7.0m | `ronin` | EIP-155 chain id |
 | 89 | Bifrost | $6.9m | not bound | |
 | 90 | Conflux | $6.7m | not bound | |
 | 91 | Osmosis | $5.5m | `osmosis` | canonical name only (not genesis-bound) |
