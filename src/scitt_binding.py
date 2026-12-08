@@ -31,7 +31,6 @@ implementations must be validated against a reference implementation
 before any live registration (open question for the SCITT ecosystem).
 """
 import hashlib
-import json
 import time
 
 import cbor2
@@ -463,14 +462,15 @@ class ScrapiTransport:
     backs it with urllib, requests, httpx or a test double.
 
     Registration is synchronous (201 with the receipt) or asynchronous
-    (202 with an operation Location, polled until it succeeds) per
-    draft-ietf-scitt-scrapi-11. A network failure raises
+    (202 with a receipt-resource Location, polled until the receipt is
+    ready) per draft-ietf-scitt-scrapi-11. A network failure raises
     ``TransportUnavailable`` so a ``QueuedTransport`` in front of this one
     buffers the statement instead of changing a shred verdict.
 
-    Wire-format caveat (inherited from the module): the async operation
-    shape and the receipt media type are implemented per the draft but have
-    not been exercised against a reference TS implementation.
+    Wire-format caveat (inherited from the module): the async receipt
+    polling (202, then poll the receipt resource for 200/204/404, per
+    draft sections 2.3-2.4) is implemented per the draft but has not been
+    exercised against a live TS implementation.
     """
 
     def __init__(self, base_url, http, *, token=None, poll_interval=1.0,
@@ -524,52 +524,37 @@ class ScrapiTransport:
                 return body
             loc = headers.get("location")
             if loc:
-                return self._get_receipt(self._resolve(loc))
+                return self._poll_receipt(self._resolve(loc))
             raise ScittVerificationError(
                 "201 without a receipt body or Location header")
         if status == 202:
             loc = headers.get("location")
             if not loc:
                 raise ScittVerificationError(
-                    "SCRAPI 202 Accepted without a Location header")
-            return self._poll(self._resolve(loc))
+                    "202 Accepted without a Location header")
+            return self._poll_receipt(self._resolve(loc))
         raise RegistrationRejected(
             f"TS refused registration: HTTP {status} {body[:200]!r}")
 
-    def _poll(self, op_url):
+    def _poll_receipt(self, url):
         for _ in range(self._max_attempts):
             status, headers, body = self._request(
-                "GET", op_url,
-                headers=self._auth_headers({"Accept": "application/json"}))
-            if status in (301, 302, 303, 307, 308):
-                loc = headers.get("location")
-                if loc:
-                    op_url = self._resolve(loc)
-                    continue
-            if status != 200:
-                raise RegistrationRejected(f"operation poll HTTP {status}")
-            try:
-                op = json.loads(body)
-            except Exception as exc:
-                raise ScittVerificationError(
-                    f"operation body is not JSON ({exc})") from None
-            state = op.get("status")
-            if state == "succeeded":
-                entry = op.get("entry_id")
-                if entry is None:
-                    raise ScittVerificationError(
-                        "operation succeeded without an entry_id")
-                return self._get_receipt(self._resolve(f"/entries/{entry}"))
-            if state == "failed":
+                "GET", url, headers=self._auth_headers())
+            if status == 200:
+                return body
+            if status == 204:
+                retry = headers.get("retry-after")
+                if retry is not None:
+                    try:
+                        time.sleep(float(retry))
+                        continue
+                    except (TypeError, ValueError):
+                        pass
+                time.sleep(self._poll_interval)
+                continue
+            if status == 404:
                 raise RegistrationRejected(
-                    f"operation failed: {op.get('error', {})!r}")
-            time.sleep(self._poll_interval)
+                    "registration failed: no receipt produced (404)")
+            raise RegistrationRejected(f"receipt poll HTTP {status}")
         raise TransportUnavailable(
-            f"operation did not complete within {self._max_attempts} polls")
-
-    def _get_receipt(self, url):
-        status, _headers, body = self._request(
-            "GET", url, headers=self._auth_headers())
-        if status != 200:
-            raise RegistrationRejected(f"receipt fetch HTTP {status}")
-        return body
+            f"receipt not ready within {self._max_attempts} polls")

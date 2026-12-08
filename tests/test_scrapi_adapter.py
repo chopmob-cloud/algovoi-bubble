@@ -9,12 +9,16 @@ behaviour the adapter *will* exhibit when it is.
 """
 import unittest
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from scitt_binding import (
     QueuedTransport,
     RegistrationRejected,
     ScittVerificationError,
     ScrapiTransport,
     TransportUnavailable,
+    make_statement,
+    register,
 )
 
 
@@ -44,20 +48,18 @@ class TestScrapiTransport(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer tok")
         self.assertEqual(headers["Content-Type"], "application/cose")
 
-    def test_async_registration_polls_operation_and_fetches_receipt(self):
+    def test_async_registration_polls_receipt_resource(self):
         http = ScriptedHttp([
-            (202, {"location": "/operations/op1"}, b""),
-            (200, {"content-type": "application/json"}, b'{"status":"running"}'),
-            (200, {"content-type": "application/json"},
-             b'{"status":"succeeded","entry_id":"e1"}'),
+            (202, {"location": "/entries/e1"}, b""),
+            (204, {"retry-after": "0"}, b""),
             (200, {"content-type": "application/cose"}, b"receipt-bytes"),
         ])
         t = ScrapiTransport("https://ts.example", http,
                             poll_interval=0, max_attempts=10)
         self.assertEqual(t.submit(b"stmt"), b"receipt-bytes")
-        self.assertEqual([c[0] for c in http.calls], ["POST", "GET", "GET", "GET"])
-        self.assertEqual(http.calls[1][1], "https://ts.example/operations/op1")
-        self.assertEqual(http.calls[3][1], "https://ts.example/entries/e1")
+        self.assertEqual([c[0] for c in http.calls], ["POST", "GET", "GET"])
+        self.assertEqual(http.calls[1][1], "https://ts.example/entries/e1")
+        self.assertEqual(http.calls[2][1], "https://ts.example/entries/e1")
 
     def test_network_error_raises_transport_unavailable(self):
         def boom(method, url, *, headers, body=b"", timeout=None):
@@ -94,13 +96,22 @@ class TestScrapiTransport(unittest.TestCase):
         with self.assertRaises(ScittVerificationError):
             t.submit(b"stmt")
 
-    def test_operation_timeout_raises_transport_unavailable(self):
+    def test_poll_timeout_raises_transport_unavailable(self):
         http = ScriptedHttp(
-            [(202, {"location": "/operations/op1"}, b"")]
-            + [(200, {}, b'{"status":"running"}')] * 5)
+            [(202, {"location": "/entries/e1"}, b"")]
+            + [(204, {}, b"")] * 5)
         t = ScrapiTransport("https://ts.example", http,
                             poll_interval=0, max_attempts=3)
         with self.assertRaises(TransportUnavailable):
+            t.submit(b"stmt")
+
+    def test_poll_404_raises_registration_rejected(self):
+        http = ScriptedHttp([
+            (202, {"location": "/entries/e1"}, b""),
+            (404, {}, b""),
+        ])
+        t = ScrapiTransport("https://ts.example", http, poll_interval=0)
+        with self.assertRaises(RegistrationRejected):
             t.submit(b"stmt")
 
     def test_queued_transport_buffers_on_unavailable(self):
@@ -118,12 +129,20 @@ class TestScrapiTransport(unittest.TestCase):
         with self.assertRaises(ValueError):
             ScrapiTransport("https://ts.example", None)
 
-    def test_full_round_trip_through_register(self):
-        # register() -> ScrapiTransport returns the receipt it was handed.
-        receipt = b"receipt"
-        http = ScriptedHttp([(201, {}, receipt)])
+    def test_register_integration_returns_receipt(self):
+        # register() signs a statement and submits the COSE_Sign1 wire to the
+        # transport, which returns the receipt it was handed.
+        priv = Ed25519PrivateKey.generate()
+        stmt = make_statement("checkpoint", iss="urn:bubble:issuer", era=1,
+                              ts=1700000000, suite_id="urn:bubble:suite",
+                              era_head_digest="a" * 64, chain_len=1)
+        http = ScriptedHttp([(201, {}, b"receipt")])
         t = ScrapiTransport("https://ts.example", http)
-        self.assertEqual(t.submit(b"any-wire"), receipt)
+        self.assertEqual(register(priv, stmt, "kid", t), b"receipt")
+        method, url, _headers, body, _timeout = http.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertEqual(url, "https://ts.example/entries")
+        self.assertEqual(body[0], 0xD2)  # CBOR tag 18 = COSE_Sign1
 
 
 if __name__ == "__main__":
