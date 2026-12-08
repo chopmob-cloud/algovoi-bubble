@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 98 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 48 retained habitats: VOI, the Bitcoin-family
+Coverage: 99 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 49 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "fluent": (25363, None),  # added 2026-12-08, expansion unit 20
     "citrea": (4114, None),  # added 2026-12-08, expansion unit 18
     "ronin": (2020, None),  # added 2026-12-08, expansion unit 17
     "flow": (747, None),  # added 2026-12-08, expansion unit 16
@@ -488,6 +489,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+FLUENT_HABITAT: bytes = make_habitat_digest_evm(25363, "fluent")
 BIFROSTNETWORK_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["bifrostnetwork"])
 CITREA_HABITAT: bytes = make_habitat_digest_evm(4114, "citrea")
 RONIN_HABITAT: bytes = make_habitat_digest_evm(2020, "ronin")
@@ -514,6 +516,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "fluent": FLUENT_HABITAT,
     "bifrostnetwork": BIFROSTNETWORK_MAINNET_HABITAT,
     "citrea": CITREA_HABITAT,
     "ronin": RONIN_HABITAT,

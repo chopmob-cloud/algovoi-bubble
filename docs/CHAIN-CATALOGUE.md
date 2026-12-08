@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 97 |
+| chains Bubble binds | 98 |
 | of those, name-only (not genesis-bound) | 23 |
 | habitats the source does not list | 1 |
 
@@ -99,7 +99,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 70 | Filecoin | $13.3m | not bound | |
 | 71 | Elrond | $12.9m | `multiversx` | canonical name only (not genesis-bound) |
 | 72 | Strato | $12.8m | not bound | |
-| 73 | Fluent | $12.5m | not bound | |
+| 73 | Fluent | $12.5m | `fluent` | EIP-155 chain id |
 | 74 | Citrea | $11.8m | `citrea` | EIP-155 chain id |
 | 75 | Flow | $11.8m | `flow` | EIP-155 chain id |
 | 76 | Chainflip | $11.2m | `chainflip` | canonical name only (not genesis-bound) |
