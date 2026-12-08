@@ -11,7 +11,7 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository is the reference implementation and its proof: 19 modules, 464 tests,
+This repository is the reference implementation and its proof: 19 modules, 474 tests,
 frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
 evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 
@@ -56,13 +56,13 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-proven on 2026-12-08 at commit `45623d5` (tree `6a995de6`); the table figures below
+Re-proven on 2026-12-08 at commit `48b099a` (tree `0ff4848d`); the table figures below
 are read from that gate.
 
 | check | result |
 |---|---|
-| test suite | **464 / 464** |
-| SCITT adapter | live registration + ES256 and Ed25519 receipt verification proven against vcon-dev/scittles (SCRAPI-11) |
+| test suite | **474 / 474** |
+| SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11) |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
@@ -102,7 +102,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
-| `tests/` | 28 modules, 464 tests |
+| `tests/` | 28 modules, 474 tests |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |

@@ -4,8 +4,9 @@ Date: 2026-12-08. Status: design analysis + offline client prep landed, plus
 the live SCRAPI adapter (`src/scitt_binding.py` `ScrapiTransport`: transport,
 TS endpoint and auth all operator-supplied, no network inside the library).
 No Transparency Service has been selected and nothing has been registered;
-a live-interop test against a reference TS (vcon-dev/scittles) now verifies
-end-to-end (§11).
+a live-interop test against a reference TS (vcon-dev/scittles) verified
+the merkle-tree-proofs shape (§11), and sebbi.pro was confirmed live for
+the MMR profile path (§12).
 Grounded in RFC 9943/9942/9995 (all published June 2026, IETF SCITT WG),
 RFC 9162/9052 texts, and Bubble's shipped primitives at HEAD `fac1d57`.
 
@@ -200,6 +201,41 @@ uses `hasattr(..., "get")` rather than `isinstance(..., dict)`.
 
 None of this changed a shred verdict: registration stays async attestation and
 TS unavailability cannot fail an EXECUTE/REFUSE (see §5).
+
+## 12. Live interop test against sebbi.pro (2026-12-08)
+
+sebbi.pro is a public SCRAPI-11 Transparency Service (Justin Dobson,
+sebbi.pro) confirmed live 2026-12-08. It issues MMR receipts
+(draft-ietf-scitt-receipts-mmr-profile-01, VDS=3), signs them with
+Ed25519, and accepts Ed25519-signed statements. Anonymous registration
+is rate-limited at 30 per minute per IP; a bearer token raises that
+to 600.
+
+A registration and full offline MMR receipt verification was run from
+VM2 (the gate host) against sebbi.pro:
+
+- Statement submitted: `POST /entries`, `application/cose`, anonymous
+- HTTP 201 with receipt in body (synchronous)
+- Receipt: 156 bytes, VDS=3, alg=-8 (Ed25519), index 10443, path_len=0
+- MMR peak recomputed from the inclusion path (empty: single peak,
+  the leaf is the peak); TS signature verified offline against the key
+  from `/.well-known/scitt-keys`
+- `verify_receipt` returned True
+- Pinned as `test_sebbi_pro_known_answer` in `tests/test_scitt_binding.py`
+
+One open question for the TS operator: does sebbi.pro compute the
+entry_digest as sha256 of the statement bytes as submitted (including
+any non-empty unprotected map), or does it normalise by replacing the
+unprotected map with `{}` first? The reference client uses an empty
+unprotected map; Bubble statements that carry a KID would need the
+normalised form to produce the same digest. The e2e test above used an
+empty unprotected map and verified correctly.
+
+sebbi.pro's registration policy requires the signing key to be included
+in the CWT claims (protected header 15, claim 8) as a COSE_Key, or as
+an x5chain (header 33). Bubble's `sign_statement` does not include CWT
+claims; callers targeting sebbi.pro must build the statement protected
+header to match the policy.
 
 ## Sources
 

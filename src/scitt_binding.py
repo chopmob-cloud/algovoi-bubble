@@ -54,6 +54,7 @@ HDR_RECEIPTS = 394
 HDR_VDS = 395
 HDR_VDP = 396
 VDS_RFC9162_SHA256 = 1
+VDS_MMR = 3
 VDP_INCLUSION = -1
 
 KINDS = ("destroy", "verdict", "disclosure", "checkpoint", "merge")
@@ -424,6 +425,105 @@ def _inclusion_proofs(inner, ts_pub):
     return out
 
 
+# --- MMR receipt (draft-ietf-scitt-receipts-mmr-profile-01) --------------
+
+def _mmr_ih(i):
+    """Height of leaf i in the MMR (from the reference client verbatim)."""
+    pos = i + 1
+    while pos != (1 << pos.bit_length()) - 1:
+        pos = pos - (1 << (pos.bit_length() - 1)) + 1
+    return pos.bit_length() - 1
+
+
+def _mmr_hp(pos, a, b):
+    """Position-aware MMR node hash: sha256(pos || a || b)."""
+    return hashlib.sha256(pos.to_bytes(8, "big") + a + b).digest()
+
+
+def _mmr_included_root(i, node, path):
+    """Walk an MMR inclusion path to the peak (from the reference client verbatim)."""
+    g = _mmr_ih(i)
+    for s in path:
+        if _mmr_ih(i + 1) > g:
+            i += 1
+            node = _mmr_hp(i + 1, s, node)
+        else:
+            i += 2 << g
+            node = _mmr_hp(i + 1, node, s)
+        g += 1
+    return node
+
+
+def mmr_leaf_hash(index, entry_digest, ts=b""):
+    """MMR leaf hash per draft-ietf-scitt-receipts-mmr-profile-01.
+
+    ``H(0x00 || (index+1) || H(ts) || entry_digest)``
+
+    ``entry_digest`` is sha256 of the statement bytes as registered with the
+    TS. The reference implementation (sebbi.pro) normalises by computing
+    sha256 over the COSE_Sign1 with an **empty unprotected map** (tag 18 is
+    kept, the unprotected map is replaced with ``{}``). Callers that submit
+    statements with a non-empty unprotected header (e.g. a KID) must supply
+    the digest of the normalised form rather than the submitted bytes; consult
+    your TS's documentation to confirm the normalisation rule.
+
+    ``ts`` is the per-entry timestamp bytes carried in the proof; pass ``b""``
+    when the proof entry has only two elements (index + path).
+    """
+    pos = (index + 1).to_bytes(8, "big")
+    return hashlib.sha256(b"\x00" + pos + hashlib.sha256(ts).digest()
+                          + entry_digest).digest()
+
+
+def _mmr_receipt(protected, hdr, unprotected, signature, ts_pub, leaf_h,
+                 leaf_index, expected):
+    """Verify an MMR receipt (draft-ietf-scitt-receipts-mmr-profile-01).
+
+    Shape: single COSE_Sign1, VDS=3 in protected header, proof (396/-1) in
+    unprotected header as CBOR-encoded ``[index, path]`` or
+    ``[index, path, ts]``. The detached payload is the MMR peak authenticated
+    by the signature: the verifier walks the inclusion path to the peak and
+    checks the TS signature over that peak, so a tampered proof, index or ts
+    produces a different peak and breaks the signature (fail closed).
+
+    ``expected[0]`` pins the expected log index; a receipt whose carried index
+    differs is stale or misbound and refused. ``expected[1]`` is ignored; the
+    root is proven by the TS signature.
+    """
+    exp_index = expected[0]
+    if hdr.get(HDR_VDS) != VDS_MMR:
+        raise ScittVerificationError("receipt VDS is not MMR (395: 3)")
+    alg = hdr.get(HDR_ALG)
+    proofs_map = unprotected.get(HDR_VDP) if hasattr(unprotected, "get") else None
+    if not hasattr(proofs_map, "get"):
+        raise ScittVerificationError("MMR receipt has no VDP map (header 396)")
+    proofs = proofs_map.get(VDP_INCLUSION)
+    if not isinstance(proofs, (list, tuple)) or not proofs:
+        raise ScittVerificationError("MMR receipt has no inclusion proofs (vdp -1)")
+    peaks = []
+    for p in proofs:
+        if not isinstance(p, bytes):
+            raise ScittVerificationError(
+                "MMR inclusion proof must be bstr .cbor content")
+        content = _loads_cbor(p, "MMR inclusion proof")
+        if not isinstance(content, (list, tuple)) or len(content) < 2:
+            raise ScittVerificationError("malformed MMR inclusion-proof content")
+        index = content[0]
+        path = content[1]
+        if (isinstance(index, bool) or not isinstance(index, int)
+                or not isinstance(path, (list, tuple))
+                or not all(isinstance(h, bytes) for h in path)):
+            raise ScittVerificationError("malformed MMR inclusion-proof fields")
+        if index != exp_index:
+            return False  # stale or misbound
+        peaks.append(_mmr_included_root(index, leaf_h, path))
+    if len(set(peaks)) != 1:
+        raise ScittVerificationError(
+            "MMR receipt proofs recompute to different peaks")
+    _verify_sig_alg(ts_pub, alg, signature, protected, peaks[0], "MMR receipt")
+    return True
+
+
 def _rfc9942_receipt(obj, ts_pub, leaf_h, leaf_index, expected):
     """Verify an RFC 9942 receipt: an outer Sign1 signed by the TS carries
     inner receipts (header 394), each with VDS/VDP inclusion proofs. Ed25519."""
@@ -512,6 +612,10 @@ def verify_receipt(receipt_wire, ts_pub, leaf_h, leaf_index, expected):
     if hasattr(unprotected, "get") and HDR_RECEIPTS in unprotected:
         return _rfc9942_receipt(obj, ts_pub, leaf_h, leaf_index, expected)
     if HDR_VDS in hdr:
+        vds = hdr.get(HDR_VDS)
+        if vds == VDS_MMR:
+            return _mmr_receipt(protected, hdr, unprotected, signature,
+                                ts_pub, leaf_h, leaf_index, expected)
         return _merkle_receipt(protected, hdr, unprotected, signature,
                                ts_pub, leaf_h, leaf_index, expected)
     raise ScittVerificationError(

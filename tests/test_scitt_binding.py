@@ -380,6 +380,146 @@ class StatementBinding(unittest.TestCase):
             sb.payload_bytes(b"\xff" * 8)
 
 
+class MmrReceiptVerification(unittest.TestCase):
+    """MMR receipt shape (draft-ietf-scitt-receipts-mmr-profile-01).
+
+    Single COSE_Sign1, VDS=3 in protected header, proof (396/-1) in
+    unprotected header as CBOR [index, path] or [index, path, ts].
+    Detached payload is the MMR peak authenticated by the TS signature.
+    Algorithms exercised: Ed25519 and ES256.
+    """
+
+    def setUp(self):
+        self.ed_priv, self.ed_pub = _keypair()
+        self.ec_priv = ec.generate_private_key(ec.SECP256R1())
+        self.ec_pub  = self.ec_priv.public_key()
+        # Three-leaf MMR: index 0, 1, 2.
+        # Leaf hashes use mmr_leaf_hash.
+        digest0 = hashlib.sha256(b"entry-0").digest()
+        digest1 = hashlib.sha256(b"entry-1").digest()
+        digest2 = hashlib.sha256(b"entry-2").digest()
+        self.lh0 = sb.mmr_leaf_hash(0, digest0)
+        self.lh1 = sb.mmr_leaf_hash(1, digest1)
+        self.lh2 = sb.mmr_leaf_hash(2, digest2)
+        # MMR peaks for a 3-leaf log:
+        # peak at pos=2: hp(2, lh0, lh1); index 2 has path=[peak01]
+        self.peak01 = sb._mmr_hp(2, self.lh0, self.lh1)
+        # For index 2 the path is empty (single peak, promoted)
+        self.peak2  = self.lh2
+
+    def _wire(self, priv, *, alg, index, path, leaf_h, ts=b""):
+        prot = cbor2.dumps({1: alg, sb.HDR_VDS: 3})
+        proof_bytes = cbor2.dumps([index, path] if not ts else [index, path, ts])
+        uhdr = {396: {-1: [proof_bytes]}}
+        peak = sb._mmr_included_root(index, leaf_h, path)
+        if alg == -8:
+            sig = priv.sign(sb._sig_structure(prot, peak))
+        else:
+            der = priv.sign(sb._sig_structure(prot, peak), ec.ECDSA(hashes.SHA256()))
+            r, s = decode_dss_signature(der)
+            sig = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+        return cbor2.dumps(cbor2.CBORTag(18, [prot, uhdr, None, sig]))
+
+    # --- positive cases ---
+
+    def test_ed25519_index2_empty_path_verifies(self):
+        wire = self._wire(self.ed_priv, alg=-8, index=2, path=[], leaf_h=self.lh2)
+        self.assertTrue(sb.verify_receipt(wire, self.ed_pub, self.lh2, 2, (2, b"")))
+
+    def test_ed25519_index1_with_path_verifies(self):
+        # index 1, path=[lh0] (sibling needed to reach peak01)
+        path = [self.lh0]
+        wire = self._wire(self.ed_priv, alg=-8, index=1, path=path, leaf_h=self.lh1)
+        self.assertTrue(sb.verify_receipt(wire, self.ed_pub, self.lh1, 1, (1, b"")))
+
+    def test_es256_verifies(self):
+        wire = self._wire(self.ec_priv, alg=-7, index=2, path=[], leaf_h=self.lh2)
+        self.assertTrue(sb.verify_receipt(wire, self.ec_pub, self.lh2, 2, (2, b"")))
+
+    def test_ts_field_accepted(self):
+        ts_data = b"2026-12-08T22:00:00Z"
+        digest = hashlib.sha256(b"entry-ts").digest()
+        leaf   = sb.mmr_leaf_hash(5, digest, ts_data)
+        wire   = self._wire(self.ed_priv, alg=-8, index=5, path=[], leaf_h=leaf,
+                            ts=ts_data)
+        self.assertTrue(sb.verify_receipt(wire, self.ed_pub, leaf, 5, (5, b"")))
+
+    # --- negative cases ---
+
+    def test_wrong_ts_key_fails(self):
+        wire = self._wire(self.ed_priv, alg=-8, index=2, path=[], leaf_h=self.lh2)
+        _, other = _keypair()
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(wire, other, self.lh2, 2, (2, b""))
+
+    def test_wrong_index_refused(self):
+        wire = self._wire(self.ed_priv, alg=-8, index=2, path=[], leaf_h=self.lh2)
+        self.assertFalse(sb.verify_receipt(wire, self.ed_pub, self.lh2, 99, (99, b"")))
+
+    def test_tampered_path_fails(self):
+        # Sign over the real peak for index 1, but embed a wrong path in
+        # the proof. The verifier computes a different peak from the wrong
+        # path; the signature (over the real peak) then fails to verify.
+        real_path = [self.lh0]
+        prot = cbor2.dumps({1: -8, sb.HDR_VDS: 3})
+        real_peak = sb._mmr_included_root(1, self.lh1, real_path)
+        sig = self.ed_priv.sign(sb._sig_structure(prot, real_peak))
+        wrong_proof = cbor2.dumps([1, [hashlib.sha256(b"tamper").digest()]])
+        wire = cbor2.dumps(cbor2.CBORTag(18, [prot, {396: {-1: [wrong_proof]}}, None, sig]))
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(wire, self.ed_pub, self.lh1, 1, (1, b""))
+
+    def test_tampered_leaf_fails(self):
+        wire = self._wire(self.ed_priv, alg=-8, index=2, path=[], leaf_h=self.lh2)
+        wrong_leaf = hashlib.sha256(b"not-the-leaf").digest()
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(wire, self.ed_pub, wrong_leaf, 2, (2, b""))
+
+    def test_wrong_vds_not_dispatched_to_mmr(self):
+        # VDS=1 (RFC9162) with no proof in unprotected -> should raise, not
+        # silently dispatch to MMR
+        prot = cbor2.dumps({1: -8, sb.HDR_VDS: 1})
+        sig  = self.ed_priv.sign(sb._sig_structure(prot, None))
+        wire = cbor2.dumps(cbor2.CBORTag(18, [prot, {sb.HDR_VDP: {-1: []}}, None, sig]))
+        with self.assertRaises(sb.ScittVerificationError):
+            sb.verify_receipt(wire, self.ed_pub, self.lh2, 2, (2, b""))
+
+    def test_sebbi_pro_known_answer(self):
+        """Pinned sebbi.pro receipt (2026-12-08, index 10443, path_len=0).
+
+        Statement and receipt captured from a live anonymous registration.
+        The TS signature (not the issuer signature) is verified here: the
+        KID in the receipt is an opaque sebbi.pro-chosen identifier (RFC 9679
+        thumbprint); ts_pub_hex below is the raw 32-byte Ed25519 public key
+        bytes of the sebbi.pro signing key retrieved from
+        /.well-known/scitt-keys by matching that KID. The subject "fixture"
+        in the receipt's CWT claims is the subject we included in the
+        statement; sebbi.pro mirrors it. This test is not a round-trip
+        through our own signing code: the TS signature over the MMR peak is
+        independently produced by sebbi.pro.
+        """
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PublicKey as _Pub,
+        )
+        receipt_hex = (
+            "d2845848a4012704582015b4425a6de008466d7ea8286d9c3b6173756130a7c823"
+            "dea1553388e1d3e97c0fa2017168747470733a2f2f73656262692e70726f026766"
+            "6978747572651901"
+            "8b03a119018ca1208145821928cb80f658403c1badc14d528"
+            "d9e7d550a4b7f46c2f4555d0a9796a3bb6f55366044c347456e3e21ccea72f6547"
+            "6696163eff4f56731deb763f280dd17e8b71af62ca15a1e0d"
+        ).replace(" ", "")
+        receipt_bytes = bytes.fromhex(receipt_hex)
+        ts_pub_hex = "f8f3fbc3ec304d7c79a510b2f469d9996b4c56be4be65bbd726742dfd22eed49"
+        entry_digest_hex = "e88e1561ea7db9de61c06473dc9be59c03caf552bb5dcdcce46b9a0eab37751f"
+        index = 10443
+        ts_pub = _Pub.from_public_bytes(bytes.fromhex(ts_pub_hex))
+        entry_digest = bytes.fromhex(entry_digest_hex)
+        leaf_h = sb.mmr_leaf_hash(index, entry_digest)
+        ok = sb.verify_receipt(receipt_bytes, ts_pub, leaf_h, index, (index, b""))
+        self.assertTrue(ok, "sebbi.pro KAT: receipt did not verify")
+
+
 class MerkleReceiptVerification(unittest.TestCase):
     """The merkle-tree-proofs receipt shape (draft-ietf-cose-merkle-tree-proofs,
     as issued by the reference TS scittles): single Sign1, VDS in protected,
