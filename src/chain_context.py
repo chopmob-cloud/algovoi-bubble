@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 97 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 47 retained habitats: VOI, the Bitcoin-family
+Coverage: 98 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 48 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -267,6 +267,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "bifrostnetwork": "bifrostnetwork:mainnet",  # added 2026-12-08, expansion unit 19
     "multiversx": "multiversx:mainnet",  # added 2026-12-08, expansion unit 13
     "chainflip": "chainflip:mainnet",  # added 2026-12-08, expansion unit 9
     "elysium": "elysium:mainnet",  # added 2026-12-08, expansion unit 8
@@ -487,6 +488,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+BIFROSTNETWORK_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["bifrostnetwork"])
 CITREA_HABITAT: bytes = make_habitat_digest_evm(4114, "citrea")
 RONIN_HABITAT: bytes = make_habitat_digest_evm(2020, "ronin")
 FLOW_HABITAT: bytes = make_habitat_digest_evm(747, "flow")
@@ -512,6 +514,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "bifrostnetwork": BIFROSTNETWORK_MAINNET_HABITAT,
     "citrea": CITREA_HABITAT,
     "ronin": RONIN_HABITAT,
     "flow": FLOW_HABITAT,
