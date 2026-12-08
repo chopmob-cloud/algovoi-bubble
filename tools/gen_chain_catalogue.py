@@ -48,6 +48,7 @@ ALIASES = {
     "elysium": "Elysium Kinetiq",
     "multiversx": "Elrond",  # expansion unit 13
     "fuelignition": "Fuel",  # expansion unit 25
+    "wemix30": "WEMIX",  # expansion unit 36
 }
 
 KIND_LABEL = {

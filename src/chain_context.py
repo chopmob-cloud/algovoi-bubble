@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 114 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 64 retained habitats: VOI, the Bitcoin-family
+Coverage: 115 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 65 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -273,6 +273,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "wemix30": "wemix30:mainnet",  # added 2026-12-08, expansion unit 36
     "aleo": "aleo:mainnet",  # added 2026-12-08, expansion unit 35
     "zigchain": "zigchain:mainnet",  # added 2026-12-08, expansion unit 33
     "initia": "initia:mainnet",  # added 2026-12-08, expansion unit 31
@@ -504,6 +505,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+WEMIX30_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["wemix30"])
 ALEO_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["aleo"])
 SOMNIA_HABITAT: bytes = make_habitat_digest_evm(50321, "somnia")
 ZIGCHAIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["zigchain"])
@@ -546,6 +548,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "wemix30": WEMIX30_MAINNET_HABITAT,
     "aleo": ALEO_MAINNET_HABITAT,
     "somnia": SOMNIA_HABITAT,
     "zigchain": ZIGCHAIN_MAINNET_HABITAT,
