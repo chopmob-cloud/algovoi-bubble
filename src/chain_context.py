@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 109 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 59 retained habitats: VOI, the Bitcoin-family
+Coverage: 110 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 60 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -271,6 +271,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "initia": "initia:mainnet",  # added 2026-12-08, expansion unit 31
     "verus": "verus:mainnet",  # added 2026-12-08, expansion unit 29
     "ontology": "ontology:mainnet",  # added 2026-12-08, expansion unit 27
     "fuelignition": "fuelignition:mainnet",  # added 2026-12-08, expansion unit 25
@@ -499,6 +500,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+INITIA_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["initia"])
 MOVEMENT_HABITAT: bytes = make_habitat_digest_evm(3073, "movement")
 VERUS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["verus"])
 BOB_HABITAT: bytes = make_habitat_digest_evm(60808, "bob")
@@ -536,6 +538,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "initia": INITIA_MAINNET_HABITAT,
     "movement": MOVEMENT_HABITAT,
     "verus": VERUS_MAINNET_HABITAT,
     "bob": BOB_HABITAT,

@@ -45,15 +45,15 @@ class MainnetActTests(unittest.TestCase):
         self.assertEqual(failed, [], f"demo checks failed: {failed}")
 
     def test_check_all_count_is_137(self):
-        self.assertEqual(len(D.check_all()), 167,
-                         "22 testnet + 32 mainnet + 113 sweep = 167")
+        self.assertEqual(len(D.check_all()), 168,
+                         "22 testnet + 32 mainnet + 114 sweep = 168")
 
     def test_demo_main_exits_zero(self):
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             rc = D.main()
         self.assertEqual(rc, 0)
-        self.assertIn("RESULT: 167/167", buf.getvalue())
+        self.assertIn("RESULT: 168/168", buf.getvalue())
 
     def test_mainnet_can_fail(self):
         """Force two mainnet chains to share a habitat: check_all must go red."""

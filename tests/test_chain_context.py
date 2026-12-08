@@ -314,11 +314,11 @@ class TestEVMChainContext(unittest.TestCase):
                                     msg=f"{name_a} and {name_b} habitats must differ")
 
     def test_all_habitats_count(self):
-        """ALL_HABITATS covers the 50 ranked chains plus the 59 extras."""
+        """ALL_HABITATS covers the 50 ranked chains plus the 60 extras."""
         import chain_context as CC
-        self.assertEqual(len(CC.ALL_HABITATS), 109)
+        self.assertEqual(len(CC.ALL_HABITATS), 110)
         self.assertEqual(len(CC.TVL_TOP_50), 50)
-        self.assertEqual(len(CC.EXTRA_HABITATS), 59)
+        self.assertEqual(len(CC.EXTRA_HABITATS), 60)
 
     def test_all_habitats_are_32_bytes(self):
         import chain_context as CC
