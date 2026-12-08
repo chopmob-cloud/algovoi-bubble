@@ -1,0 +1,438 @@
+"""SCITT interop binding for Bubble — prep lane (offline-first).
+
+Grounding (verified against IETF text, 2026-12-08):
+- RFC 9943: SCITT architecture — a single issuer signs a statement, a
+  Transparency Service (TS) checks a registration policy, records it on
+  a linear irrevocable ledger, and issues a receipt.
+- RFC 9942: COSE receipts. A receipt is a COSE_Sign1 (#6.18) whose
+  unprotected header carries parameter 394 ("receipts"): signed VDS
+  proofs (395 = vds, 396 = vdp). Verifiers MUST recompute roots from
+  the proof (RFC 9942 s4.4) — carried identifiers are never trusted.
+- RFC 9162 s2.1: MTH definition (s2.1.1), inclusion-proof generation
+  (s2.1.3.1) and verification (s2.1.3.2) — implemented here verbatim,
+  pinned by the s2.1.5 worked example in tests/test_scitt_binding.py.
+- RFC 9052: COSE_Sign1 structure; Ed25519 is alg -8 with raw 64-byte
+  signatures over Sig_structure ["Signature", body_protected,
+  external_aad (empty), suffix (payload; empty when payload is nil)].
+
+Design boundary (docs/BUBBLE-SCITT-INTEROP.md):
+- The ledger records claims ABOUT erasure, never eras, keys or sealed
+  data.
+- TS unavailability must never change a shred verdict: registration is
+  async attestation; the local quorum stays authoritative. Mirrors the
+  standing rule that judging stays off the request path.
+- No network in this module. Transports are injected; the live SCRAPI
+  adapter is added when the operator selects a Transparency Service.
+
+Wire-format caveat: statements are signed over the exact protected-header
+bytes embedded in the object. Canonical-CBOR interop with third-party TS
+implementations must be validated against a reference implementation
+before any live registration (open question for the SCITT ecosystem).
+"""
+import hashlib
+
+import cbor2
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,  # noqa: F401  (re-exported for callers/tests)
+    Ed25519PublicKey,  # noqa: F401
+)
+
+from era_kdf import MAX_ERA
+
+ALG_ED25519 = -8
+COSE_SIGN1_TAG = 18
+HDR_ALG = 1
+HDR_KID = 4
+HDR_RECEIPTS = 394
+HDR_VDS = 395
+HDR_VDP = 396
+VDS_RFC9162_SHA256 = 1
+VDP_INCLUSION = -1
+
+KINDS = ("destroy", "verdict", "disclosure", "checkpoint", "merge")
+
+_COMMON = ("iss", "era", "ts", "suite_id")
+_REQUIRED = {
+    "destroy": ("canary_ok", "store_gone"),
+    "verdict": ("verdict", "reasons", "signal_count", "distinct_key_count",
+                "quorum_min"),
+    "disclosure": ("break_kind", "exposed_eras", "chain_head"),
+    "checkpoint": ("era_head_digest", "chain_len"),
+    "merge": ("lineage_digest", "index_digest", "clash_resolution"),
+}
+_DIGEST_FIELDS = {
+    "disclosure": ("chain_head",),
+    "checkpoint": ("era_head_digest",),
+    "merge": ("lineage_digest", "index_digest"),
+}
+_VERDICTS = ("EXECUTE", "REFUSE", "LEDGER_FAIL")
+
+
+class ScittError(Exception):
+    """Base class for SCITT binding errors."""
+
+
+class ScittSchemaError(ScittError):
+    """A statement failed fail-closed schema validation."""
+
+
+class ScittVerificationError(ScittError):
+    """A signature or proof did not verify, or structure was malformed."""
+
+
+class TransportUnavailable(ScittError):
+    """Raised by a transport when the TS cannot be reached."""
+
+
+class QueueFull(ScittError):
+    """Raised instead of silently dropping statements when the queue is
+    at its limit. Fail loud, never drop: an erasure attestation that
+    vanishes quietly is worse than one that is late."""
+
+
+def _is_digest(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(c in "0123456789abcdef" for c in value))
+
+
+def _require_bool(value, field):
+    if type(value) is not bool:
+        raise ScittSchemaError(f"{field} must be a bool, got {type(value).__name__}")
+
+
+def _require_int(value, field, minimum=0):
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ScittSchemaError(f"{field} must be an int >= {minimum}")
+
+
+def _require_text(value, field):
+    if not isinstance(value, str) or not value:
+        raise ScittSchemaError(f"{field} must be a non-empty string")
+
+
+def make_statement(kind, *, iss, era, ts, suite_id, habitat=None, **extra):
+    """Build and validate a statement payload (fail-closed).
+
+    Every field is validated here so that a malformed statement can never
+    reach a signature. Unknown kwargs are rejected: a typo'd optional
+    field must fail loudly, not vanish.
+    """
+    if kind not in KINDS:
+        raise ScittSchemaError(f"unknown statement kind {kind!r}; expected one of {KINDS}")
+    known = set(_REQUIRED[kind]) | {"habitat"}
+    unexpected = set(extra) - known
+    if unexpected:
+        raise ScittSchemaError(f"unexpected fields for {kind!r}: {sorted(unexpected)}")
+    _require_text(iss, "iss")
+    _require_int(era, "era")
+    if era > MAX_ERA:
+        raise ScittSchemaError(f"era {era} exceeds MAX_ERA {MAX_ERA}")
+    _require_int(ts, "ts")
+    _require_text(suite_id, "suite_id")
+    stmt = {"typ": f"urn:bubble:stmt:{kind}", "iss": iss, "era": era,
+            "ts": ts, "suite_id": suite_id}
+    if habitat is not None:
+        if not _is_digest(habitat):
+            raise ScittSchemaError("habitat must be a 64-char lowercase sha256 hex digest")
+        stmt["habitat"] = habitat
+    for field in _REQUIRED[kind]:
+        if field not in extra:
+            raise ScittSchemaError(f"statement {kind!r} missing required field {field!r}")
+    if kind == "destroy":
+        _require_bool(extra["canary_ok"], "canary_ok")
+        _require_bool(extra["store_gone"], "store_gone")
+    elif kind == "verdict":
+        if extra["verdict"] not in _VERDICTS:
+            raise ScittSchemaError(f"verdict must be one of {_VERDICTS}")
+        reasons = extra["reasons"]
+        if not isinstance(reasons, list) or not all(isinstance(r, str) for r in reasons):
+            raise ScittSchemaError("reasons must be a list of strings")
+        for field in ("signal_count", "distinct_key_count", "quorum_min"):
+            _require_int(extra[field], field)
+    elif kind == "disclosure":
+        _require_text(extra["break_kind"], "break_kind")
+        eras = extra["exposed_eras"]
+        if not isinstance(eras, list) or not all(
+                isinstance(e, int) and not isinstance(e, bool)
+                and 0 <= e <= MAX_ERA for e in eras):
+            raise ScittSchemaError("exposed_eras must be a list of era ints within MAX_ERA")
+        if not _is_digest(extra["chain_head"]):
+            raise ScittSchemaError("chain_head must be a 64-char lowercase sha256 hex digest")
+    elif kind == "checkpoint":
+        if not _is_digest(extra["era_head_digest"]):
+            raise ScittSchemaError("era_head_digest must be a 64-char lowercase sha256 hex digest")
+        _require_int(extra["chain_len"], "chain_len")
+    elif kind == "merge":
+        for field in ("lineage_digest", "index_digest"):
+            if not _is_digest(extra[field]):
+                raise ScittSchemaError(f"{field} must be a 64-char lowercase sha256 hex digest")
+        _require_text(extra["clash_resolution"], "clash_resolution")
+    stmt.update({k: extra[k] for k in _REQUIRED[kind]})
+    return stmt
+
+
+def _protected_header():
+    return cbor2.dumps({HDR_ALG: ALG_ED25519})
+
+
+def _sig_structure(body_protected, payload):
+    # RFC 9052 Sig_structure for COSE_Sign1: context "Signature",
+    # body_protected, external_aad (empty), suffix (payload; empty when
+    # the payload is nil).
+    suffix = b"" if payload is None else payload
+    return cbor2.dumps(["Signature", body_protected, b"", suffix])
+
+
+def sign_statement(priv, stmt, key_id=None):
+    """Sign a validated statement; returns COSE_Sign1 wire bytes."""
+    if not isinstance(stmt, dict):
+        raise ScittSchemaError("statement must be a dict")
+    payload = cbor2.dumps(stmt)
+    protected = _protected_header()
+    signature = priv.sign(_sig_structure(protected, payload))
+    unprotected = {HDR_KID: key_id.encode()} if key_id else {}
+    return cbor2.dumps(cbor2.CBORTag(COSE_SIGN1_TAG,
+                                     [protected, unprotected, payload, signature]))
+
+
+def _loads_cbor(wire, what):
+    try:
+        return cbor2.loads(wire)
+    except Exception as exc:  # any decode failure = malformed wire; fail closed
+        raise ScittVerificationError(f"{what}: malformed CBOR ({exc})") from None
+
+
+def payload_bytes(wire):
+    """The exact signed payload bytes of a COSE_Sign1 wire object."""
+    obj = _loads_cbor(wire, "payload_bytes")
+    if not isinstance(obj, cbor2.CBORTag) or obj.tag != COSE_SIGN1_TAG:
+        raise ScittVerificationError("not a COSE_Sign1 (#6.18)")
+    payload = obj.value[2]
+    if not isinstance(payload, bytes):
+        raise ScittVerificationError("COSE_Sign1 payload is not a bstr")
+    return payload
+
+
+def verify_statement(wire, pub):
+    """Verify a COSE_Sign1 statement; returns the decoded payload dict.
+
+    Raises ScittVerificationError on any structural or signature failure.
+    The embedded protected-header bytes are used as-is (never re-serialised)
+    so verification binds exactly what was signed.
+    """
+    obj = _loads_cbor(wire, "verify_statement")
+    if not isinstance(obj, cbor2.CBORTag) or obj.tag != COSE_SIGN1_TAG:
+        raise ScittVerificationError("not a COSE_Sign1 (#6.18)")
+    protected, unprotected, payload, signature = obj.value
+    if not isinstance(protected, bytes) or not isinstance(signature, bytes):
+        raise ScittVerificationError("malformed COSE_Sign1 header or signature")
+    hdr = _loads_cbor(protected, "verify_statement")
+    if not hasattr(hdr, "get") or hdr.get(HDR_ALG) != ALG_ED25519:
+        raise ScittVerificationError("algorithm is not Ed25519 (-8); refusing")
+    try:
+        pub.verify(signature, _sig_structure(protected, payload))
+    except InvalidSignature:
+        raise ScittVerificationError("signature does not verify") from None
+    if not isinstance(payload, bytes):
+        raise ScittVerificationError("COSE_Sign1 payload is not a bstr")
+    return cbor2.loads(payload)
+
+
+# --- RFC 9162 s2.1 Merkle machinery (verbatim algorithms) ---------------
+
+def leaf_hash(entry):
+    """RFC 9162 s2.1.1: leaf = HASH(0x00 || entry)."""
+    return hashlib.sha256(b"\x00" + entry).digest()
+
+
+def _largest_power_of_two_below(n):
+    # k with k < n <= 2k (RFC 9162 s2.1.1); n >= 2.
+    return 1 << ((n - 1).bit_length() - 1)
+
+
+def _mth_leaves(nodes):
+    if len(nodes) == 1:
+        return nodes[0]
+    k = _largest_power_of_two_below(len(nodes))
+    left = _mth_leaves(nodes[:k])
+    right = _mth_leaves(nodes[k:])
+    return hashlib.sha256(b"\x01" + left + right).digest()
+
+
+def mth(entries):
+    """MTH(D_n) per RFC 9162 s2.1.1. entries: list of entry byte strings."""
+    if not entries:
+        return hashlib.sha256().digest()
+    return _mth_leaves([leaf_hash(e) for e in entries])
+
+
+def inclusion_proof(m, entries):
+    """PATH(m, D_n) per RFC 9162 s2.1.3.1; returns the missing-node list."""
+    nodes = [leaf_hash(e) for e in entries]
+    if m < 0 or m >= len(nodes):
+        raise ScittSchemaError(f"leaf index {m} outside tree of {len(nodes)} leaves")
+
+    def path(idx, ns):
+        n = len(ns)
+        if n == 1:
+            return []
+        k = _largest_power_of_two_below(n)
+        if idx < k:
+            return path(idx, ns[:k]) + [_mth_leaves(ns[k:])]
+        return path(idx - k, ns[k:]) + [_mth_leaves(ns[:k])]
+
+    return path(m, nodes)
+
+
+def verify_inclusion(leaf_h, leaf_index, tree_size, path, root_hash):
+    """RFC 9162 s2.1.3.2 verification, verbatim. Returns bool."""
+    if leaf_index >= tree_size:
+        return False
+    fn, sn = leaf_index, tree_size - 1
+    r = leaf_h
+    for p in path:
+        if sn == 0:
+            return False
+        if (fn & 1) or fn == sn:
+            r = hashlib.sha256(b"\x01" + p + r).digest()
+            if not (fn & 1):
+                while fn and not (fn & 1):
+                    fn >>= 1
+                    sn >>= 1
+        else:
+            r = hashlib.sha256(b"\x01" + r + p).digest()
+        fn >>= 1
+        sn >>= 1
+    return sn == 0 and r == root_hash
+
+
+# --- Receipt verification (RFC 9942) ------------------------------------
+
+def _check_cose_sign1(obj, what):
+    if not isinstance(obj, cbor2.CBORTag) or obj.tag != COSE_SIGN1_TAG:
+        raise ScittVerificationError(f"{what} is not a COSE_Sign1 (#6.18)")
+    protected, unprotected, payload, signature = obj.value
+    if not isinstance(protected, bytes) or not isinstance(signature, bytes):
+        raise ScittVerificationError(f"malformed {what}")
+    hdr = _loads_cbor(protected, what)
+    if not hasattr(hdr, "get") or hdr.get(HDR_ALG) != ALG_ED25519:
+        raise ScittVerificationError(f"{what} algorithm is not Ed25519 (-8); refusing")
+    return protected, unprotected, payload, signature
+
+
+def _verify_sig(pub, signature, protected, payload, what):
+    try:
+        pub.verify(signature, _sig_structure(protected, payload))
+    except InvalidSignature:
+        raise ScittVerificationError(f"{what} signature does not verify") from None
+
+
+def _inclusion_proofs(inner, ts_pub):
+    """Extract and signature-check one inner Receipt (#6.18)."""
+    protected, unprotected, payload, signature = _check_cose_sign1(inner, "inner receipt")
+    hdr = cbor2.loads(protected)
+    if hdr.get(HDR_VDS) != VDS_RFC9162_SHA256:
+        raise ScittVerificationError("receipt VDS is not RFC9162_SHA256 (395: 1)")
+    _verify_sig(ts_pub, signature, protected, payload, "inner receipt")
+    vdp = unprotected.get(HDR_VDP) if hasattr(unprotected, "get") else None
+    if not hasattr(vdp, "get"):
+        raise ScittVerificationError("inner receipt has no VDP map (header 396)")
+    proofs = vdp.get(VDP_INCLUSION)
+    if not isinstance(proofs, (list, tuple)) or not proofs:
+        raise ScittVerificationError("inner receipt has no inclusion proofs (vdp -1)")
+    out = []
+    for p in proofs:
+        if not isinstance(p, bytes):
+            raise ScittVerificationError("inclusion proof must be bstr .cbor content")
+        content = _loads_cbor(p, "inclusion proof")
+        if not isinstance(content, (list, tuple)) or len(content) != 3:
+            raise ScittVerificationError("malformed inclusion-proof content")
+        tree_size, leaf_index, path = content
+        if (isinstance(tree_size, bool) or not isinstance(tree_size, int)
+                or isinstance(leaf_index, bool) or not isinstance(leaf_index, int)
+                or not isinstance(path, (list, tuple)) or not path
+                or not all(isinstance(h, bytes) for h in path)):
+            raise ScittVerificationError("malformed inclusion-proof fields")
+        out.append((tree_size, leaf_index, path))
+    return out
+
+
+def verify_receipt(receipt_wire, ts_pub, leaf_h, leaf_index, expected):
+    """Verify a TS receipt against a pinned (tree_size, root_hash).
+
+    ``expected`` is operator-pinned state, never taken from the receipt:
+    a proof whose carried tree_size or leaf_index differs from what this
+    client expects is stale or misbound and is refused (RFC 9942 s4.4:
+    recompute; never trust carried identifiers). Every proof carried in
+    header 394 must verify against the pin. Returns True only then.
+    """
+    exp_size, exp_root = expected
+    obj = _loads_cbor(receipt_wire, "receipt")
+    protected, unprotected, payload, signature = _check_cose_sign1(obj, "receipt")
+    _verify_sig(ts_pub, signature, protected, payload, "receipt")
+    receipts = unprotected.get(HDR_RECEIPTS) if hasattr(unprotected, "get") else None
+    if not isinstance(receipts, (list, tuple)) or not receipts:
+        raise ScittVerificationError("receipt carries no VDS proofs (header 394)")
+    for rw in receipts:
+        if not isinstance(rw, bytes):
+            raise ScittVerificationError("header 394 entries must be bstr .cbor Receipt")
+        for tree_size, carried_index, path in _inclusion_proofs(_loads_cbor(rw, "receipt entry"), ts_pub):
+            if tree_size != exp_size or carried_index != leaf_index:
+                return False
+            if not verify_inclusion(leaf_h, leaf_index, tree_size, path, exp_root):
+                return False
+    return True
+
+
+# --- Transport -----------------------------------------------------------
+
+class QueuedTransport:
+    """Bounded queue in front of an injected inner transport.
+
+    TS unavailability must never change a shred verdict: when the inner
+    transport raises TransportUnavailable the statement is queued — never
+    dropped, never blocking the caller. At the limit it raises QueueFull
+    instead of silently losing an erasure attestation.
+    """
+
+    def __init__(self, inner=None, limit=64):
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
+        self._inner = inner
+        self._limit = limit
+        self.queue = []
+
+    def submit(self, wire):
+        if self._inner is not None:
+            try:
+                return self._inner.submit(wire)
+            except TransportUnavailable:
+                pass
+        if len(self.queue) >= self._limit:
+            raise QueueFull("registration queue is full; refusing to drop statements")
+        self.queue.append(wire)
+        return None
+
+    def flush(self):
+        """Deliver queued statements in order; re-queue the remainder on
+        the first unavailability. Returns the number delivered."""
+        if self._inner is None:
+            return 0
+        delivered = 0
+        pending, self.queue = self.queue, []
+        for wire in pending:
+            try:
+                self._inner.submit(wire)
+                delivered += 1
+            except TransportUnavailable:
+                self.queue.insert(0, wire)
+                break
+        return delivered
+
+
+def register(priv, stmt, key_id, transport):
+    """Sign a statement and submit it. Returns receipt bytes, or None
+    when the statement was queued (TS unavailable)."""
+    wire = sign_statement(priv, stmt, key_id)
+    return transport.submit(wire)
