@@ -56,6 +56,9 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
+Re-proven on 2026-12-08 at commit `914c3b7` (tree `0c5e1756`); the table figures below
+are read from that gate.
+
 | check | result |
 |---|---|
 | test suite | **455 / 455** |
