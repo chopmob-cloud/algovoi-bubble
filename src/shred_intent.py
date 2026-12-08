@@ -7,9 +7,12 @@ reason, and refusals write nothing and touch no inputs:
   1. a valid Ed25519 signature by a known signer key;
   2. exactly one era named (one-era-per-activation cap, I9);
   3. two INDEPENDENT signals — at least two different verifier identities
-     whose observations agree the same ledger failed (quorum, closes RT-1:
+     that all name the same failed ledger (quorum, closes RT-1:
      a crash, a clock fault or a single compromised verifier can no longer
-     destroy data). A verifier_registry is REQUIRED whenever an intent
+     destroy data). Each signal commits to its own observation via
+     observation_digest, which may differ across verifiers; the quorum requires
+     agreement on the ledger they name, not on the observation digest. A
+     verifier_registry is REQUIRED whenever an intent
      presents signals: every signal must carry a signature that verifies
      under the key registered for its verifier_id, so identity is bound
      cryptographically, not self-declared, and unsigned self-declared

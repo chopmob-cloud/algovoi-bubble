@@ -373,6 +373,25 @@ class TestEVMChainContext(unittest.TestCase):
         self.assertEqual({CC.HABITAT_PROVENANCE[k]["kind"] for k in CC._EVM_CHAINS},
                          {"eip155"})
 
+    def test_eip155_provenance_distinguishes_snapshot_from_rpc(self):
+        """R4 (external review 2026-12-08): an EIP-155 chain_id taken from the
+        DeFiLlama snapshot and not RPC-probed must say so in the data, not
+        only in a comment. The 2026-12-08 expansion entries are snapshot, the
+        ChainList-only entries are chainlist, and the rest claim rpc."""
+        import chain_context as CC
+        for name in CC._SNAPSHOT_ONLY_EVM:
+            rec = CC.HABITAT_PROVENANCE[name]
+            self.assertEqual(rec["kind"], "eip155", msg=name)
+            self.assertEqual(rec["chain_id_provenance"], "snapshot", msg=name)
+        for name in CC._CHAINLIST_ONLY_EVM:
+            self.assertEqual(
+                CC.HABITAT_PROVENANCE[name]["chain_id_provenance"], "chainlist",
+                msg=name)
+        for name, rec in CC.HABITAT_PROVENANCE.items():
+            if rec["kind"] == "eip155":
+                self.assertIn(rec["chain_id_provenance"],
+                              {"rpc", "chainlist", "snapshot"}, msg=name)
+
     def test_genesis_kind_claims_only_live_verified_chains(self):
         """The chains labelled 'genesis' are exactly the ones re-verified live:
         Algorand, VOI, BTC, BCH, LTC, DOGE, Polkadot, Kusama, Solana, Tron."""

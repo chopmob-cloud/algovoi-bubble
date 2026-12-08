@@ -76,10 +76,12 @@ VOI_MAINNET = {
 # EVM chain constants  (habitat uses make_habitat_digest_evm(chain_id, name))
 # Binding is the EIP-155 chain_id, which is what the digest commits to; the
 # genesis hash is documentary only and is absent (None) where it was not
-# fetched.  Every chain_id below was checked against ChainList on 2026-12-06,
-# and confirmed by calling eth_chainId on a public mainnet RPC wherever one
-# answered; two entries could not be probed and say so in their own comment.
-# The source used is recorded beside each entry added that day.
+# fetched.  chain_id provenance is recorded per entry in HABITAT_PROVENANCE
+# under "chain_id_provenance": "rpc" (confirmed by calling eth_chainId on a
+# public mainnet RPC), "chainlist" (ChainList id, no public RPC answered), or
+# "snapshot" (taken from the DeFiLlama snapshot, not RPC-probed). The
+# 2026-12-08 expansion entries are snapshot-sourced; the source of every
+# probed entry is recorded beside it in the comment.
 # ---------------------------------------------------------------------------
 
 ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
@@ -156,6 +158,18 @@ _EVM_CHAINS: dict = {
     "anubis":       (6714,         None),     # ChainList 6714; rpc.anubispace.org unreachable
     "robinhood":    (4663,         None),     # ChainList 4663; no public RPC probed
 }
+
+# chain_id provenance for the EVM entries above. "snapshot" means the id was
+# taken from the DeFiLlama snapshot on 2026-12-08 and was not RPC-probed, so a
+# consumer that requires a live-verified binding must treat it as unproven;
+# the digest still commits to the id. "chainlist" means ChainList only, no
+# public RPC answered (see the entry's own comment).
+_SNAPSHOT_ONLY_EVM: frozenset[str] = frozenset({
+    "somnia", "gatelayer", "movement", "bob", "kub", "fluent", "citrea",
+    "elysium", "ronin", "flow", "megaeth", "soneium", "reya", "sonic",
+    "immutable", "fraxtal", "etherlink", "unichain",
+})
+_CHAINLIST_ONLY_EVM: frozenset[str] = frozenset({"anubis", "robinhood"})
 
 # ---------------------------------------------------------------------------
 # UTXO chain constants
@@ -653,9 +667,13 @@ for _chain, _rec in (("xpr", XPR_MAINNET), ("vaulta", VAULTA_MAINNET)):
                                   "source": _rec["source"]}
 
 for _chain in _EVM_CHAINS:
+    _prov = ("snapshot" if _chain in _SNAPSHOT_ONLY_EVM
+             else "chainlist" if _chain in _CHAINLIST_ONLY_EVM
+             else "rpc")
     HABITAT_PROVENANCE[_chain] = {"kind": "eip155",
                                   "detail": PROVENANCE_KINDS["eip155"],
-                                  "chain_id": str(_EVM_CHAINS[_chain][0])}
+                                  "chain_id": str(_EVM_CHAINS[_chain][0]),
+                                  "chain_id_provenance": _prov}
 
 HABITAT_PROVENANCE["xrpl"] = {"kind": "earliest-ledger",
                               "detail": PROVENANCE_KINDS["earliest-ledger"],

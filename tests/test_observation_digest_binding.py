@@ -60,6 +60,15 @@ class TestObservationDigestBinding(unittest.TestCase):
         self.assertEqual(out["action"], "EXECUTE", str(out["reasons"]))
         self.assertEqual(out["era"], 3)
 
+    def test_divergent_observations_same_ledger_still_form_quorum(self):
+        # Pin the actual semantics (conformance vectors v3 carry this shape):
+        # observations are per-verifier commitments and MAY differ; the quorum
+        # requires agreement on the LEDGER, not on the digest. Do not turn
+        # this into a digest-equality check without regenerating the corpus.
+        out = _quorum(OBS, "sha256:" + "cd" * 32)
+        self.assertEqual(out["action"], "EXECUTE", str(out["reasons"]))
+        self.assertEqual(out["era"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
