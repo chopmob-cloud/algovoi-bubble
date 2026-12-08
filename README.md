@@ -19,7 +19,7 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 
 | guide | what it covers |
 |---|---|
-| [`examples/README.md`](examples/README.md) | the demo: four testnets, five mainnet chains, all 116 habitats — how to run it, and what it prints |
+| [`examples/README.md`](examples/README.md) | the demo: four testnets, five mainnet chains, all 116 habitats; how to run it, and what it prints |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys, with measured numbers |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | all **116 habitats**, and how each one is bound |
 | [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
@@ -56,12 +56,13 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-proven on 2026-12-08 at commit `914c3b7` (tree `0c5e1756`); the table figures below
+Re-proven on 2026-12-08 at commit `45623d5` (tree `6a995de6`); the table figures below
 are read from that gate.
 
 | check | result |
 |---|---|
 | test suite | **464 / 464** |
+| SCITT adapter | live registration + ES256 and Ed25519 receipt verification proven against vcon-dev/scittles (SCRAPI-11) |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
