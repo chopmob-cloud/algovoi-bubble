@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 89 |
+| chains Bubble binds | 90 |
 | of those, name-only (not genesis-bound) | 21 |
 | habitats the source does not list | 1 |
 
@@ -107,7 +107,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 78 | Bifrost Network | $10.2m | not bound | |
 | 79 | Soneium | $10.1m | not bound | |
 | 80 | ICP | $10.0m | not bound | |
-| 81 | Reya Network | $9.7m | not bound | |
+| 81 | Reya Network | $9.7m | `reya` | EIP-155 chain id |
 | 82 | Waves | $9.3m | not bound | |
 | 83 | Kava | $8.8m | `kava_evm` | EIP-155 chain id |
 | 84 | zkSync Era | $8.6m | `zksync_era` | EIP-155 chain id |
