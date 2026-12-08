@@ -19,8 +19,8 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 99 |
-| of those, name-only (not genesis-bound) | 24 |
+| chains Bubble binds | 100 |
+| of those, name-only (not genesis-bound) | 25 |
 | habitats the source does not list | 1 |
 
 `covered` means a habitat exists for that chain. It does not mean the binding is equally strong: the *Binding* column names the kind, and `canonical name only` is not genesis-bound.
@@ -94,7 +94,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 65 | Klaytn | $16.1m | `klaytn` | EIP-155 chain id |
 | 66 | Elysium Kinetiq | $15.5m | `elysium` | canonical name only (not genesis-bound) |
 | 67 | Celo | $13.8m | `celo` | EIP-155 chain id |
-| 68 | Merlin | $13.6m | not bound | |
+| 68 | Merlin | $13.6m | `merlin` | canonical name only (not genesis-bound) |
 | 69 | Canton | $13.6m | `canton` | canonical name only (not genesis-bound) |
 | 70 | Filecoin | $13.3m | not bound | |
 | 71 | Elrond | $12.9m | `multiversx` | canonical name only (not genesis-bound) |
