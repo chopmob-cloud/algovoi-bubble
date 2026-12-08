@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 103 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 53 retained habitats: VOI, the Bitcoin-family
+Coverage: 104 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 54 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -268,6 +268,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "fuelignition": "fuelignition:mainnet",  # added 2026-12-08, expansion unit 25
     "waves": "waves:mainnet",  # added 2026-12-08, expansion unit 24
     "conflux": "conflux:mainnet",  # added 2026-12-08, expansion unit 23
     "merlin": "merlin:mainnet",  # added 2026-12-08, expansion unit 22
@@ -493,6 +494,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+FUELIGNITION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["fuelignition"])
 WAVES_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["waves"])
 CONFLUX_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["conflux"])
 MERLIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["merlin"])
@@ -524,6 +526,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "fuelignition": FUELIGNITION_MAINNET_HABITAT,
     "waves": WAVES_MAINNET_HABITAT,
     "conflux": CONFLUX_MAINNET_HABITAT,
     "merlin": MERLIN_MAINNET_HABITAT,

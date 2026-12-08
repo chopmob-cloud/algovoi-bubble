@@ -47,6 +47,7 @@ ALIASES = {
     # snapshot joins for expansion unit 8
     "elysium": "Elysium Kinetiq",
     "multiversx": "Elrond",  # expansion unit 13
+    "fuelignition": "Fuel",  # expansion unit 25
 }
 
 KIND_LABEL = {
