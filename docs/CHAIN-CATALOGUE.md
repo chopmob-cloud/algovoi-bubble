@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 106 |
+| chains Bubble binds | 107 |
 | of those, name-only (not genesis-bound) | 30 |
 | habitats the source does not list | 1 |
 
@@ -126,7 +126,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 97 | Bitkub | $4.1m | `kub` | EIP-155 chain id |
 | 98 | Ontology | $3.9m | `ontology` | canonical name only (not genesis-bound) |
 | 99 | Xphere | $3.7m | not bound | |
-| 100 | BOB | $3.5m | not bound | |
+| 100 | BOB | $3.5m | `bob` | EIP-155 chain id |
 | 101 | Initia | $3.4m | not bound | |
 | 102 | VeChain | $3.4m | not bound | |
 | 103 | 0G | $3.3m | not bound | |

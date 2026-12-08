@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 106 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 56 retained habitats: VOI, the Bitcoin-family
+Coverage: 107 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 57 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "bob": (60808, None),  # added 2026-12-08, expansion unit 28
     "kub": (96, None),  # added 2026-12-08, expansion unit 26
     "fluent": (25363, None),  # added 2026-12-08, expansion unit 20
     "citrea": (4114, None),  # added 2026-12-08, expansion unit 18
@@ -496,6 +497,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+BOB_HABITAT: bytes = make_habitat_digest_evm(60808, "bob")
 ONTOLOGY_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["ontology"])
 KUB_HABITAT: bytes = make_habitat_digest_evm(96, "kub")
 FUELIGNITION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["fuelignition"])
@@ -530,6 +532,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "bob": BOB_HABITAT,
     "ontology": ONTOLOGY_MAINNET_HABITAT,
     "kub": KUB_HABITAT,
     "fuelignition": FUELIGNITION_MAINNET_HABITAT,
