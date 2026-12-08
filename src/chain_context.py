@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 93 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 43 retained habitats: VOI, the Bitcoin-family
+Coverage: 94 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 44 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -87,6 +87,7 @@ ETHEREUM_MAINNET = {"chain_id": 1, "name": "ethereum",
 ARC_MAINNET = {"chain_id": 5042, "name": "arc"}
 
 _EVM_CHAINS: dict = {
+    "megaeth": (4326, None),  # added 2026-12-08, expansion unit 15
     "soneium": (1868, None),  # added 2026-12-08, expansion unit 14
     "reya": (1729, None),  # added 2026-12-08, expansion unit 12
     "sonic": (146, None),  # added 2026-12-08, expansion unit 11
@@ -483,6 +484,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+MEGAETH_HABITAT: bytes = make_habitat_digest_evm(4326, "megaeth")
 SONEIUM_HABITAT: bytes = make_habitat_digest_evm(1868, "soneium")
 MULTIVERSX_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["multiversx"])
 REYA_HABITAT: bytes = make_habitat_digest_evm(1729, "reya")
@@ -504,6 +506,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "megaeth": MEGAETH_HABITAT,
     "soneium": SONEIUM_HABITAT,
     "multiversx": MULTIVERSX_MAINNET_HABITAT,
     "reya": REYA_HABITAT,

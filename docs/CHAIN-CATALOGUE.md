@@ -19,7 +19,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 92 |
+| chains Bubble binds | 93 |
 | of those, name-only (not genesis-bound) | 22 |
 | habitats the source does not list | 1 |
 
@@ -111,7 +111,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 82 | Waves | $9.3m | not bound | |
 | 83 | Kava | $8.8m | `kava_evm` | EIP-155 chain id |
 | 84 | zkSync Era | $8.6m | `zksync_era` | EIP-155 chain id |
-| 85 | MegaETH | $8.0m | not bound | |
+| 85 | MegaETH | $8.0m | `megaeth` | EIP-155 chain id |
 | 86 | XDC | $7.5m | not bound | |
 | 87 | ZIGChain | $7.2m | not bound | |
 | 88 | Ronin | $7.0m | not bound | |
