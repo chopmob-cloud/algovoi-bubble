@@ -81,7 +81,7 @@ Supported beyond the recorded top 50 (66 habitats):
 | `conflux` | canonical name only |
 | `cosmos_hub` | canonical name only |
 | `doge` | genesis hash |
-| `elysium` | canonical name only |
+| `elysium` | EIP-155 chain_id 99901 |
 | `etc` | EIP-155 chain_id 61 |
 | `etherlink` | EIP-155 chain_id 42793 |
 | `fantom` | EIP-155 chain_id 250 |

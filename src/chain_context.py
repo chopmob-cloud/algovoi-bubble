@@ -94,6 +94,7 @@ _EVM_CHAINS: dict = {
     "kub": (96, None),  # added 2026-12-08, expansion unit 26
     "fluent": (25363, None),  # added 2026-12-08, expansion unit 20
     "citrea": (4114, None),  # added 2026-12-08, expansion unit 18
+    "elysium": (99901, None),  # expansion unit 8; rebound named->eip155 2026-12-08 per owner decision; chain_id from DeFiLlama snapshot, not RPC-probed
     "ronin": (2020, None),  # added 2026-12-08, expansion unit 17
     "flow": (747, None),  # added 2026-12-08, expansion unit 16
     "megaeth": (4326, None),  # added 2026-12-08, expansion unit 15
@@ -288,7 +289,6 @@ NAMED_CHAINS: dict[str, str] = {
     "bifrostnetwork": "bifrostnetwork:mainnet",  # added 2026-12-08, expansion unit 19
     "multiversx": "multiversx:mainnet",  # added 2026-12-08, expansion unit 13
     "chainflip": "chainflip:mainnet",  # added 2026-12-08, expansion unit 9
-    "elysium": "elysium:mainnet",  # added 2026-12-08, expansion unit 8
     "stratochain": "stratochain:mainnet",  # added 2026-12-08, expansion unit 7
     "canton": "canton:mainnet",  # added 2026-12-08, expansion unit 6
     "sei": "sei:mainnet",  # added 2026-12-08, expansion unit 3
@@ -535,7 +535,7 @@ REYA_HABITAT: bytes = make_habitat_digest_evm(1729, "reya")
 SONIC_HABITAT: bytes = make_habitat_digest_evm(146, "sonic")
 IMMUTABLE_HABITAT: bytes = make_habitat_digest_evm(13371, "immutable")
 CHAINFLIP_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["chainflip"])
-ELYSIUM_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["elysium"])
+ELYSIUM_MAINNET_HABITAT: bytes = make_habitat_digest_evm(99901, "elysium")
 STRATOCHAIN_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["stratochain"])
 CANTON_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["canton"])
 FRAXTAL_HABITAT: bytes = make_habitat_digest_evm(252, "fraxtal")
