@@ -19,8 +19,8 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | metric | value |
 |---|---:|
 | chains listed by the source | 441 |
-| chains Bubble binds | 117 |
-| of those, name-only (not genesis-bound) | 35 |
+| chains Bubble binds | 115 |
+| of those, name-only (not genesis-bound) | 34 |
 | habitats the source does not list | 1 |
 
 `covered` means a habitat exists for that chain. It does not mean the binding is equally strong: the *Binding* column names the kind, and `canonical name only` is not genesis-bound.
@@ -160,7 +160,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 131 | NEO | $1.1m | not bound | |
 | 132 | CORE | $1.1m | not bound | |
 | 133 | Doge | $1.1m | `doge` | genesis hash |
-| 134 | Somnia | $1.0m | `somnia` | EIP-155 chain id |
+| 134 | Somnia | $1.0m | not bound | |
 | 135 | ApeChain | $962k | not bound | |
 | 136 | IOTA | $951k | not bound | |
 | 137 | Op_Bnb | $838k | not bound | |
@@ -298,7 +298,7 @@ Snapshot: `data/llama-chains-2026-12-07.json`, 441 chains read from `https://api
 | 269 | Swan | $1k | not bound | |
 | 270 | Bitgert | $1k | not bound | |
 | 271 | HashKey Chain | $1k | not bound | |
-| 272 | OntologyEVM | $969 | `ontology` | canonical name only (not genesis-bound) |
+| 272 | OntologyEVM | $969 | not bound | |
 | 273 | Bostrom | $859 | not bound | |
 | 274 | EDU Chain | $737 | not bound | |
 | 275 | Bitcichain | $733 | not bound | |

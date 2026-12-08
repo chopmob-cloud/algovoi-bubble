@@ -120,8 +120,8 @@ def build_index() -> tuple[dict[int, str], dict[str, str], dict[str, str]]:
 def render() -> tuple[str, dict]:
     by_id, by_slug, by_name = build_index()
     chains = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    rows = []
-    seen = set()
+    SPEC = {"chain_id": 3, "name": 2, "gecko_id": 1}
+    entries: list[tuple[float, str, str | None, tuple[str, ...]]] = []
     for c in chains:
         name = c.get("name") or "?"
         cid = c.get("chainId")
@@ -134,13 +134,39 @@ def render() -> tuple[str, dict]:
         if len(set(found.values())) > 1:
             raise SystemExit(f"conflict for {name!r}: {found}")
         key = next(iter(found.values())) if found else None
+        entries.append((float(c.get("tvl") or 0), name, key,
+                        tuple(found.keys()) if key else ()))
+
+    # A gecko_id is not unique per chain: DeFiLlama can share it between a chain
+    # and its sibling (Ontology/OntologyEVM, Somnia/Somnia Tokyo). One habitat
+    # must not bind both, so within each habitat keep only the most specific
+    # match (chain_id > name > gecko_id) and drop the rest. A tie at the same
+    # specificity is ambiguous and fails loudly.
+    by_key: dict[str, list[int]] = {}
+    for i, (_t, _n, key, _m) in enumerate(entries):
         if key:
-            seen.add(key)
-        rows.append((float(c.get("tvl") or 0), name, key))
+            by_key.setdefault(key, []).append(i)
+    for key, idxs in by_key.items():
+        if len(idxs) <= 1:
+            continue
+        maxspec = max(SPEC[m] for i in idxs for m in entries[i][3])
+        survivors = [i for i in idxs if any(SPEC[m] == maxspec for m in entries[i][3])]
+        if len(survivors) > 1:
+            raise SystemExit(
+                f"habitat {key!r} matches multiple chains at equal specificity: "
+                f"{[entries[i][1] for i in survivors]}"
+            )
+        for i in idxs:
+            if i not in survivors:
+                t, n, _, _ = entries[i]
+                entries[i] = (t, n, None, ())
+
+    rows = [(t, n, k) for t, n, k, _ in entries]
     rows.sort(key=lambda r: (-r[0], r[1].lower()))
 
     covered = sum(1 for _t, _n, k in rows if k)
     total = len(rows)
+    seen = {k for _t, _n, k in rows if k}
     unlisted = sorted(set(CC.HABITAT_PROVENANCE) - seen)
     kinds: dict[str, int] = {}
     for _t, _n, k in rows:

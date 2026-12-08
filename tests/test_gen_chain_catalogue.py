@@ -49,6 +49,17 @@ class TestBuildIndexCollisionGuard(unittest.TestCase):
         with self.assertRaises(SystemExit):
             G._claim(store, "slot", "other", "test")  # distinct key: must raise
 
+    def test_covered_plus_unlisted_equals_habitats(self):
+        # A gecko_id shared by a chain and its sibling (Ontology/OntologyEVM,
+        # Somnia/Somnia Tokyo) must not bind one habitat to two chains, so
+        # covered chains + unlisted habitats == total habitats (116). Before
+        # the specificity fix this read 117 + 1 = 118.
+        _block, facts = G.render()
+        self.assertEqual(
+            facts["covered"] + len(facts["unlisted"]),
+            len(CC.HABITAT_PROVENANCE),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

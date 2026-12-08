@@ -44,7 +44,7 @@ class MainnetActTests(unittest.TestCase):
         failed = [label for label, ok in D.check_all() if not ok]
         self.assertEqual(failed, [], f"demo checks failed: {failed}")
 
-    def test_check_all_count_is_137(self):
+    def test_check_all_count_is_174(self):
         self.assertEqual(len(D.check_all()), 174,
                          "22 testnet + 32 mainnet + 120 sweep = 174")
 
