@@ -196,7 +196,7 @@ distinct, proven by `test_all_habitats_are_distinct`.
 | SHA-256 of the network passphrase | `stellar` | 1 |
 | Canonical network name only, NOT genesis-bound | `aptos`, `cardano`, `cosmos_hub`, `dydx`, `hyperliquid`, `injective`, `mixin`, `near`, `osmosis`, `provenance`, `stacks`, `starknet`, `sui`, `thorchain`, `ton` | 15 |
 
-Outside the recorded top 50: `aurora`, `bch`, `blast`, `celo`, `cosmos_hub`, `doge`, `etc`, `fantom`, `harmony`, `injective`, `kava_evm`, `klaytn`, `kusama`, `linea`, `ltc`, `manta`, `metis`, `mode`, `moonbeam`, `moonriver`, `okx`, `osmosis`, `polkadot`, `polygon_zkevm`, `scroll`, `voi`, `zksync_era`, `zora`. The ranked table is generated into the repository README from the same tuples.
+Outside the recorded top 50: `aurora`, `bch`, `blast`, `celo`, `cosmos_hub`, `doge`, `etc`, `fantom`, `harmony`, `injective`, `kava_evm`, `klaytn`, `kusama`, `linea`, `ltc`, `manta`, `metis`, `mode`, `moonbeam`, `moonriver`, `okx`, `osmosis`, `polkadot`, `polygon_zkevm`, `scroll`, `voi`, `zksync_era`, `zora`. The ranked table is generated into `docs/CHAIN-COVERAGE.md` from the same tuples.
 <!-- END chain-table -->
 
 Named habitats are deterministic from the network identifier and do not bind to

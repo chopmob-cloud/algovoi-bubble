@@ -115,14 +115,14 @@ def render_docs() -> str:
         "",
         "Outside the recorded top 50: "
         + ", ".join(f"`{k}`" for k in CC.EXTRA_HABITATS) + ". The ranked table is "
-        "generated into the repository README from the same tuples.",
+        "generated into `docs/CHAIN-COVERAGE.md` from the same tuples.",
         END,
     ]
     return "\n".join(lines)
 
 
 TARGETS = (
-    (ROOT / "README.md", render_readme),
+    (ROOT / "docs" / "CHAIN-COVERAGE.md", render_readme),
     (ROOT / "docs" / "primitive-surface-and-interoperability.md", render_docs),
 )
 
