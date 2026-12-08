@@ -1,4 +1,4 @@
-# KAT (Known Answer Tests) — NIST CAVP Cross-Validation
+# KAT (Known Answer Tests) - NIST CAVP Cross-Validation
 
 This directory contains the machinery for cross-validating Bubble's ML-DSA-65 and ML-KEM-768
 implementations against official NIST CAVP test vectors.
@@ -39,17 +39,17 @@ instead of the vendored `cavp/`.
 | ML-DSA-65 | keyGen | 25 | 25/25 PASS |
 | ML-DSA-65 | sigVer (pure/mu) | 15 | 15/15 PASS |
 | ML-KEM-768 | keyGen | 25 | 25/25 PASS |
-| ML-KEM-768 | encapDecap | — | **UNREACHABLE** (documented) |
+| ML-KEM-768 | encapDecap | N/A | **UNREACHABLE** (documented) |
 
 ### Documented unreachable cases (machine-checked)
 
 The following CAVP test groups are **not exercisable** through Bubble's public API
 and are explicitly marked `DOCUMENTED_UNREACHABLE` in `bubble_kat.py`:
 
-- ML-DSA `sk` (secret key) — expected 4032 B, but only 32 B seed / 54 B PKCS8 available
-- ML-DSA `sigVer` preHash / noCtx — tgId 4/10 TRUE cases (52/55/58, 136/137/144): 12/15 across all routes
-- ML-KEM `dk` (decapsulation key) — expected 2400 B, but only 64/86 B available
-- ML-KEM `encapDecap` both directions — `encapsulate()` takes no arguments in Bubble's API
+- ML-DSA `sk` (secret key): expected 4032 B, but only 32 B seed / 54 B PKCS8 available
+- ML-DSA `sigVer` preHash / noCtx: tgId 4/10 TRUE cases (52/55/58, 136/137/144): 12/15 across all routes
+- ML-KEM `dk` (decapsulation key): expected 2400 B, but only 64/86 B available
+- ML-KEM `encapDecap` both directions: `encapsulate()` takes no arguments in Bubble's API
 
 These are not test failures; they are **honest ceilings** documented in
 `docs/claims.md` (C12, C24).
@@ -58,7 +58,7 @@ These are not test failures; they are **honest ceilings** documented in
 
 - The vendored CAVP files are frozen at the commit above
 - Test runs make **no network calls** at runtime
-- Owner may substitute their own copies via `KAT_CAVP_DIR` — hashes recorded in handover register entry 45
+- Owner may substitute their own copies via `KAT_CAVP_DIR`; hashes recorded in handover register entry 45
 - All results are cross-version reproducible (Rule 3: frozen seeds/verdicts)
 
 ## Reference

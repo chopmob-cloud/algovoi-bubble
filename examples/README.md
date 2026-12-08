@@ -2,7 +2,7 @@
 
 ## four_testnet_demos.py
 
-One secret, four testnets, five mainnet chains, all 116 habitats — and no cross-chain
+One secret, four testnets, five mainnet chains, all 116 habitats; and no cross-chain
 open. This is the entry point the root [README](../README.md) uses.
 
 The implementation is [`src/bubble_demo.py`](../src/bubble_demo.py), which is what the wheel
