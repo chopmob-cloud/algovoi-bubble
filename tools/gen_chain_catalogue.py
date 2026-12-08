@@ -46,6 +46,7 @@ ALIASES = {
     "hydration": "HydraDX",
     # snapshot joins for expansion unit 8
     "elysium": "Elysium Kinetiq",
+    "multiversx": "Elrond",  # expansion unit 13
 }
 
 KIND_LABEL = {

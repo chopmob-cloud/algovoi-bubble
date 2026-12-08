@@ -11,8 +11,8 @@ Three factory functions:
   make_habitat_digest_named() -- non-EVM chains where only a network name/id is
                                   verifiable (deterministic from name alone)
 
-Coverage: 91 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
-2026-12-06 (``TVL_TOP_50``), plus 41 retained habitats: VOI, the Bitcoin-family
+Coverage: 92 habitats.  The 50 chains in the DeFiLlama DeFi TVL top 50 read
+2026-12-06 (``TVL_TOP_50``), plus 42 retained habitats: VOI, the Bitcoin-family
 UTXO chains, Polkadot and Kusama, three Cosmos chains, and 19 smaller EVM
 networks (``EXTRA_HABITATS``).
 
@@ -262,6 +262,7 @@ VAULTA_MAINNET = {
 # ---------------------------------------------------------------------------
 
 NAMED_CHAINS: dict[str, str] = {
+    "multiversx": "multiversx:mainnet",  # added 2026-12-08, expansion unit 13
     "chainflip": "chainflip:mainnet",  # added 2026-12-08, expansion unit 9
     "elysium": "elysium:mainnet",  # added 2026-12-08, expansion unit 8
     "stratochain": "stratochain:mainnet",  # added 2026-12-08, expansion unit 7
@@ -481,6 +482,7 @@ INJECTIVE_HABITAT:     bytes = make_habitat_digest_named(NAMED_CHAINS["injective
 OSMOSIS_HABITAT:       bytes = make_habitat_digest_named(NAMED_CHAINS["osmosis"])
 STACKS_HABITAT:        bytes = make_habitat_digest_named(NAMED_CHAINS["stacks"])
 HYDRATION_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["hydration"])
+MULTIVERSX_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["multiversx"])
 REYA_HABITAT: bytes = make_habitat_digest_evm(1729, "reya")
 SONIC_HABITAT: bytes = make_habitat_digest_evm(146, "sonic")
 IMMUTABLE_HABITAT: bytes = make_habitat_digest_evm(13371, "immutable")
@@ -500,6 +502,7 @@ TEZOS_MAINNET_HABITAT: bytes = make_habitat_digest_named(NAMED_CHAINS["tezos"])
 # ---------------------------------------------------------------------------
 
 ALL_HABITATS: dict[str, bytes] = {
+    "multiversx": MULTIVERSX_MAINNET_HABITAT,
     "reya": REYA_HABITAT,
     "sonic": SONIC_HABITAT,
     "immutable": IMMUTABLE_HABITAT,
