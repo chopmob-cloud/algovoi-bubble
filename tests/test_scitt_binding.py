@@ -150,7 +150,7 @@ class MthKnownAnswer(unittest.TestCase):
 # --- statement schema (fail-closed) ---------------------------------------
 
 class StatementSchema(unittest.TestCase):
-    def test_all_five_kinds_build(self):
+    def test_all_six_kinds_build(self):
         digest = "0" * 64
         sb.make_statement("destroy", **_statement(), canary_ok=True, store_gone=True)
         sb.make_statement("verdict", **_statement(), verdict="EXECUTE", reasons=["r"],
@@ -160,6 +160,9 @@ class StatementSchema(unittest.TestCase):
         sb.make_statement("checkpoint", **_statement(), era_head_digest=digest, chain_len=4)
         sb.make_statement("merge", **_statement(), lineage_digest=digest,
                           index_digest=digest, clash_resolution="era-majority")
+        sb.make_statement("bind", **_statement(), decision_ref=digest,
+                          execution_ref=digest, binding_ref=digest,
+                          action_type="archive:notarize", outcome="COMMITTED")
 
     def test_unknown_kind_rejected(self):
         with self.assertRaises(sb.ScittSchemaError):
@@ -180,6 +183,38 @@ class StatementSchema(unittest.TestCase):
         with self.assertRaises(sb.ScittSchemaError):
             sb.make_statement("destroy", **_statement(), canary_ok=True,
                               store_gone=True, habbit="typo")
+
+    def test_bind_profile_enforced(self):
+        digest = "a" * 64
+        good = dict(decision_ref=digest, execution_ref=digest, binding_ref=digest,
+                    action_type="archive:notarize", outcome="COMMITTED")
+        stmt = sb.make_statement("bind", **_statement(), **good)
+        self.assertEqual(stmt["typ"], "urn:bubble:stmt:bind")
+        self.assertEqual(stmt["outcome"], "COMMITTED")
+
+        # a prefixed ref is not a bare digest: the profile requires the prefix stripped
+        with self.assertRaises(sb.ScittSchemaError):
+            sb.make_statement("bind", **_statement(), **{**good, "decision_ref": "sha256:" + digest})
+
+        # outcomes are the keystone execution vocabulary, nothing else
+        with self.assertRaises(sb.ScittSchemaError):
+            sb.make_statement("bind", **_statement(), **{**good, "outcome": "OK"})
+
+        # every one of the five fields is required
+        for field in good:
+            with self.assertRaises(sb.ScittSchemaError):
+                sb.make_statement("bind", **_statement(),
+                                  **{k: v for k, v in good.items() if k != field})
+
+    def test_bind_statement_signs_and_verifies(self):
+        digest = "b" * 64
+        priv, pub = _keypair()
+        stmt = sb.make_statement("bind", **_statement(), decision_ref=digest,
+                                 execution_ref=digest, binding_ref=digest,
+                                 action_type="archive:notarize", outcome="REVERSED")
+        wire = sb.sign_statement(priv, stmt)
+        self.assertTrue(sb.verify_statement(wire, pub))
+        self.assertEqual(cbor2.loads(sb.payload_bytes(wire)), stmt)
 
     def test_era_bounds_enforced(self):
         with self.assertRaises(sb.ScittSchemaError):

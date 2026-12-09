@@ -57,7 +57,7 @@ VDS_RFC9162_SHA256 = 1
 VDS_MMR = 3
 VDP_INCLUSION = -1
 
-KINDS = ("destroy", "verdict", "disclosure", "checkpoint", "merge")
+KINDS = ("destroy", "verdict", "disclosure", "checkpoint", "merge", "bind")
 
 _COMMON = ("iss", "era", "ts", "suite_id")
 _REQUIRED = {
@@ -67,13 +67,19 @@ _REQUIRED = {
     "disclosure": ("break_kind", "exposed_eras", "chain_head"),
     "checkpoint": ("era_head_digest", "chain_len"),
     "merge": ("lineage_digest", "index_digest", "clash_resolution"),
+    # A keystone binding: a commerce decision bound to a durable write. See
+    # docs/BUBBLE-SCITT-BIND-PROFILE.md for the profile adapters must satisfy.
+    "bind": ("decision_ref", "execution_ref", "binding_ref", "action_type", "outcome"),
 }
 _DIGEST_FIELDS = {
     "disclosure": ("chain_head",),
     "checkpoint": ("era_head_digest",),
     "merge": ("lineage_digest", "index_digest"),
+    "bind": ("decision_ref", "execution_ref", "binding_ref"),
 }
 _VERDICTS = ("EXECUTE", "REFUSE", "LEDGER_FAIL")
+# The keystone execution outcomes a bind statement may carry.
+_BIND_OUTCOMES = ("COMMITTED", "SKIPPED", "FAILED", "REVERSED")
 
 
 class ScittError(Exception):
@@ -175,6 +181,15 @@ def make_statement(kind, *, iss, era, ts, suite_id, habitat=None, **extra):
             if not _is_digest(extra[field]):
                 raise ScittSchemaError(f"{field} must be a 64-char lowercase sha256 hex digest")
         _require_text(extra["clash_resolution"], "clash_resolution")
+    elif kind == "bind":
+        for field in ("decision_ref", "execution_ref", "binding_ref"):
+            if not _is_digest(extra[field]):
+                raise ScittSchemaError(
+                    f"{field} must be a 64-char lowercase sha256 hex digest "
+                    "(strip the 'sha256:' prefix before building the statement)")
+        _require_text(extra["action_type"], "action_type")
+        if extra["outcome"] not in _BIND_OUTCOMES:
+            raise ScittSchemaError(f"outcome must be one of {_BIND_OUTCOMES}")
     stmt.update({k: extra[k] for k in _REQUIRED[kind]})
     return stmt
 
