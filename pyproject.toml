@@ -20,6 +20,9 @@ classifiers = [
 ]
 dependencies = ["cryptography>=50", "cbor2>=5"]
 
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
 [project.urls]
 Homepage = "https://chopmob-cloud.github.io/algovoi-bubble/"
 Repository = "https://github.com/chopmob-cloud/algovoi-bubble"
