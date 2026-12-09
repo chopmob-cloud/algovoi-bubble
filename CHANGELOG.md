@@ -7,10 +7,10 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- `mutation_harness.py` now covers eleven modules with 25 single-point mutants,
-  all killed on a liboqs host; the pinned clean room kills 24 and reports FALCON01
+- `mutation_harness.py` now covers twelve modules with 32 single-point mutants,
+  all killed on a liboqs host; the pinned clean room kills 31 and reports FALCON01
   unproven (liboqs absent, its covering test early-returns on the refusal path)
-  (`rng_policy`, `canary`, `exposure_report`, `falcon_agility`,
+  (`rng_policy`, `canary`, `exposure_report`, `falcon_agility`, `scitt_binding`,
   `bubble_conform`, `suite_registry`, `sign_binding`, `chain_context` added to the
   original `shred_intent`, `era_kdf`, `migration_window` set). The harness mutates
   in place and restores byte-identically, purging `__pycache__` between mutants.

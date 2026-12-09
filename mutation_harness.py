@@ -1,4 +1,4 @@
-"""mutation_harness.py — mutation-testing pass over the shipped era-security modules.
+"""mutation_harness.py — mutation-testing pass over the shipped modules.
 
 Applies seeded single-point mutations IN PLACE, one at a time, over the shipped
 modules, runs the covering test file(s) for each, and reports KILLED (suite fails,
@@ -60,6 +60,7 @@ ALL_TESTS = [
     "tests/test_sign_binding.py",
     "tests/test_hybrid_sig.py",
     "tests/test_chain_context.py",
+    "tests/test_scitt_binding.py",
 ]
 
 # (name, target_file_under_src, old, new, [covering test files])
@@ -164,6 +165,34 @@ MUTANTS = [
      "    if genesis_id in RESERVED_GENESIS_IDS:",
      "    if False:  # CHAINCTX02: reserved domain tag accepted",
      ["tests/test_chain_context.py"]),
+    ("SCITT01-unknown-kind-accepted", "scitt_binding.py",
+     "    if kind not in KINDS:",
+     "    if False:  # SCITT01: unknown statement kind accepted",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT02-unknown-field-accepted", "scitt_binding.py",
+     "    if unexpected:",
+     "    if False:  # SCITT02: unknown statement field accepted",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT03-era-bound-unchecked", "scitt_binding.py",
+     "    if era > MAX_ERA:",
+     "    if False:  # SCITT03: era bound unchecked",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT04-habitat-digest-unchecked", "scitt_binding.py",
+     "        if not _is_digest(habitat):",
+     "        if False:  # SCITT04: habitat digest unchecked",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT05-verdict-vocabulary-unchecked", "scitt_binding.py",
+     '        if extra["verdict"] not in _VERDICTS:',
+     "        if False:  # SCITT05: verdict vocabulary unchecked",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT06-stale-index-accepted", "scitt_binding.py",
+     "        if index != exp_index:",
+     "        if False:  # SCITT06: stale/misbound index accepted",
+     ["tests/test_scitt_binding.py"]),
+    ("SCITT07-bind-outcome-unchecked", "scitt_binding.py",
+     '        if extra["outcome"] not in _BIND_OUTCOMES:',
+     "        if False:  # SCITT07: bind outcome vocabulary unchecked",
+     ["tests/test_scitt_binding.py"]),
 ]
 
 # Mutants whose covering path only exists when an optional backend is present.
@@ -214,7 +243,7 @@ def _restore(path, raw):
 
 def main():
     sys.path.insert(0, SRC)
-    print("mutation_harness: era-security module mutation pass (in-place, byte-identical restore)")
+    print("mutation_harness: module mutation pass (in-place, byte-identical restore)")
     print("host python: %s" % sys.version.split()[0])
     import cryptography
     print("cryptography: %s" % cryptography.__version__)

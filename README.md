@@ -68,7 +68,7 @@ the suite and mutation counts re-derived on the current tree as marked below.
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **25 / 25 killed on a liboqs host; 24 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there). The 48b099a gate recorded 12 / 13. |
+| mutation | **32 / 32 killed on a liboqs host; 31 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there). The 48b099a gate recorded 12 / 13. |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
