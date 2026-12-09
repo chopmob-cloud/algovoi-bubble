@@ -1,34 +1,22 @@
-# BUBBLE-SCITT-BIND-PROFILE
+# BUBBLE-SCITT-BIND
 
-Status: profile v0. Normative for any adapter that claims Bubble anchoring of a keystone
-binding. Schema: `src/scitt_binding.py`, statement kind `bind`.
+Status: descriptive. This note records which payload fields Bubble's `bind` statement carries. It
+is not a profile, a wire format or a conformance regime: the statement itself is SCITT as
+published, and this file adds nothing to it.
 
-## Why this exists
+## What a bind statement is
 
-The keystone chain binds a commerce decision to an execution. A durable write (an archive
-notarization, an audit report, a database put) adds a third link: the storage binding. Bubble
-already carries the epoch and habitat an authority was valid under. What was missing was a
-single standard saying how those facts leave the process and become attestable.
+A SCITT statement, exactly like the other Bubble kinds (`destroy`, `verdict`, `disclosure`,
+`checkpoint`, `merge`). Same shape (`src/scitt_binding.py`, `make_statement`), same
+`urn:bubble:stmt:<kind>` naming, same COSE_Sign1 signing under RFC 9052, same COSE receipt and
+RFC 9162 Merkle verification under RFC 9942 section 4.4, same offline verification path. Only the
+payload differs.
 
-The answer is not a new format. RFC 9943 (SCITT architecture) plus RFC 9942 (COSE receipts)
-already define it: an issuer signs a statement, a Transparency Service registers it on an
-append-only ledger, and a receipt proves inclusion. Bubble's SCITT binding implements the
-Merkle machinery (RFC 9162), the COSE_Sign1 structure (RFC 9052) and receipt verification
-offline. This profile fixes the statement contents for a keystone binding, so every adapter
-produces the same object.
+The architecture is RFC 9943: a single issuer signs a statement, a Transparency Service checks a
+registration policy, records it on an append-only log, and issues a receipt proving inclusion. No
+new format, no new verification rules, no new trust model.
 
-## The minimum standard
-
-A conforming adapter MUST, for every durable write it binds:
-
-1. build a statement of kind `bind`, whose `typ` is `urn:bubble:stmt:bind`;
-2. carry the required fields below, all of them, in one statement;
-3. have it signed by the suite key named in `suite_id`;
-4. record the Transparency Service receipt beside the local binding, when the service accepts
-   it;
-5. leave the write's own verdict unchanged if the service is unavailable.
-
-### Required fields
+## Payload fields
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -43,42 +31,38 @@ A conforming adapter MUST, for every durable write it binds:
 | `outcome` | text | one of `COMMITTED`, `SKIPPED`, `FAILED`, `REVERSED` |
 | `habitat` | digest, optional | the habitat the authority was bound to |
 
-`era` and `habitat` come from the authority context. An adapter never invents them: if no
-authority context was supplied, the statement carries the binding without them.
+`era` and `habitat` come from the authority context the caller bound. Nothing here invents them:
+with no authority context, the statement carries the binding without them.
 
-### Digest form
+The refs are bare 64 character lowercase SHA-256 hex. The keystone publishes `sha256:<hex>`, so
+the prefix is stripped by the caller before the statement is built; the schema rejects a prefixed
+value rather than quietly normalising it.
 
-`decision_ref`, `execution_ref`, `binding_ref` and `habitat` are bare 64 character lowercase
-SHA-256 hex strings. The keystone refs are published as `sha256:<hex>`, so the `sha256:` prefix
-is stripped before the statement is built. The schema rejects a prefixed value rather than
-silently normalising it, because a lenient schema drifts.
+## What a receipt proves
 
-## What a receipt proves, and what it does not
+Inclusion, not truth: the statement was registered at a position in a log the operator trusts.
+Verifiers recompute every root from the proof and treat carried identifiers as untrusted
+(RFC 9942 section 4.4); `verify_receipt` enforces that and accepts both the RFC 9942 header 394
+shape and the MMR profile shape.
 
-A receipt proves the statement was registered at a position in a log the operator trusts. It
-does not prove the statement is true. Verifiers MUST recompute every root from the proof and
-treat carried identifiers as untrusted (RFC 9942 section 4.4); `verify_receipt` enforces this
-and accepts both the RFC 9942 header 394 shape and the MMR profile shape.
-
-The statement says nothing about document bytes or key material. It commits to the three refs;
-the document is proven separately by the archive's own Falcon signature and hash chain.
+The statement commits to the three refs. It says nothing about document bytes or key material:
+the document is proven separately by the archive's own Falcon-1024 signature and hash chain.
 
 ## Failure rule
 
-A Transparency Service is an attestation path, not a gate. If registration fails, the write
-still stands, and the adapter records the error beside the binding
-(`anchor_error`) rather than failing the call. This mirrors the standing Bubble rule that a
+A Transparency Service is an attestation path, not a gate. If registration fails or times out,
+the write still stands and the error is recorded beside the binding (`anchor_error`), because a
 transparency outage must never change a verdict.
 
-## How an adapter follows it
+## Wiring an adapter
 
-The connector supplies the facts; the operator supplies the statement builder and the
-transport, so no Bubble dependency enters the connector.
+The connector supplies the facts; the operator supplies the statement builder and the transport,
+so no Bubble dependency enters the connector.
 
 ```python
 import scitt_binding as sb
 
-def anchor(facts):                      # facts: the validated binding, as the adapter saw it
+def anchor(facts):                      # the validated binding, as the adapter saw it
     stmt = sb.make_statement(
         "bind",
         iss="keystone-archive",
@@ -97,7 +81,6 @@ def anchor(facts):                      # facts: the validated binding, as the a
 client = keystone_archive_client(archive, decision_ref=decision, anchor=anchor)
 ```
 
-The adapter hands `anchor` exactly the facts it bound: `action_type`, `decision_ref`,
+`anchor` receives exactly the facts the adapter bound: `action_type`, `decision_ref`,
 `execution_ref`, `binding_ref`, `outcome`, `scope`, `executed_at_ms`, `doc_hash`, `entry_id`,
-`seq`, and, when an authority context is bound, `bubble`, `era` and `habitat`. A statement built
-from anything else is not conforming.
+`seq`, plus `bubble`, `era` and `habitat` when an authority context is bound.

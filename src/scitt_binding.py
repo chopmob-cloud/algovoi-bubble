@@ -68,7 +68,8 @@ _REQUIRED = {
     "checkpoint": ("era_head_digest", "chain_len"),
     "merge": ("lineage_digest", "index_digest", "clash_resolution"),
     # A keystone binding: a commerce decision bound to a durable write. See
-    # docs/BUBBLE-SCITT-BIND-PROFILE.md for the profile adapters must satisfy.
+    # docs/BUBBLE-SCITT-BIND-PROFILE.md records the payload fields; the
+    # statement itself is SCITT as published (RFC 9943 / RFC 9942).
     "bind": ("decision_ref", "execution_ref", "binding_ref", "action_type", "outcome"),
 }
 _DIGEST_FIELDS = {
