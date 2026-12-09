@@ -68,7 +68,7 @@ the suite and mutation counts re-derived on the current tree as marked below.
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **16 / 16 killed** (current tree; the 48b099a gate recorded 12 / 13 with one documented survivor) |
+| mutation | **24 / 24 killed** (current tree; the 48b099a gate recorded 12 / 13 with one documented survivor) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |

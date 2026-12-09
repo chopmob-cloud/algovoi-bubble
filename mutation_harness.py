@@ -1,97 +1,158 @@
-"""mutation_harness.py — mutation-testing pass over era-security modules.
+"""mutation_harness.py — mutation-testing pass over the shipped era-security modules.
 
-Applies seeded single-point mutations to COPIES of shred_intent.py,
-era_kdf.py and migration_window.py in a fresh temp directory, runs
-test_shred_intent, test_adversarial, test_grace_bounds, test_era_kdf and
-test_migration_window against each mutant, and reports KILLED (rc != 0)
-vs SURVIVED (rc == 0).
+Applies seeded single-point mutations IN PLACE, one at a time, over the shipped
+modules, runs the covering test file(s) for each, and reports KILLED (suite fails,
+rc != 0) vs SURVIVED (suite passes, rc == 0). Every mutation is restored
+byte-identically in a finally block and the restore is asserted.
+
+Why in place and not a temp copy: several covering tests resolve data relative to
+their own location (`vectors/`, `data/`, `Path(__file__).parent.parent`), so a
+flattened temp copy makes them error out and the control run would report a broken
+harness rather than a real result. Mutating the real tree and restoring keeps every
+path valid.
 
 Rules honoured:
-- Control: an unmutated copy must pass (rc == 0); if it does not, the harness
-  is broken and exits rc=1 without judging mutants.
-- Every mutation is a unique string replacement asserted to apply exactly
-  once; a replacement that does not apply is a harness ERROR (rc=1), never a
-  silent survivor.
+- Control: the union of every covering suite must pass unmutated (rc == 0); if it
+  does not, the harness is broken and exits rc=1 without judging mutants.
+- Every mutation is a unique string replacement asserted to apply exactly once; a
+  replacement that does not apply is a harness ERROR (rc=1), never a silent survivor.
+- Restore is byte-identical and asserted; __pycache__ is purged before and after every
+  mutant so a stale .pyc can never stand in for the mutated source.
 - Survivors are reported honestly as findings; nothing is worked around.
-- Runtimes are measured per mutant, never assumed.
 - Sandbox only: no live wiring, no destructive capability.
 
 Usage: python mutation_harness.py
-Exit codes: 0 = control green, mutants judged; 1 = harness broken.
+Exit codes: 0 = control green and every mutant judged with no anchor errors;
+            1 = the control run failed (nothing judged), OR a mutant anchor did not
+            match exactly once (reported as an ERROR after the control run passed).
 """
 
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
 TESTS = os.path.join(HERE, "tests")
-MODULE_FILES = [
-    os.path.join(SRC, "shred_intent.py"),
-    os.path.join(SRC, "era_kdf.py"),
-    os.path.join(SRC, "sign_binding.py"),
-    os.path.join(SRC, "migration_window.py"),
-    os.path.join(TESTS, "test_shred_intent.py"),
-    os.path.join(TESTS, "test_adversarial.py"),
-    os.path.join(TESTS, "test_grace_bounds.py"),
-    os.path.join(TESTS, "test_era_kdf.py"),
-    os.path.join(TESTS, "test_migration_window.py"),
-]
-SUITES = ["test_shred_intent", "test_adversarial", "test_grace_bounds",
-          "test_era_kdf", "test_migration_window"]
 
+# Every test file any mutant relies on. The control run executes this whole set.
+ALL_TESTS = [
+    "tests/test_shred_intent.py",
+    "tests/test_adversarial.py",
+    "tests/test_grace_bounds.py",
+    "tests/test_era_kdf.py",
+    "tests/test_migration_window.py",
+    "tests/test_rng_policy.py",
+    "tests/test_canary.py",
+    "tests/test_exposure_report.py",
+    "tests/test_falcon_agility.py",
+    "tests/test_bubble_conform.py",
+    "tests/test_suite_registry.py",
+    "tests/test_sign_binding.py",
+    "tests/test_hybrid_sig.py",
+    "tests/test_chain_context.py",
+]
+
+# (name, target_file_under_src, old, new, [covering test files])
 MUTANTS = [
-    # (name, target_file, old, new)
     ("M01-quorum-bypass", "shred_intent.py",
-     "QUORUM_MIN_SIGNALS = 2", "QUORUM_MIN_SIGNALS = 1"),
+     "QUORUM_MIN_SIGNALS = 2", "QUORUM_MIN_SIGNALS = 1",
+     ["tests/test_shred_intent.py", "tests/test_adversarial.py"]),
     ("M02-grace-default-zero", "shred_intent.py",
-     "GRACE_DAYS_DEFAULT = 7", "GRACE_DAYS_DEFAULT = 0"),
+     "GRACE_DAYS_DEFAULT = 7", "GRACE_DAYS_DEFAULT = 0",
+     ["tests/test_shred_intent.py", "tests/test_grace_bounds.py"]),
     ("M03-grace-cap-removed", "shred_intent.py",
-     "MAX_GRACE_DAYS = 365", "MAX_GRACE_DAYS = 100000"),
+     "MAX_GRACE_DAYS = 365", "MAX_GRACE_DAYS = 100000",
+     ["tests/test_shred_intent.py", "tests/test_grace_bounds.py"]),
     ("M04-verdict-string-flip", "shred_intent.py",
-     'FAIL_VERDICT = "LEDGER_FAIL"', 'FAIL_VERDICT = "LEDGER_OK"'),
+     'FAIL_VERDICT = "LEDGER_FAIL"', 'FAIL_VERDICT = "LEDGER_OK"',
+     ["tests/test_shred_intent.py"]),
     ("M05-intent-sig-bypass", "shred_intent.py",
      'if "signature" not in intent or not verify_intent(intent, pub):',
-     'if "signature" not in intent:'),
+     'if "signature" not in intent:',
+     ["tests/test_shred_intent.py"]),
     ("M06-registry-required-bypass", "shred_intent.py",
      "if signals and verifier_registry is None:",
-     "if False and signals and verifier_registry is None:"),
+     "if False and signals and verifier_registry is None:",
+     ["tests/test_shred_intent.py"]),
     ("M07-key-binding-bypass", "shred_intent.py",
      "return vpub is not None and verify_signal(sig, vpub)",
-     "return vpub is not None"),
+     "return vpub is not None",
+     ["tests/test_shred_intent.py"]),
     ("M08-ledger-mismatch-bypass", "shred_intent.py",
      "        if disagreeing:",
-     "        if False and disagreeing:"),
+     "        if False and disagreeing:",
+     ["tests/test_shred_intent.py"]),
     ("M09-clock-backwards-bypass", "shred_intent.py",
      "        if now_dt < created:",
-     "        if False and now_dt < created:"),
+     "        if False and now_dt < created:",
+     ["tests/test_shred_intent.py"]),
     ("M10-cap-unenforced", "shred_intent.py",
      "winners = candidates[:max_eras_per_activation]",
-     "winners = list(candidates)"),
+     "winners = list(candidates)",
+     ["tests/test_shred_intent.py"]),
     ("M11-double-destroy-bypass", "shred_intent.py",
      "        if era in destroyed_eras:",
-     "        if False and era in destroyed_eras:"),
+     "        if False and era in destroyed_eras:",
+     ["tests/test_shred_intent.py"]),
     ("M12-cancellation-bypass", "shred_intent.py",
      "        if iid in cancelled_ids:",
-     "        if False and iid in cancelled_ids:"),
+     "        if False and iid in cancelled_ids:",
+     ["tests/test_shred_intent.py"]),
     ("M13-order-nondeterminism", "shred_intent.py",
      'candidates.sort(key=lambda ci: (ci[0], ci[1].get("intent_id", "")))',
-     "candidates.reverse()"),
-    # era_kdf guards (EK02: type coercion bypass, EK04: field-size bypass)
+     "candidates.reverse()",
+     ["tests/test_shred_intent.py"]),
     ("EK02-type-guard-bypass", "era_kdf.py",
      'raise TypeError(\n            f"KDF info field must be str or bytes-like, got {type(x).__name__}")',
-     'b = str(x).encode("utf-8")  # EK02: type guard removed'),
+     'b = str(x).encode("utf-8")  # EK02: type guard removed',
+     ["tests/test_era_kdf.py"]),
     ("EK04-size-guard-bypass", "era_kdf.py",
      "    if len(b) > MAX_FIELD_LEN:",
-     "    if False and len(b) > MAX_FIELD_LEN:"),
-    # migration_window guard (MW01: conformance gate bypass)
+     "    if False and len(b) > MAX_FIELD_LEN:",
+     ["tests/test_era_kdf.py"]),
     ("MW01-conformance-gate-bypass", "migration_window.py",
      "        if not self.conformance_ok:",
-     "        if False and not self.conformance_ok:"),
+     "        if False and not self.conformance_ok:",
+     ["tests/test_migration_window.py"]),
+    ("RNG01-fail-open-degradation", "rng_policy.py",
+     "    except Exception as e:  # fail closed: refusal, never degradation",
+     "    except ZeroDivisionError as e:  # RNG01: a real failure escapes",
+     ["tests/test_rng_policy.py"]),
+    ("CANARY01-key-present-ignored", "canary.py",
+     '                             and not record["key_file_present"])',
+     '                             and True)  # CANARY01: key presence ignored',
+     ["tests/test_canary.py"]),
+    ("EXPOSURE01-tamper-unchecked", "exposure_report.py",
+     "        if report.get(k) != v:",
+     "        if False:  # EXPOSURE01: tampered number accepted",
+     ["tests/test_exposure_report.py"]),
+    ("FALCON01-verify-fail-open", "falcon_agility.py",
+     "            return False  # fail closed: bad signature, bad type, bad length",
+     "            return True  # FALCON01: bad signature accepted",
+     ["tests/test_falcon_agility.py"]),
+    ("CONFORM01-vector-tamper-unchecked", "bubble_conform.py",
+     '        if pub_hex != e["public_hex"]:\n'
+     '            return False, f"public {pub_hex} != {e[\'public_hex\']}"\n'
+     '        if sig.hex() != e["signature_hex"]:',
+     '        if pub_hex != e["public_hex"]:\n'
+     '            return False, f"public {pub_hex} != {e[\'public_hex\']}"\n'
+     '        if False:  # CONFORM01: tampered signature bytes accepted',
+     ["tests/test_bubble_conform.py"]),
+    ("REGISTRY01-resurrect-shredded", "suite_registry.py",
+     '        if suite.status == "shredded":',
+     "        if False:  # REGISTRY01: shredded suite adoptable",
+     ["tests/test_suite_registry.py"]),
+    ("SIGN01-verify-failure-open", "sign_binding.py",
+     "        # FAILURE \u2014 never a crash, never a pass (external review 2026-12-05).\n        return False",
+     "        # FAILURE \u2014 never a crash, never a pass (external review 2026-12-05).\n        return True  # SIGN01",
+     ["tests/test_sign_binding.py", "tests/test_hybrid_sig.py"]),
+    ("CHAINCTX01-short-hash-accepted", "chain_context.py",
+     "    if len(raw) != 32:",
+     "    if False:  # CHAINCTX01: short genesis hash accepted",
+     ["tests/test_chain_context.py"]),
 ]
 
 
@@ -100,59 +161,75 @@ def _tail(text, n=400):
     return " | ".join(lines[-3:])[:n]
 
 
-def _run_suite(cwd):
+def _purge_pycache():
+    for base in (SRC, TESTS):
+        for root, dirs, _ in os.walk(base):
+            for d in list(dirs):
+                if d == "__pycache__":
+                    shutil.rmtree(os.path.join(root, d), ignore_errors=True)
+                    dirs.remove(d)
+
+
+def _run(test_files):
     env = dict(os.environ)
-    env["PYTHONPATH"] = cwd + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = SRC + os.pathsep + env.get("PYTHONPATH", "")
     env["PYTHONHASHSEED"] = "0"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
     t0 = time.time()
-    r = subprocess.run([sys.executable, "-m", "unittest"] + SUITES,
-                       cwd=cwd, env=env, capture_output=True, text=True,
-                       timeout=180)
+    r = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *test_files],
+        cwd=HERE, env=env, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=300)
     return r.returncode, time.time() - t0, (r.stdout + r.stderr)
 
 
+def _restore(path, raw):
+    """Restore original bytes and prove byte-identity."""
+    open(path, "wb").write(raw)
+    if open(path, "rb").read() != raw:
+        raise RuntimeError("restore is not byte-identical for %s" % path)
+
+
 def main():
-    print("mutation_harness: era-security module mutation pass")
+    print("mutation_harness: era-security module mutation pass (in-place, byte-identical restore)")
     print("host python: %s" % sys.version.split()[0])
     import cryptography
     print("cryptography: %s" % cryptography.__version__)
 
-    # control: unmutated copy must pass or the harness is broken
-    ctrl = tempfile.mkdtemp(prefix="mut-ctrl-")
-    try:
-        for f in MODULE_FILES:
-            shutil.copy2(os.path.join(HERE, f), ctrl)
-        rc, wall, out = _run_suite(ctrl)
-        print("CONTROL rc=%d wall=%.3fs %s" % (rc, wall, _tail(out)))
-        if rc != 0:
-            print("HARNESS ERROR: control run failed — mutants not judged")
-            return 1
-    finally:
-        shutil.rmtree(ctrl, ignore_errors=True)
+    # control: the whole covering set must pass unmutated
+    _purge_pycache()
+    rc, wall, out = _run(ALL_TESTS)
+    print("CONTROL rc=%d wall=%.3fs %s" % (rc, wall, _tail(out)))
+    if rc != 0:
+        print("HARNESS ERROR: control run failed — mutants not judged")
+        return 1
 
     killed, survived, errors = [], [], []
-    for name, target_file, old, new in MUTANTS:
-        d = tempfile.mkdtemp(prefix="mut-" + name + "-")
+    for name, target_file, old, new, test_files in MUTANTS:
+        path = os.path.join(SRC, target_file)
+        raw = None
         try:
-            for f in MODULE_FILES:
-                shutil.copy2(os.path.join(HERE, f), d)
-            p = os.path.join(d, target_file)
-            src = open(p, encoding="utf-8").read()
-            n = src.count(old)
+            _purge_pycache()
+            raw = open(path, "rb").read()
+            text = raw.decode("utf-8")
+            n = text.count(old)
             if n != 1:
-                errors.append("%s: replacement matched %d times" % (name, n))
-                print("%s ERROR (matched %d times)" % (name, n))
-                continue
-            open(p, "w", encoding="utf-8", newline="\n").write(src.replace(old, new))
-            rc, wall, out = _run_suite(d)
+                raise ValueError("replacement matched %d times" % n)
+            open(path, "wb").write(text.replace(old, new).encode("utf-8"))
+            rc, wall, out = _run(test_files)
             verdict = "KILLED" if rc != 0 else "SURVIVED"
             (killed if rc != 0 else survived).append(name)
             print("%s %s rc=%d wall=%.3fs %s" % (name, verdict, rc, wall, _tail(out)))
+        except ValueError as e:
+            errors.append("%s: %s" % (name, e))
+            print("%s ERROR (%s)" % (name, e))
         except subprocess.TimeoutExpired:
             killed.append(name)
-            print("%s KILLED (timeout >180s)" % name)
+            print("%s KILLED (timeout >300s)" % name)
         finally:
-            shutil.rmtree(d, ignore_errors=True)
+            if raw is not None:
+                _restore(path, raw)
+            _purge_pycache()
 
     total = len(MUTANTS)
     score = 100.0 * len(killed) / total if total else 0.0
