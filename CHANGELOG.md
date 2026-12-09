@@ -7,12 +7,13 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- `mutation_harness.py` now covers twelve modules with 32 single-point mutants,
-  all killed on a liboqs host; the pinned clean room kills 31 and reports FALCON01
+- `mutation_harness.py` now covers fifteen modules with 37 single-point mutants,
+  all killed on a liboqs host; the pinned clean room kills 36 and reports FALCON01
   unproven (liboqs absent, its covering test early-returns on the refusal path)
   (`rng_policy`, `canary`, `exposure_report`, `falcon_agility`, `scitt_binding`,
-  `bubble_conform`, `suite_registry`, `sign_binding`, `chain_context` added to the
-  original `shred_intent`, `era_kdf`, `migration_window` set). The harness mutates
+  `bubble_merge`, `destroy_order`, `suite_providers`, `bubble_conform`,
+  `suite_registry`, `sign_binding`, `chain_context` added to the original
+  `shred_intent`, `era_kdf`, `migration_window` set). The harness mutates
   in place and restores byte-identically, purging `__pycache__` between mutants.
 - `test_chain_context.py`: `TestHabitatFreeze` pins a single SHA-256 over all 116
   habitat digests as a drift canary.

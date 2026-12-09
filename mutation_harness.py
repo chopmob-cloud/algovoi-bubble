@@ -61,6 +61,9 @@ ALL_TESTS = [
     "tests/test_hybrid_sig.py",
     "tests/test_chain_context.py",
     "tests/test_scitt_binding.py",
+    "tests/test_bubble_merge.py",
+    "tests/test_destroy_order.py",
+    "tests/test_suite_providers.py",
 ]
 
 # (name, target_file_under_src, old, new, [covering test files])
@@ -193,6 +196,26 @@ MUTANTS = [
      '        if extra["outcome"] not in _BIND_OUTCOMES:',
      "        if False:  # SCITT07: bind outcome vocabulary unchecked",
      ["tests/test_scitt_binding.py"]),
+    ("MERGE01-unrelated-merge-accepted", "bubble_merge.py",
+     '    if not rel["related"]:',
+     "    if False:  # MERGE01: unrelated merge no longer refused",
+     ["tests/test_bubble_merge.py"]),
+    ("MERGE02-existing-out-dir-accepted", "bubble_merge.py",
+     "    if os.path.exists(out_dir):",
+     "    if False:  # MERGE02: merging into an existing bubble no longer refused",
+     ["tests/test_bubble_merge.py"]),
+    ("DES01-store-envelope-order-reversed", "destroy_order.py",
+     "    return [STEP_STORE, STEP_ENVELOPE]",
+     "    return [STEP_ENVELOPE, STEP_STORE]  # DES01: destroy order reversed",
+     ["tests/test_destroy_order.py"]),
+    ("DES02-interruption-reported-complete", "destroy_order.py",
+     '"status": "INCOMPLETE"',
+     '"status": "COMPLETE"',
+     ["tests/test_destroy_order.py"]),
+    ("SUITE01-keyless-seed-ignored", "suite_providers.py",
+     "            if seed is not None:",
+     "            if False:  # SUITE01: seed on a keyless suite silently ignored",
+     ["tests/test_suite_providers.py"]),
 ]
 
 # Mutants whose covering path only exists when an optional backend is present.
