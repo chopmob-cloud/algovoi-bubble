@@ -47,3 +47,7 @@ config.local.yaml
 # Build artefacts
 build/
 dist/
+
+# Internal review/plan working dirs — never publish
+.proof/
+.hermes/
