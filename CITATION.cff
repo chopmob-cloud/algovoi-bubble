@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "AlgoVoi Bubble"
+abstract: "A post-quantum era-key composition: an HKDF era ratchet over hybrid KEM shares, with per-era seals that can expire, require independent devices, and be permanently destroyed."
+type: software
+authors:
+  - family-names: Hopley
+    given-names: Chris
+    email: chris@algovoi.co.uk
+    affiliation: AlgoVoi
+    website: https://www.algovoi.co.uk
+repository-code: "https://github.com/chopmob-cloud/algovoi-bubble"
+url: "https://chopmob-cloud.github.io/algovoi-bubble/"
+license: Apache-2.0
+version: 0.3.0
+keywords:
+  - post-quantum
+  - cryptography
+  - ML-KEM
+  - ML-DSA
+  - hybrid-KEM
+  - era-keys

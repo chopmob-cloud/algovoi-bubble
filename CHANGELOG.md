@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- `mutation_harness.py` now covers eleven modules with 25 single-point mutants,
+  all killed (`rng_policy`, `canary`, `exposure_report`, `falcon_agility`,
+  `bubble_conform`, `suite_registry`, `sign_binding`, `chain_context` added to the
+  original `shred_intent`, `era_kdf`, `migration_window` set). The harness mutates
+  in place and restores byte-identically, purging `__pycache__` between mutants.
+- `test_chain_context.py`: `TestHabitatFreeze` pins a single SHA-256 over all 116
+  habitat digests as a drift canary.
+- `test_make_bubble_vectors.py`: freeze-reproduce guard, regenerating the corpus and
+  asserting the vector values reproduce.
+- `test_gen_chain_table.py`: marker-handling tests for the chain-table generator.
+- `docs/claims.md`: a Public edition mapping from each shipped module to its test.
+
+### Changed
+- `NOTICE` and `README.md` now state plainly that this repository publishes the
+  composition-and-test half; the sealing, custody, ledger, envelope, rotation and
+  pack modules are private and not shipped.
+- `docs/BUBBLE-INVARIANTS.md`: added I9 (destruction is deliberate and
+  quorum-gated); `docs/BENCHMARKS.md` notes that the shipped suite is ML-KEM-768
+  while the SATS/1 rows measure ML-KEM-1024 on the private substrate.
+
+## [0.3.0]
+- SCITT statement and receipt binding with a live SCRAPI adapter (vcon-dev/scittles,
+  sebbi.pro).
+- 116 chain habitats across genesis-bound, EIP-155, passphrase and named bindings.
+
+## [0.2.0]
+- Era KDF hardening, shred-intent quorum, and algorithm migration window models.
+
+## [0.1.0]
+- Initial public reference framework: conformance vectors, NIST CAVP KAT, demo.

@@ -63,12 +63,12 @@ the suite and mutation counts re-derived on the current tree as marked below.
 
 | check | result |
 |---|---|
-| test suite | **478 / 478** (current tree; the 48b099a gate recorded 474 / 474) |
+| test suite | **486 / 486** (current tree; the 48b099a gate recorded 474 / 474) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11) |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **24 / 24 killed** (current tree; the 48b099a gate recorded 12 / 13 with one documented survivor) |
+| mutation | **25 / 25 killed** (current tree; the 48b099a gate recorded 12 / 13 with one documented survivor) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
@@ -104,7 +104,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
-| `tests/` | 28 modules, 478 tests |
+| `tests/` | 30 modules, 486 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
@@ -116,6 +116,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | `SECURITY.md` | security policy: what is in scope and how to report |
 | `LICENSE`, `NOTICE`, `.gitleaks.toml` | licence, attribution and the scope of this edition, and the secret-scan config |
 | `.github/` | the CI workflow (`workflows/ci.yml`) and the funding config (`FUNDING.yml`) |
+| `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff` | release history, how to contribute, the community standard, and how to cite the software |
 
 ## Security
 
