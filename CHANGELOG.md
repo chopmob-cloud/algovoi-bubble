@@ -7,8 +7,9 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- `docs/BUBBLE-CHARTER.md` and `docs/BUBBLE-ANNEX.md` (Phase C publication):
-  the framework charter and the claim-to-check map, scoped to the
+- `docs/BUBBLE-CHARTER.md`, `docs/BUBBLE-ANNEX.md` and
+  `docs/BUBBLE-THREAT-MODEL.md` (Phase C publication): the framework charter,
+  the claim-to-check map, and the threat model, scoped to the
   composition-and-test half.
 - `test_scitt_binding.py` `SigStructureContext`: pins the RFC 9052
   "Signature1" context literal so a wrong context fails a test, not just a grep.

@@ -93,6 +93,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | [`docs/claims.md`](docs/claims.md) | the claims register: each claim, the test behind it, what it does not cover |
 | [`docs/BUBBLE-CHARTER.md`](docs/BUBBLE-CHARTER.md) | the framework charter: the sentence, scope, assumptions, invariants, measured state |
 | [`docs/BUBBLE-ANNEX.md`](docs/BUBBLE-ANNEX.md) | the claim-to-check map: each claim, its verdict, and the evidence behind it |
+| [`docs/BUBBLE-THREAT-MODEL.md`](docs/BUBBLE-THREAT-MODEL.md) | the adversary model, non-goals, and the attack-to-guard map |
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |

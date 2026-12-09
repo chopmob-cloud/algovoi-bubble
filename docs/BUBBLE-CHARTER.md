@@ -75,6 +75,9 @@ tree. Nothing is typed from memory.
 No live wiring. Stage 4 issuance is owner-approval HOLD. No destructive
 capability is granted by this edition. Licensed Apache-2.0.
 
+The threat model for this edition is `docs/BUBBLE-THREAT-MODEL.md`: the
+adversary model, the non-goals, and the attack-to-guard map.
+
 The figures quoted here are measurements taken on this published
 implementation. Each is attributable to a raw log committed under `evidence/`
 or to a reproducible command, and a reader can check that the figure matches
