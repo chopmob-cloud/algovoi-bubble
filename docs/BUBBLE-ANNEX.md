@@ -1,0 +1,55 @@
+# Bubble Charter: Claim-to-Check Map
+
+Public edition annex. Every verdict cites a test file committed in this
+repository and the figure measured on this published implementation. The
+verdict vocabulary: PASS means the observed behaviour matches the claim under
+the cited test; ABSENT means no check exists. A row with no check is the work
+list, not a pass.
+
+## Post-quantum protection
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| P1 | Era keys bound to suite id, era, habitat digest, ML-KEM ciphertext digest, and purpose; the ratchet has no inverse | PASS | `tests/test_era_kdf.py`; corpus family era_kdf (8 cases) |
+| P2 | Hybrid signatures with AND verification and distinct context strings; verify fails closed | PASS | `tests/test_sign_binding.py`; corpus families sign_binding (10) and hybrid_sig (11); mutation SIGN01 |
+| P3 | Crypto-agility: registry, per-era negotiation, measured ratchet cost | PASS | `tests/test_suite_registry.py`; ratchet 3.239 us in `evidence/bench-era-vs-key-20261208.json` |
+| P4 | Migration windows; deprecation only after conformance passes | PASS | `tests/test_migration_window.py`; corpus family migration_window (3) |
+| P5 | Published golden vectors for ratchet, binding, merge, shredding | PASS | `vectors/bubble_vectors_v3.json`, 86 frozen-literal cases across 11 families; 86/86 in `tests/test_bubble_conform.py` |
+| P6 | Keys only from the library CSPRNG; RNG failure refuses rather than degrading | PASS | `tests/test_rng_policy.py`, including the mandated failed-RNG case |
+
+## Shredding and destruction
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| S1 | Intent shredding reaches a quorum verdict and never silently degrades | PASS | `tests/test_shred_intent.py`; corpus family shred_intent (15) |
+| S2 | Destroy order is fixed: store before envelope, never the reverse | PASS | `tests/test_destroy_order.py`; mutation DES01 |
+| S3 | Exposure is bounded by retained eras | PASS | `tests/test_exposure_report.py`; corpus family exposure_report (8) |
+| S4 | Canary signals fire on drift and do not fire on a clean state | PASS | `tests/test_canary.py`; corpus family canary (5) |
+| S5 | Fusion never extends a lifetime; destruction wins; refused merges write nothing | PASS | `tests/test_bubble_merge.py`; corpus family bubble_merge (9); mutations MERGE01, MERGE02 |
+
+## SCITT binding
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| C1 | Statement schema rejects unknown kinds, fields, and out-of-vocabulary verdicts | PASS | `tests/test_scitt_binding.py`; mutations SCITT01, SCITT02, SCITT05 |
+| C2 | Habitat digest, era bound, and bind outcome are enforced | PASS | `tests/test_scitt_binding.py`; mutations SCITT03, SCITT04, SCITT07 |
+| C3 | Receipt verification dispatches on shape and refuses a stale or misbound index | PASS | `tests/test_scitt_binding.py`; mutation SCITT06 |
+| C4 | The COSE_Sign1 signature structure uses the RFC 9052 context, not the Sign context | PASS | `tests/test_scitt_binding.py` SigStructureContext pins the literal "Signature1" |
+
+## Chain binding
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| H1 | Era keys bind to a chain habitat digest; a key for chain A is refused on chain B | PASS | `tests/test_chain_context.py`; 13340/13340 foreign opens refused in `evidence/bench-era-vs-key-20261208.json` |
+| H2 | Habitat provenance is recorded as a binding kind, never a comment | PASS | `tests/test_chain_context.py`, provenance registry |
+| H3 | The full habitat set is pinned by a single aggregate freeze digest | PASS | `tests/test_chain_context.py`, TestHabitatFreeze |
+
+## Mutation coverage
+
+37 single-point mutants across 15 modules, each a unique anchor killed by a
+named test. On a liboqs host all 37 are killed; in the clean room and CI the
+Falcon mutant is UNPROVEN (liboqs absent, its covering test early-returns on
+the refusal path), never counted as killed or as a pass.
+
+`mutation_harness.py` reports three mutually exclusive verdicts: KILLED,
+SURVIVED, UNPROVEN. The harness mutates in place and restores byte-identically.

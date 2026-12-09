@@ -98,5 +98,6 @@ pins it to the shipped chain table with two can-fail controls.
   root of trust changes the at-rest numbers; it does not change the rotation complexity
   class or the refusal properties.
 - **The 13.69% binding overhead is real.** It is paid, and it is small next to what it buys.
-- **M04 remains a documented mutation survivor** (verdict-string flip, 12/13 killed).
-  It is listed, not worked around.
+- **M04 (verdict-string flip) was a documented mutation survivor** until the constant-pin
+  test was added; the harness now reports 37/37 killed on a liboqs host, 36 killed + 1
+  unproven in the clean room, with no survivors.

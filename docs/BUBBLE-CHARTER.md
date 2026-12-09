@@ -1,0 +1,81 @@
+# Bubble Framework Charter
+
+Version 0.2 (public edition). Status: DRAFT for owner sign-off. This document
+grants no capability and authorises no live change. Live wiring remains behind
+the server-enforced operator approval gate, unchanged.
+
+This public edition of the charter is scoped to what this repository actually
+ships. The private estate holds a fuller charter covering the sealing, envelope,
+custody, rotation, and pack modules; that charter is not published.
+
+## 0. The sentence an owner would sign
+
+Bubble is the composition-and-test half of a perishable, hybrid post-quantum
+data-envelope reference framework: an HKDF-SHA256 era ratchet, habitat-bound
+AES-256-GCM sealing, ML-KEM-768 and ML-DSA-65 hybrid signing, migration-window
+negotiation, intent shredding, a SCITT statement and receipt adapter, and
+chain-bound era keys, specified here as a reproducible, conformance-tested and
+mutation-proven industry reference pattern that introduces no new hardness
+assumption and never collapses into a standard model under a new name.
+
+This edition ships key derivation, era management, algorithm migration, intent
+shredding, sign binding, SCITT binding, chain context, and the supporting
+modules, with their test suite, golden conformance vectors, NIST CAVP KAT
+fixtures, mutation harness, and evidence logs. The sealing, envelope, custody,
+rotation, and pack modules are in the private tree and are not shipped.
+
+## 0.5 Assumptions and non-goals
+
+Assumed: an adversary who stores ciphertext and waits; a network adversary who
+can replay, drop, and reorder; device theft with the device's keys; operator
+compromise of one shard below the threshold; a future CRQC breaking classical
+primitives but not ML-KEM-768 or ML-DSA-65 at their stated categories.
+
+Explicitly NOT covered: a compromised endpoint where the plaintext already
+exists; an adversary holding k of n shards plus the passphrase (that is the
+owner); a weak or compromised RNG; supply-chain compromise of the crypto
+library; any claim that the ratchet makes traffic analysis harder.
+
+## 1. The invariants
+
+The shipped invariants are I1 through I10, published verbatim in
+`docs/BUBBLE-INVARIANTS.md`. Each is bound to a failing test that proves the
+guard, not merely to a passing happy path.
+
+I1: the era is the unit of risk, and a shredded era never returns.
+I2: exposure is bounded by the eras still retained.
+I3: fusion never extends a lifetime.
+I4: fusion requires a proven key relationship.
+I5: a shared era needs both parents' keys.
+I6: the envelope evolves; it is not a fixed algorithm.
+I7: evidence, not confidence.
+I8: do not collapse bubble into the standard model.
+I9: destruction is deliberate, quorum-gated, and never automated by a single signal.
+I10: a host without the primitive refuses; it does not pass quietly.
+
+## 2. Measured state
+
+Every figure below is read from a committed log or a live run against this
+tree. Nothing is typed from memory.
+
+| measure | result | source |
+|---|---|---|
+| test suite | 488 passed, 50 subtests | live run, `tests/` |
+| conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
+| NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
+| mutation harness | 37 single-point mutants across 15 modules; 37/37 killed on a liboqs host, 36 killed + 1 unproven in the clean room and CI | `mutation_harness.py` |
+| rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
+| era shred | 0.1042 ms, irreversible in the measured path | same |
+| rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |
+| cross-chain binding | 13340/13340 foreign opens refused (116 x 115 matrix) | same |
+| security validation | 32 attacks blocked, 0 landed, honest controls fired | `docs/SECURITY-VALIDATION.md` |
+
+## 3. Boundary
+
+No live wiring. Stage 4 issuance is owner-approval HOLD. No destructive
+capability is granted by this edition. Licensed Apache-2.0.
+
+The figures quoted here are measurements taken on this published
+implementation. Each is attributable to a raw log committed under `evidence/`
+or to a reproducible command, and a reader can check that the figure matches
+the log.

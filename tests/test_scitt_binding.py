@@ -630,5 +630,21 @@ class MerkleReceiptVerification(unittest.TestCase):
         self.assertTrue(sb.verify_receipt(wire, self.ec_pub, leaf, 0, (1, root)))
 
 
+class SigStructureContext(unittest.TestCase):
+    """The COSE_Sign1 Sig_structure context string is a protocol constant
+    (RFC 9052 s4.4). The wrong string ("Signature") makes every signature
+    self-consistent but non-interoperable with any third-party TS, so the
+    literal is pinned by construction rather than trusted to the comment
+    beside it."""
+
+    def test_context_is_the_literal_Signature1(self):
+        struct = sb._sig_structure(b"", b"payload")
+        self.assertEqual(cbor2.loads(struct)[0], "Signature1")
+
+    def test_sign1_context_is_not_the_sign_context(self):
+        struct = sb._sig_structure(b"", None)
+        self.assertEqual(cbor2.loads(struct)[0], "Signature1")
+
+
 if __name__ == "__main__":
     unittest.main()

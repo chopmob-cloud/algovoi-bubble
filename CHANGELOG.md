@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `docs/BUBBLE-CHARTER.md` and `docs/BUBBLE-ANNEX.md` (Phase C publication):
+  the framework charter and the claim-to-check map, scoped to the
+  composition-and-test half.
+- `test_scitt_binding.py` `SigStructureContext`: pins the RFC 9052
+  "Signature1" context literal so a wrong context fails a test, not just a grep.
+
+### Fixed
+- `docs/BUBBLE-INVARIANTS.md`: the scope note listed `exposure` as unshipped;
+  corrected to name `exposure_report.py` as shipped (the private `exposure`
+  module is not) and to cite `exposure_report.make_report` as I2's enforcement.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

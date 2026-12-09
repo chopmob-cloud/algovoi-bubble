@@ -10,9 +10,10 @@ check that fails if it is removed.
 
 > **Scope.** This document describes the full estate. Of the modules named below, `bubble_merge.py`
 > is shipped in `src/`, and the conformance and KAT gates are shipped as `bubble_conform.py` and
-> `bubble_kat.py`. `epoch_store`, `bubble_life`, `gate_run`, `sats_seal`, `pack_verify` and
-> `exposure` are private and are not shipped here, so a command that names them cannot be run
-> from this repository.
+> `bubble_kat.py`. `epoch_store`, `bubble_life`, `gate_run`, `sats_seal` and `pack_verify`
+> are private and are not shipped here, so a command that names them cannot be run from this
+> repository. The exposure-reporting model ships as `exposure_report.py`; the private
+> `exposure` module is not shipped.
 
 ## I1 — The era is the unit of risk, and a shredded era never returns
 
@@ -29,7 +30,7 @@ operation may resurrect one.
 The exposure report states what an adversary holding the retained eras can read. It is the only honest
 form of a permanence claim: a number with a command behind it.
 
-* Enforced: `exposure.report(eras, break_kind=...)`.
+* Enforced: `exposure_report.make_report` computes `exposed = eras - destroyed` (owner ruling F-3), so a destroyed era is never counted as exposed.
 * Checked: `test_exposure*` in the suite; the live figure is regenerated, never typed.
 
 ## I3 — Fusion never extends a lifetime

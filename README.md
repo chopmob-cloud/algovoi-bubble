@@ -63,7 +63,7 @@ the suite and mutation counts re-derived on the current tree as marked below.
 
 | check | result |
 |---|---|
-| test suite | **486 / 486** (current tree; the 48b099a gate recorded 474 / 474) |
+| test suite | **488 / 488** (current tree; the 48b099a gate recorded 474 / 474) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11) |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
@@ -91,6 +91,8 @@ CI runs the same suite, demo, conformance and KAT on every push
 | document | what it holds |
 |---|---|
 | [`docs/claims.md`](docs/claims.md) | the claims register: each claim, the test behind it, what it does not cover |
+| [`docs/BUBBLE-CHARTER.md`](docs/BUBBLE-CHARTER.md) | the framework charter: the sentence, scope, assumptions, invariants, measured state |
+| [`docs/BUBBLE-ANNEX.md`](docs/BUBBLE-ANNEX.md) | the claim-to-check map: each claim, its verdict, and the evidence behind it |
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
@@ -104,7 +106,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
-| `tests/` | 30 modules, 486 tests |
+| `tests/` | 30 modules, 488 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
