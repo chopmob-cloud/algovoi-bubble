@@ -19,15 +19,16 @@ specific language governing permissions and limitations under the License.
 --------------------------------------------------------------------------------
 Scope of this edition
 
-This repository now contains the full reference implementation (src/), its test
-suite (tests/), golden conformance vectors (vectors/), NIST CAVP KAT fixtures
-(kat/cavp/), mutation harness, documentation (docs/), evidence logs (evidence/),
-and media (media/).
+This repository publishes the composition-and-test half of the Bubble
+reference implementation: src/ (key derivation, era management, algorithm
+migration, intent shredding, sign binding, SCITT adapter, chain context, and
+supporting modules), tests/, golden conformance vectors (vectors/), NIST CAVP
+KAT fixtures (kat/cavp/), mutation harness, documentation (docs/), evidence
+logs (evidence/), and media (media/).
 
-The reference implementation is a SANDBOX REFERENCE MODEL ONLY:
-- No live wiring, no destructive capability granted
-- Stage 4 (live wiring) remains owner-minted approval only (HOLD)
-- All validation was performed in isolated sandbox environments
+The sealing, envelope, custody, rotation, and pack modules are in the private
+tree and are not shipped here. Stage 4 (live wiring) remains owner-approval
+HOLD. No live wiring and no destructive capability are granted by this edition.
 
 The figures quoted in README.md and docs/ are measurements taken on this
 published implementation. Every figure is attributable to a raw log committed

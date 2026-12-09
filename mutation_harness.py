@@ -1,9 +1,10 @@
-"""mutation_harness.py — mutation-testing pass over shred_intent (Phase A+ batch).
+"""mutation_harness.py — mutation-testing pass over era-security modules.
 
-Measures whether the evidence suite actually KILLS logic breakage: applies
-seeded single-point mutations to a COPY of shred_intent.py in a fresh temp
-directory, runs test_shred_intent + test_adversarial against each mutant,
-and reports KILLED (suite fails, rc != 0) vs SURVIVED (suite passes, rc == 0).
+Applies seeded single-point mutations to COPIES of shred_intent.py,
+era_kdf.py and migration_window.py in a fresh temp directory, runs
+test_shred_intent, test_adversarial, test_grace_bounds, test_era_kdf and
+test_migration_window against each mutant, and reports KILLED (rc != 0)
+vs SURVIVED (rc == 0).
 
 Rules honoured:
 - Control: an unmutated copy must pass (rc == 0); if it does not, the harness
@@ -33,36 +34,64 @@ MODULE_FILES = [
     os.path.join(SRC, "shred_intent.py"),
     os.path.join(SRC, "era_kdf.py"),
     os.path.join(SRC, "sign_binding.py"),
+    os.path.join(SRC, "migration_window.py"),
     os.path.join(TESTS, "test_shred_intent.py"),
     os.path.join(TESTS, "test_adversarial.py"),
     os.path.join(TESTS, "test_grace_bounds.py"),
+    os.path.join(TESTS, "test_era_kdf.py"),
+    os.path.join(TESTS, "test_migration_window.py"),
 ]
-SUITES = ["test_shred_intent", "test_adversarial", "test_grace_bounds"]
+SUITES = ["test_shred_intent", "test_adversarial", "test_grace_bounds",
+          "test_era_kdf", "test_migration_window"]
 
 MUTANTS = [
-    ("M01-quorum-bypass", "QUORUM_MIN_SIGNALS = 2", "QUORUM_MIN_SIGNALS = 1"),
-    ("M02-grace-default-zero", "GRACE_DAYS_DEFAULT = 7", "GRACE_DAYS_DEFAULT = 0"),
-    ("M03-grace-cap-removed", "MAX_GRACE_DAYS = 365", "MAX_GRACE_DAYS = 100000"),
-    ("M04-verdict-string-flip", 'FAIL_VERDICT = "LEDGER_FAIL"', 'FAIL_VERDICT = "LEDGER_OK"'),
-    ("M05-intent-sig-bypass", 'if "signature" not in intent or not verify_intent(intent, pub):',
+    # (name, target_file, old, new)
+    ("M01-quorum-bypass", "shred_intent.py",
+     "QUORUM_MIN_SIGNALS = 2", "QUORUM_MIN_SIGNALS = 1"),
+    ("M02-grace-default-zero", "shred_intent.py",
+     "GRACE_DAYS_DEFAULT = 7", "GRACE_DAYS_DEFAULT = 0"),
+    ("M03-grace-cap-removed", "shred_intent.py",
+     "MAX_GRACE_DAYS = 365", "MAX_GRACE_DAYS = 100000"),
+    ("M04-verdict-string-flip", "shred_intent.py",
+     'FAIL_VERDICT = "LEDGER_FAIL"', 'FAIL_VERDICT = "LEDGER_OK"'),
+    ("M05-intent-sig-bypass", "shred_intent.py",
+     'if "signature" not in intent or not verify_intent(intent, pub):',
      'if "signature" not in intent:'),
-    ("M06-registry-required-bypass", "if signals and verifier_registry is None:",
+    ("M06-registry-required-bypass", "shred_intent.py",
+     "if signals and verifier_registry is None:",
      "if False and signals and verifier_registry is None:"),
-    ("M07-key-binding-bypass", "return vpub is not None and verify_signal(sig, vpub)",
+    ("M07-key-binding-bypass", "shred_intent.py",
+     "return vpub is not None and verify_signal(sig, vpub)",
      "return vpub is not None"),
-    ("M08-ledger-mismatch-bypass", "        if disagreeing:",
+    ("M08-ledger-mismatch-bypass", "shred_intent.py",
+     "        if disagreeing:",
      "        if False and disagreeing:"),
-    ("M09-clock-backwards-bypass", "        if now_dt < created:",
+    ("M09-clock-backwards-bypass", "shred_intent.py",
+     "        if now_dt < created:",
      "        if False and now_dt < created:"),
-    ("M10-cap-unenforced", "winners = candidates[:max_eras_per_activation]",
+    ("M10-cap-unenforced", "shred_intent.py",
+     "winners = candidates[:max_eras_per_activation]",
      "winners = list(candidates)"),
-    ("M11-double-destroy-bypass", "        if era in destroyed_eras:",
+    ("M11-double-destroy-bypass", "shred_intent.py",
+     "        if era in destroyed_eras:",
      "        if False and era in destroyed_eras:"),
-    ("M12-cancellation-bypass", "        if iid in cancelled_ids:",
+    ("M12-cancellation-bypass", "shred_intent.py",
+     "        if iid in cancelled_ids:",
      "        if False and iid in cancelled_ids:"),
-    ("M13-order-nondeterminism",
+    ("M13-order-nondeterminism", "shred_intent.py",
      'candidates.sort(key=lambda ci: (ci[0], ci[1].get("intent_id", "")))',
      "candidates.reverse()"),
+    # era_kdf guards (EK02: type coercion bypass, EK04: field-size bypass)
+    ("EK02-type-guard-bypass", "era_kdf.py",
+     'raise TypeError(\n            f"KDF info field must be str or bytes-like, got {type(x).__name__}")',
+     'b = str(x).encode("utf-8")  # EK02: type guard removed'),
+    ("EK04-size-guard-bypass", "era_kdf.py",
+     "    if len(b) > MAX_FIELD_LEN:",
+     "    if False and len(b) > MAX_FIELD_LEN:"),
+    # migration_window guard (MW01: conformance gate bypass)
+    ("MW01-conformance-gate-bypass", "migration_window.py",
+     "        if not self.conformance_ok:",
+     "        if False and not self.conformance_ok:"),
 ]
 
 
@@ -83,7 +112,7 @@ def _run_suite(cwd):
 
 
 def main():
-    print("mutation_harness: shred_intent mutation pass")
+    print("mutation_harness: era-security module mutation pass")
     print("host python: %s" % sys.version.split()[0])
     import cryptography
     print("cryptography: %s" % cryptography.__version__)
@@ -102,12 +131,12 @@ def main():
         shutil.rmtree(ctrl, ignore_errors=True)
 
     killed, survived, errors = [], [], []
-    for name, old, new in MUTANTS:
+    for name, target_file, old, new in MUTANTS:
         d = tempfile.mkdtemp(prefix="mut-" + name + "-")
         try:
             for f in MODULE_FILES:
                 shutil.copy2(os.path.join(HERE, f), d)
-            p = os.path.join(d, "shred_intent.py")
+            p = os.path.join(d, target_file)
             src = open(p, encoding="utf-8").read()
             n = src.count(old)
             if n != 1:

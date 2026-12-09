@@ -19,7 +19,11 @@ reason, and refusals write nothing and touch no inputs:
      identities cannot bypass the registry (external review 2026-12-05,
      D1);
   4. the grace window elapsed (default 7 days) since creation, on a clock
-     that never runs backwards — a backwards clock SUSPENDS the trigger;
+     that never runs backwards — a backwards clock SUSPENDS the trigger.
+     NOTE — freshness here is relative to created_at, not an absolute wall-
+     clock expiry. A sealed bubble (era key) has no wall-clock expiry
+     independent of its era number; the absolute binding is the era index
+     itself, which requires explicit destroy to become unavailable.
   5. no signed owner cancellation recorded for this intent;
   6. the era not already destroyed (no double-destroy).
 

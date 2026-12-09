@@ -453,5 +453,47 @@ class ReviewConfirmations(unittest.TestCase):
         self.assertEqual(d2["era"], 9)
 
 
+class VerdictLiteralControls(unittest.TestCase):
+    """M04-kill: the FAIL_VERDICT constant must be the literal string
+    'LEDGER_FAIL', and a quorum built with that literal must execute.
+
+    Under M04 (FAIL_VERDICT → 'LEDGER_OK'), the constant pin fails
+    immediately. Under a hypothetical variant that only flips _signal_ok's
+    comparison, the activation test refutes it too: signals carry the
+    hardcoded string "LEDGER_FAIL" so the mutated check
+    ('LEDGER_FAIL' == 'LEDGER_OK') → False → no quorum → REFUSE.
+    """
+
+    def test_fail_verdict_constant_is_the_literal_LEDGER_FAIL(self):
+        # Pins the constant's value. M04 flips it to 'LEDGER_OK', so
+        # assertEqual('LEDGER_OK', 'LEDGER_FAIL') fails → mutation killed.
+        self.assertEqual(SI.FAIL_VERDICT, "LEDGER_FAIL")
+
+    def test_activation_requires_literal_LEDGER_FAIL_verdict(self):
+        # Builds signals with the hardcoded string, NOT SI.FAIL_VERDICT.
+        # M04: _signal_ok() checks sig['verdict'] == 'LEDGER_OK', our signals
+        # carry 'LEDGER_FAIL' → no quorum → REFUSE → assertion fails → killed.
+        priv_v1 = Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(b"m04-kill-v1").digest())
+        priv_v2 = Ed25519PrivateKey.from_private_bytes(
+            hashlib.sha256(b"m04-kill-v2").digest())
+        reg = {"m04-v1": priv_v1.public_key(), "m04-v2": priv_v2.public_key()}
+        s1 = SI.sign_signal(priv_v1, verifier_id="m04-v1",
+                            verdict="LEDGER_FAIL",
+                            observation_digest="sha256:m04v1obs",
+                            ledger_id="ledger-m04")
+        s2 = SI.sign_signal(priv_v2, verifier_id="m04-v2",
+                            verdict="LEDGER_FAIL",
+                            observation_digest="sha256:m04v2obs",
+                            ledger_id="ledger-m04")
+        intent = SI.sign_intent(PRIV, intent_id="m04-literal-intent",
+                                era=5, ledger_id="ledger-m04",
+                                signals=[s1, s2],
+                                created_at=CREATED)
+        d = SI.evaluate([intent], [], set(), _now(8), PUB,
+                        verifier_registry=reg)
+        self.assertEqual(d["action"], "EXECUTE")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
