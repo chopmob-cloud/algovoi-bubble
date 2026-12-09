@@ -28,6 +28,12 @@ The host identifier in the raw JSON is an ephemeral container ID, not a machine 
 
 Source: `evidence/bench-sats-20261203.json`, produced by `sats/bench_sats.py`.
 
+> **Parameter note.** These rows measure SATS/1, the private substrate, which runs ML-KEM-1024 /
+> ML-DSA-87 (NIST Level 5) and so the operation names carry `1024` / `87`. The modules this public
+> repository ships (`suite_providers.py`, `era_kdf.py`) use **ML-KEM-768 / ML-DSA-65 (Level 3)**.
+> The figures below are faithful to the committed JSON and describe that substrate configuration,
+> not the shipped suite's parameters; do not read the `1024` names as the public edition's KEM.
+
 | operation | n | median ms | mean ms | p95 ms | ops/s |
 |---|---|---|---|---|---|
 | `mlkem1024_keygen` | 50 | 0.095 | 0.1 | 0.117 | 10008.9 |

@@ -8,8 +8,13 @@ sales conversation, a README or a handover.
 > in the private estate and are not shipped in this repository, so a row here is a claim the
 > private suite enforces, not a test you can run from here. Rows C20, C21 and C24 carry historical
 > measurements from that estate, recorded with their dates, and are not re-proved by the evidence
-> files shipped here. What this repository re-proves is its own 442-test suite and the recorded
+> files shipped here. What this repository re-proves is its own 478-test suite and the recorded
 > outputs in `evidence/`, and those are the figures the README quotes.
+>
+> **Public edition.** The claim rows C1–C24 below describe the private estate, which is not
+> shipped. The modules this repository *does* ship, and the shipped test that enforces each one,
+> are mapped in the Public edition table further down: every claim about the public edition
+> resolves to a file in `tests/` you can run here.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|
@@ -37,6 +42,35 @@ sales conversation, a README or a handover.
 | C22 | Permanence is treated as the vulnerability: the re-seal interval is a security parameter, and a bubble past its deadline is refused rather than warned — the refusal quoting the horizon and margin it was derived from | `test_cadence.py` (15) | cadence is arithmetic, not a scheduler: nothing here proves the re-seal actually ran |
 | C23 | A sealed artefact describes itself to a stranger — version, era, window, policy, habitat digest, chain anchor — parseable with no key and none of this project's code, refusing downgrade, truncation, trailing bytes and each mismatched fact by name | `test_bubble_header.py` (15) | the header is unsecret and unsigned: it states claims, it does not prove them |
 | C24 | Under a break of the key-encapsulation mathematics the loss is bounded and enumerable: an era whose only key copy was destroyed stays secret because no wrap remains to unwrap, and every era is partitioned into permanently-safe or exposed — including the false-destruction case where a pack carried its own wrapped key | `test_exposure.py` (14); historical permanence table in the private tree (365 eras: ciphertext-only 0/365, host capture 166/365, post-re-seed 1/365, destroyed 0) | says which days are lost, not how to keep them; a KEM break exposes every era whose wrapped copy still exists. **Permanence is against key recovery, not against the bulk cipher falling:** if AES-GCM itself is broken, destroyed-era ciphertext is exposed like any other ciphertext |
+
+## Public edition — what ships and what proves it
+
+Every module shipped in `src/` has a test in `tests/` that fails if the module stops doing what it
+says. These are the claims a reader of *this* repository can run and check; they do not depend on
+the private estate.
+
+| shipped module | enforcing test(s) | claim it makes |
+|---|---|---|
+| `era_kdf.py` | `test_era_kdf.py` | the era key is HKDF-SHA256 over five length-prefixed fields, the ratchet is one-way, and flipping any one field changes the output |
+| `destroy_order.py` | `test_destroy_order.py` | destroy is store-then-envelope, never reversed; an interrupted destroy is `INCOMPLETE`, never `COMPLETE`; there is no restore path |
+| `migration_window.py` | `test_migration_window.py` | both algorithms verify while the window is open; close requires conformance; the old algorithm is refused after a legal close |
+| `shred_intent.py` | `test_shred_intent.py`, `test_shred_quorum_keys.py`, `test_grace_bounds.py` | a shred intent executes only on a signed intent, exactly one era, two independent registered-verifier signals naming the same ledger, an elapsed grace window, no cancellation and no double-destroy |
+| `sign_binding.py` | `test_sign_binding.py`, `test_observation_digest_binding.py` | a signature binds the exact bytes it covers; a signal commits to a non-empty observation digest |
+| `suite_providers.py`, `suite_registry.py` | `test_suite_providers.py`, `test_hybrid_sig.py`, `test_suite_registry.py` | a suite declares its roles and refuses a seed that cannot serve them; a host missing a primitive refuses (I10) rather than skipping |
+| `chain_context.py` | `test_chain_context.py` | every habitat digest is 32 bytes, distinct, domain-separated from the other factories, and bound by the documented kind (genesis, EIP-155, passphrase, or name) |
+| `bubble_conform.py` | `test_bubble_conform.py` | a missing or unusable primitive reports FAIL / exit 2, never a silent OK |
+| `bubble_kat.py` | `test_kat.py` | an absent fixture set is refused with exit 2, and unreachable cases are documented, not hidden |
+| `bubble_merge.py` | `test_bubble_merge.py` | destruction wins on either side; a refused merge writes nothing |
+| `scitt_binding.py` | `test_scitt_binding.py`, `test_scrapi_adapter.py` | the COSE `Sig_structure` context is `Signature1`; receipt shapes dispatch by VDS before verification; a tampered proof fails |
+| `rng_policy.py` | `test_rng_policy.py` | the RNG policy refuses a weak or overridden source |
+| `exposure_report.py` | `test_exposure_report.py` | every era is partitioned into safe or exposed under a stated capture model |
+| `canary.py` | `test_canary.py` | a canary token trips the expected detector |
+| `falcon_agility.py` | `test_falcon_agility.py` | the agility lane selects and refuses suites by the conformance rules |
+| `bubble_demo.py` | `test_demo_mainnet_sweep.py`, `test_examples_four_testnets.py`, `test_sweeps.py` | the demo seals, opens and refuses across four testnets and 116 habitats, and exits non-zero if any expected refusal does not fire |
+
+`test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
+adversarial controls over the shred path, compromise-model checks, and the era-vs-key benchmark
+that validates the committed evidence.
 
 ## Residual risks — stated, not hidden
 

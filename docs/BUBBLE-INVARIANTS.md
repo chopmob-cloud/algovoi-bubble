@@ -104,6 +104,24 @@ convenient it looks.
 * Checked: every change to `bubble_life`, `epoch_store`, `exposure` or `bubble_merge` cites the
   invariant it preserves, in the commit message and in the gate.
 
+## I9 — Destruction is deliberate, quorum-gated, and never automated by a single signal
+
+An era's destruction is a signed intent naming exactly one era, and it executes only when every one
+of the following holds: the intent carries a valid signer signature; it names exactly one era; it
+carries at least two signals from *distinct, registered* verifier keys that all name the same failed
+ledger (quorum, closing RT-1 automated shred as a denial-of-service weapon); the grace window has
+elapsed on a clock that never runs backwards; no signed owner cancellation is recorded; and the era
+is not already destroyed. Anything missing is refused with a reason, and a refusal writes nothing and
+touches no input.
+
+* Enforced: `shred_intent.py` — `evaluate()` applies the checks in order and refuses on the first
+  unmet one; `_signal_ok()` checks a signal's shape (fail verdict, non-empty verifier id, non-empty
+  observation digest), and `_bound()` separately verifies the signal's signature under the key
+  registered for its verifier id, so an unsigned self-declared identity never counts.
+* Checked: `test_shred_intent.py`, `test_shred_quorum_keys.py` and `test_grace_bounds.py`, all in
+  the shipped suite. The `mutation_harness.py` mutant `M04-verdict-string-flip` proves the verdict
+  literal is load-bearing (the suite fails when `FAIL_VERDICT` no longer equals `LEDGER_FAIL`).
+
 ## I10 — A host without the primitive refuses; it does not pass quietly
 
 A run is valid only when every required primitive is importable and usable. A toolchain that
