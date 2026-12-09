@@ -528,5 +528,29 @@ class TestSecp256k1Suites(unittest.TestCase):
         self.assertNotEqual(k_evm, k_btc)
 
 
+class TestHabitatFreeze(unittest.TestCase):
+    """Drift canary: a single hash over every habitat digest.
+
+    Any change to a habitat's derivation (a constant, a domain tag, a binding
+    kind, or the set of habitats) changes this hash, so the whole 116-habitat
+    set is pinned by one assertion rather than a sample. This freezes the
+    published set; re-deriving the hash is a deliberate act that must cite why.
+    """
+
+    GOLDEN = "f64e6d31c7af16c711bfee2130306cf1600c1239c2c596aee6d1dbb00b32f406"
+
+    def test_every_habitat_digest_is_frozen(self):
+        import hashlib
+        import chain_context as CC
+        h = hashlib.sha256()
+        for name in sorted(CC.ALL_HABITATS):
+            h.update(name.encode("utf-8"))
+            h.update(b"\x00")
+            h.update(CC.ALL_HABITATS[name])
+            h.update(b"\n")
+        self.assertEqual(h.hexdigest(), self.GOLDEN,
+                         "a habitat digest changed; re-derive GOLDEN only with a stated reason")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

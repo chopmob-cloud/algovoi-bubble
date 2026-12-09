@@ -153,6 +153,10 @@ MUTANTS = [
      "    if len(raw) != 32:",
      "    if False:  # CHAINCTX01: short genesis hash accepted",
      ["tests/test_chain_context.py"]),
+    ("CHAINCTX02-reserved-tag-accepted", "chain_context.py",
+     "    if genesis_id in RESERVED_GENESIS_IDS:",
+     "    if False:  # CHAINCTX02: reserved domain tag accepted",
+     ["tests/test_chain_context.py"]),
 ]
 
 
