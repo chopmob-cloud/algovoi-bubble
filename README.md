@@ -68,7 +68,7 @@ the suite and mutation counts re-derived on the current tree as marked below.
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **25 / 25 killed** (current tree; the 48b099a gate recorded 12 / 13 with one documented survivor) |
+| mutation | **25 / 25 killed on a liboqs host; 24 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there). The 48b099a gate recorded 12 / 13. |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
@@ -112,7 +112,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, and the era-vs-keys benchmark (`--check` validates committed evidence) |
 | `docs/` | claims, invariants, coverage, benchmarks, validation, SCITT interop |
 | `evidence/` | machine-readable results and the raw logs |
-| `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED vs SURVIVED with a green-control gate |
+| `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED, SURVIVED, or UNPROVEN (covering test skipped / backend absent) with a green-control gate |
 | `SECURITY.md` | security policy: what is in scope and how to report |
 | `LICENSE`, `NOTICE`, `.gitleaks.toml` | licence, attribution and the scope of this edition, and the secret-scan config |
 | `.github/` | the CI workflow (`workflows/ci.yml`) and the funding config (`FUNDING.yml`) |

@@ -2,8 +2,10 @@
 
 Applies seeded single-point mutations IN PLACE, one at a time, over the shipped
 modules, runs the covering test file(s) for each, and reports KILLED (suite fails,
-rc != 0) vs SURVIVED (suite passes, rc == 0). Every mutation is restored
-byte-identically in a finally block and the restore is asserted.
+rc != 0), SURVIVED (suite passes, rc == 0, no skips), or UNPROVEN (suite passed only
+because a covering test skipped in this toolchain, e.g. liboqs absent for the falcon
+lane). Every mutation is restored byte-identically in a finally block and the restore
+is asserted.
 
 Why in place and not a temp copy: several covering tests resolve data relative to
 their own location (`vectors/`, `data/`, `Path(__file__).parent.parent`), so a
@@ -19,6 +21,8 @@ Rules honoured:
 - Restore is byte-identical and asserted; __pycache__ is purged before and after every
   mutant so a stale .pyc can never stand in for the mutated source.
 - Survivors are reported honestly as findings; nothing is worked around.
+- A mutant whose covering test skipped is reported UNPROVEN, never counted as killed
+  and never as a clean pass: a skip means the guard was never exercised here.
 - Sandbox only: no live wiring, no destructive capability.
 
 Usage: python mutation_harness.py
@@ -28,10 +32,13 @@ Exit codes: 0 = control green and every mutant judged with no anchor errors;
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+
+import importlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "src")
@@ -159,6 +166,14 @@ MUTANTS = [
      ["tests/test_chain_context.py"]),
 ]
 
+# Mutants whose covering path only exists when an optional backend is present.
+# The covering test early-returns and asserts the I10 refusal when the backend is
+# absent, so the mutated guard is never exercised: the mutant is UNPROVEN there,
+# never killed and never a clean pass. Value: (module, availability predicate).
+ENV_GATED = {
+    "FALCON01-verify-fail-open": ("falcon_agility", "falcon_enabled"),
+}
+
 
 def _tail(text, n=400):
     lines = [l for l in text.splitlines() if l.strip()]
@@ -184,7 +199,10 @@ def _run(test_files):
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *test_files],
         cwd=HERE, env=env, capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=300)
-    return r.returncode, time.time() - t0, (r.stdout + r.stderr)
+    out = r.stdout + r.stderr
+    m = re.search(r"(\d+) skipped", out)
+    skipped = int(m.group(1)) if m else 0
+    return r.returncode, time.time() - t0, out, skipped
 
 
 def _restore(path, raw):
@@ -195,6 +213,7 @@ def _restore(path, raw):
 
 
 def main():
+    sys.path.insert(0, SRC)
     print("mutation_harness: era-security module mutation pass (in-place, byte-identical restore)")
     print("host python: %s" % sys.version.split()[0])
     import cryptography
@@ -202,13 +221,23 @@ def main():
 
     # control: the whole covering set must pass unmutated
     _purge_pycache()
-    rc, wall, out = _run(ALL_TESTS)
+    rc, wall, out, _ = _run(ALL_TESTS)
     print("CONTROL rc=%d wall=%.3fs %s" % (rc, wall, _tail(out)))
     if rc != 0:
         print("HARNESS ERROR: control run failed — mutants not judged")
         return 1
 
-    killed, survived, errors = [], [], []
+    # Resolve each environment-gated mutant's availability on this surface.
+    env_ok = {}
+    for _name, (_mod, _pred) in ENV_GATED.items():
+        try:
+            env_ok[_name] = bool(getattr(importlib.import_module(_mod), _pred)())
+        except Exception:
+            env_ok[_name] = False
+    for _name, _ok in env_ok.items():
+        print("env-gate %s available=%s" % (_name, _ok))
+
+    killed, survived, unproven, errors = [], [], [], []
     for name, target_file, old, new, test_files in MUTANTS:
         path = os.path.join(SRC, target_file)
         raw = None
@@ -220,10 +249,25 @@ def main():
             if n != 1:
                 raise ValueError("replacement matched %d times" % n)
             open(path, "wb").write(text.replace(old, new).encode("utf-8"))
-            rc, wall, out = _run(test_files)
-            verdict = "KILLED" if rc != 0 else "SURVIVED"
-            (killed if rc != 0 else survived).append(name)
-            print("%s %s rc=%d wall=%.3fs %s" % (name, verdict, rc, wall, _tail(out)))
+            rc, wall, out, nskip = _run(test_files)
+            if rc != 0:
+                verdict = "KILLED"
+                killed.append(name)
+            elif nskip > 0 or env_ok.get(name) is False:
+                # Either the covering test(s) skipped in this toolchain, or the
+                # mutant's path needs an optional backend that is absent here (so
+                # the covering test early-returns on the refusal path). Either way
+                # the guard was never exercised: unproven, never killed or passed.
+                if env_ok.get(name) is False:
+                    verdict = "UNPROVEN (backend absent)"
+                else:
+                    verdict = "UNPROVEN (skipped)"
+                unproven.append(name)
+            else:
+                verdict = "SURVIVED"
+                survived.append(name)
+            print("%s %s rc=%d wall=%.3fs nskip=%d %s"
+                  % (name, verdict, rc, wall, nskip, _tail(out)))
         except ValueError as e:
             errors.append("%s: %s" % (name, e))
             print("%s ERROR (%s)" % (name, e))
@@ -238,10 +282,13 @@ def main():
     total = len(MUTANTS)
     score = 100.0 * len(killed) / total if total else 0.0
     print("---- summary ----")
-    print("mutants=%d killed=%d survived=%d errors=%d score=%.1f%%"
-          % (total, len(killed), len(survived), len(errors), score))
+    print("mutants=%d killed=%d survived=%d unproven=%d errors=%d score=%.1f%%"
+          % (total, len(killed), len(survived), len(unproven), len(errors), score))
     if survived:
         print("SURVIVORS (documented findings, not worked around): %s" % ", ".join(survived))
+    if unproven:
+        print("UNPROVEN (covering test skipped in this toolchain; not counted as killed): %s"
+              % ", ".join(unproven))
     if errors:
         print("ERRORS: %s" % "; ".join(errors))
     return 1 if errors else 0
