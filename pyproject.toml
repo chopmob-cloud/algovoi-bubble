@@ -33,7 +33,7 @@ bubble-demo = "bubble_demo:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["bubble_conform", "bubble_demo", "bubble_kat", "bubble_merge", "bubble_version", "canary", "chain_context", "destroy_order", "era_kdf", "exposure_report", "falcon_agility", "make_bubble_vectors", "migration_window", "rng_policy", "scitt_binding", "shred_intent", "sign_binding", "suite_providers", "suite_registry"]
+py-modules = ["bubble_conform", "bubble_demo", "bubble_kat", "bubble_merge", "bubble_pki", "bubble_version", "canary", "chain_context", "destroy_order", "era_kdf", "exposure_report", "falcon_agility", "make_bubble_vectors", "migration_window", "rng_policy", "scitt_binding", "shred_intent", "sign_binding", "suite_providers", "suite_registry"]
 
 [tool.setuptools.dynamic]
 version = { attr = "bubble_version.__version__" }

@@ -51,3 +51,6 @@ dist/
 # Internal review/plan working dirs — never publish
 .proof/
 .hermes/
+
+# Generated mutation evidence (regenerate with tools/pki_mutation_check.py)
+pki-mutation-result.json
