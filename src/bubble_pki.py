@@ -1,0 +1,776 @@
+"""bubble_pki.py — PQC-native certificate infrastructure on Bubble primitives.
+
+A Public Key Infrastructure (PKI) layer built directly on the Bubble sandbox
+primitives.  It issues ML-DSA-65 + Ed25519 (hybrid) certificates binding a
+subject identity to a signing key (and optionally an ML-KEM-768 encapsulation
+key), scoped to an epoch-bounded era and a chain habitat digest.
+
+Design grounded in:
+  * sign_binding.SignatureBundle — AND-verification, key-role separation,
+    context-string binding of suite+era (proven in the public edition);
+  * chain_context.make_habitat_digest — 32-byte per-chain binding.
+
+Security properties enforced (each has a covering test and a mutation proof):
+
+  F1  Epoch freshness comes from an EpochSource, never a bare caller integer.
+      A source that reports is_authentic() == False is refused.
+  F2  Trust anchors are self-signed root BubCerts; the presented chain must
+      terminate at a byte-identical anchor, whose own era must cover the epoch.
+  F3  The signature algorithm is bound in the TBS ("alg"); an unknown value is
+      refused.  A cert signed one way cannot be presented as another.
+  F4  The signature context era ("signed_at") is stored and committed, so the
+      SignatureBundle context is reconstructed exactly, not guessed.
+  F5  Every cert in the chain shares the leaf's habitat; a cross-habitat chain
+      is refused.
+  F6  Era windows are coherent (0 <= start <= end) at construction AND decode.
+  F7  Public-key byte lengths are validated (ML-DSA-65 1952, Ed25519 32,
+      ML-KEM-768 1184) before any key operation.
+  F8  The CA accepts live key objects, not raw secret bytes; raw input is only
+      accepted through the explicitly-labelled sandbox constructor.
+  F9  The chain is a supplied list; duplicate/cyclic links are refused via a
+      visited set, and depth is bounded.
+  F10 Keys are exposed by role (signing / encapsulation / classical), never as
+      one generic public_key, so a KEM key cannot be used to verify.
+  F11 A production CA cannot be constructed without a transparency backend;
+      issues are recorded before the cert is returned.
+  F12 Identity strings (subject_id, issuer_id, ca_id) are stripped of
+      surrounding whitespace; control characters are refused.
+  F15 A second issuance for the same subject and era is refused.
+
+Sandbox reference model only.  No live wiring, no hardware custody, no
+destructive capability.  Stage 4 (live issuance) remains HOLD.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Optional, Protocol, Sequence, runtime_checkable
+
+import cbor2
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
+from cryptography.hazmat.primitives.asymmetric import mldsa
+
+try:  # I10: a toolchain without ML-DSA-65 must refuse, never degrade.
+    from cryptography.hazmat.primitives.asymmetric.mldsa import (
+        MLDSA65PrivateKey,
+        MLDSA65PublicKey,
+    )
+    HYBRID_PQC_AVAILABLE = True
+except (ImportError, AttributeError):  # pragma: no cover - toolchain guard
+    MLDSA65PrivateKey = None  # type: ignore[assignment]
+    MLDSA65PublicKey = None  # type: ignore[assignment]
+    HYBRID_PQC_AVAILABLE = False
+
+import sign_binding
+
+__all__ = [
+    "ALG",
+    "SIG_SUITE",
+    "BubCert",
+    "BubCertError",
+    "BubbleCA",
+    "EpochSource",
+    "FixedEpochSource",
+    "TransparencyBackend",
+    "verify_chain",
+]
+
+# --- fixed constants -------------------------------------------------------
+
+ALG = "bubble-pki-hybrid-v1"
+"""The only signature algorithm this edition can produce or accept (F3)."""
+
+SIG_SUITE = "bubble-pki-v1"
+"""SignatureBundle context suite id (matches sign_binding token rules)."""
+
+_KNOWN_ALGS = frozenset({ALG})
+
+# Public-key byte lengths for the primitives bound by ALG (F7).
+_MLDSA65_PK_LEN = 1952
+_MLKEM768_PK_LEN = 1184
+_ED25519_PK_LEN = 32
+_HABITAT_LEN = 32
+
+# Bumped only when the wire schema changes incompatibly.
+_SCHEMA_VERSION = 1
+
+# Hard cap on the number of certs in one chain, and on the depth the decoder
+# will accept a caller-supplied value at (F9).
+_DEFAULT_MAX_CHAIN_DEPTH = 8
+
+
+class BubCertError(Exception):
+    """Raised for any certificate construction, decode or verification failure."""
+
+
+# --- freshness source (F1) -------------------------------------------------
+
+@runtime_checkable
+class EpochSource(Protocol):
+    """The PKI's root of freshness.
+
+    A verifier MUST NOT accept a bare integer epoch: any caller could pass a
+    value that makes an expired cert current.  Instead the epoch is obtained
+    from a source that also reports whether it is authentic.  In the sandbox
+    this is FixedEpochSource; in production it is a chain-verified settlement
+    round supplied by the caller.
+    """
+
+    def current_epoch(self) -> int:
+        ...
+
+    def is_authentic(self) -> bool:
+        ...
+
+
+class FixedEpochSource:
+    """Sandbox/test epoch source.
+
+    `authentic=True` mirrors a chain-verified settlement round; `authentic=False`
+    lets tests prove that an unauthenticated source is refused (F1).
+    """
+
+    def __init__(self, epoch: int, *, authentic: bool = True) -> None:
+        if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch < 0:
+            raise ValueError("epoch must be a non-negative int")
+        self._epoch = epoch
+        self._authentic = bool(authentic)
+
+    def current_epoch(self) -> int:
+        return self._epoch
+
+    def is_authentic(self) -> bool:
+        return self._authentic
+
+
+# --- transparency backend (F11) --------------------------------------------
+
+@runtime_checkable
+class TransparencyBackend(Protocol):
+    """Append-only issuance log (SCITT-shaped) the CA must record to.
+
+    A production CA cannot exist without one, so a compromised CA cannot issue
+    silently: every certificate digest is recorded before the cert is handed
+    back.
+    """
+
+    def register(self, cert_digest: bytes, cert_bytes: bytes) -> dict:
+        ...
+
+
+# --- certificate -----------------------------------------------------------
+
+def _norm_id(value):
+    """F12: normalise an identity string by stripping surrounding whitespace, so
+    " agent " and "agent" are the same subject.  Case-sensitive exact match is the
+    v1 rule (documented in the security plan).  A non-str value passes through
+    untouched so the type check in _validate_common raises the proper BubCertError."""
+    return value.strip() if isinstance(value, str) else value
+
+
+def _tbs_map(
+    *,
+    version: int,
+    alg: str,
+    subject_id: str,
+    dsa_pk: bytes,
+    kem_pk: Optional[bytes],
+    ed_pk: bytes,
+    era_start: int,
+    era_end: int,
+    signed_at: int,
+    habitat: bytes,
+    issuer_id: str,
+    issuer_digest: Optional[bytes],
+) -> dict:
+    """The exact map that gets signed.  Every committed field is present;
+    a field omitted here is not committed by the signature."""
+    return {
+        "v": version,
+        "alg": alg,
+        "sid": subject_id,
+        "dsa_pk": dsa_pk,
+        "kem_pk": kem_pk,          # None is encoded as CBOR null and committed
+        "ed_pk": ed_pk,
+        "era": [era_start, era_end],
+        "sat": signed_at,
+        "hab": habitat,
+        "iid": issuer_id,
+        "isd": issuer_digest,      # digest of issuer cert, or None for a root
+    }
+
+
+def _validate_common(
+    *,
+    version: int,
+    alg: str,
+    subject_id: str,
+    dsa_pk: bytes,
+    kem_pk: Optional[bytes],
+    ed_pk: bytes,
+    era_start: int,
+    era_end: int,
+    signed_at: int,
+    habitat: bytes,
+    issuer_id: str,
+    issuer_digest: Optional[bytes],
+) -> None:
+    """Validate types, sizes and coherence before any key operation (F3/F6/F7)."""
+    if version != _SCHEMA_VERSION:
+        raise BubCertError(f"unsupported schema version: {version}")
+    if alg not in _KNOWN_ALGS:
+        raise BubCertError(f"unknown algorithm: {alg!r}")
+    if not isinstance(subject_id, str) or not subject_id:
+        raise BubCertError("subject_id must be a non-empty str")
+    if not isinstance(issuer_id, str) or not issuer_id:
+        raise BubCertError("issuer_id must be a non-empty str")
+    for name in ("subject_id", "issuer_id"):
+        val = subject_id if name == "subject_id" else issuer_id
+        if any(ord(c) < 0x20 or ord(c) == 0x7F for c in val):
+            raise BubCertError(f"{name} must not contain control characters")
+    if not isinstance(dsa_pk, (bytes, bytearray)):
+        raise BubCertError("dsa_pk must be bytes")
+    if len(dsa_pk) != _MLDSA65_PK_LEN:
+        raise BubCertError(
+            f"dsa_pk must be {_MLDSA65_PK_LEN} bytes for ML-DSA-65 (got {len(dsa_pk)})"
+        )
+    if kem_pk is not None:
+        if not isinstance(kem_pk, (bytes, bytearray)):
+            raise BubCertError("kem_pk must be bytes or None")
+        if len(kem_pk) != _MLKEM768_PK_LEN:
+            raise BubCertError(
+                f"kem_pk must be {_MLKEM768_PK_LEN} bytes for ML-KEM-768 (got {len(kem_pk)})"
+            )
+    if not isinstance(ed_pk, (bytes, bytearray)):
+        raise BubCertError("ed_pk must be bytes")
+    if len(ed_pk) != _ED25519_PK_LEN:
+        raise BubCertError(
+            f"ed_pk must be {_ED25519_PK_LEN} bytes for Ed25519 (got {len(ed_pk)})"
+        )
+    if not isinstance(habitat, (bytes, bytearray)):
+        raise BubCertError("habitat must be bytes")
+    if len(habitat) != _HABITAT_LEN:
+        raise BubCertError(
+            f"habitat must be {_HABITAT_LEN} bytes (got {len(habitat)})"
+        )
+    for name, val in (("era_start", era_start), ("era_end", era_end), ("signed_at", signed_at)):
+        if isinstance(val, bool) or not isinstance(val, int):
+            raise BubCertError(f"{name} must be an int")
+        if val < 0:
+            raise BubCertError(f"{name} must be non-negative")
+    if era_start > era_end:
+        raise BubCertError(
+            f"era start ({era_start}) must be <= era end ({era_end})"
+        )
+    if issuer_digest is not None:
+        if not isinstance(issuer_digest, (bytes, bytearray)) or len(issuer_digest) != 32:
+            raise BubCertError("issuer_digest must be 32 bytes or None")
+
+
+class BubCert:
+    """An immutable hybrid certificate.
+
+    Private state is stored under underscore names; public keys are exposed
+    only by role (F10):
+        signing_key_bytes        -> ML-DSA-65 public key (verify signatures)
+        encapsulation_key_bytes   -> ML-KEM-768 public key, or None (KEM only)
+        classical_key_bytes       -> Ed25519 public key (verify classical half)
+    """
+
+    __slots__ = (
+        "_v", "_alg", "_sid", "_dsa_pk", "_kem_pk", "_ed_pk",
+        "_era_start", "_era_end", "_sat", "_hab", "_iid", "_isd",
+        "_ed_sig", "_ml_sig",
+    )
+
+    def __init__(
+        self,
+        *,
+        version: int,
+        alg: str,
+        subject_id: str,
+        dsa_pk: bytes,
+        kem_pk: Optional[bytes],
+        ed_pk: bytes,
+        era_start: int,
+        era_end: int,
+        signed_at: int,
+        habitat: bytes,
+        issuer_id: str,
+        issuer_digest: Optional[bytes],
+        ed_sig: bytes,
+        ml_sig: bytes,
+    ) -> None:
+        subject_id = _norm_id(subject_id)
+        issuer_id = _norm_id(issuer_id)
+        _validate_common(
+            version=version, alg=alg, subject_id=subject_id, dsa_pk=dsa_pk,
+            kem_pk=kem_pk, ed_pk=ed_pk, era_start=era_start, era_end=era_end,
+            signed_at=signed_at, habitat=habitat, issuer_id=issuer_id,
+            issuer_digest=issuer_digest,
+        )
+        if not isinstance(ed_sig, (bytes, bytearray)) or not ed_sig:
+            raise BubCertError("ed_sig must be non-empty bytes")
+        if not isinstance(ml_sig, (bytes, bytearray)) or not ml_sig:
+            raise BubCertError("ml_sig must be non-empty bytes")
+        self._v = version
+        self._alg = alg
+        self._sid = subject_id
+        self._dsa_pk = bytes(dsa_pk)
+        self._kem_pk = bytes(kem_pk) if kem_pk is not None else None
+        self._ed_pk = bytes(ed_pk)
+        self._era_start = era_start
+        self._era_end = era_end
+        self._sat = signed_at
+        self._hab = bytes(habitat)
+        self._iid = issuer_id
+        self._isd = bytes(issuer_digest) if issuer_digest is not None else None
+        self._ed_sig = bytes(ed_sig)
+        self._ml_sig = bytes(ml_sig)
+
+    # --- read-only, role-typed accessors (F10) -----------------------------
+
+    @property
+    def version(self) -> int:
+        return self._v
+
+    @property
+    def alg(self) -> str:
+        return self._alg
+
+    @property
+    def subject_id(self) -> str:
+        return self._sid
+
+    @property
+    def issuer_id(self) -> str:
+        return self._iid
+
+    @property
+    def signing_key_bytes(self) -> bytes:
+        """ML-DSA-65 public key.  For signature verification only."""
+        return self._dsa_pk
+
+    @property
+    def encapsulation_key_bytes(self) -> Optional[bytes]:
+        """ML-KEM-768 public key, or None.  For key encapsulation only."""
+        return self._kem_pk
+
+    @property
+    def classical_key_bytes(self) -> bytes:
+        """Ed25519 public key.  For verifying the classical signature half."""
+        return self._ed_pk
+
+    @property
+    def era(self) -> tuple[int, int]:
+        return (self._era_start, self._era_end)
+
+    @property
+    def signed_at(self) -> int:
+        return self._sat
+
+    @property
+    def habitat(self) -> bytes:
+        return self._hab
+
+    @property
+    def issuer_digest(self) -> Optional[bytes]:
+        """Digest of the issuer's cert, or None for a self-signed root."""
+        return self._isd
+
+    @property
+    def is_self_signed(self) -> bool:
+        return self._isd is None
+
+    # --- serialisation -----------------------------------------------------
+
+    def tbs(self) -> bytes:
+        """The canonical to-be-signed bytes: every _tbs_map field, including the
+        issuer digest link ("isd"); only the two signatures are excluded."""
+        d = _tbs_map(
+            version=self._v, alg=self._alg, subject_id=self._sid,
+            dsa_pk=self._dsa_pk, kem_pk=self._kem_pk, ed_pk=self._ed_pk,
+            era_start=self._era_start, era_end=self._era_end, signed_at=self._sat,
+            habitat=self._hab, issuer_id=self._iid, issuer_digest=self._isd,
+        )
+        return cbor2.dumps(d, canonical=True)
+
+    def encode(self) -> bytes:
+        """Full canonical encoding, including both signatures."""
+        d = _tbs_map(
+            version=self._v, alg=self._alg, subject_id=self._sid,
+            dsa_pk=self._dsa_pk, kem_pk=self._kem_pk, ed_pk=self._ed_pk,
+            era_start=self._era_start, era_end=self._era_end, signed_at=self._sat,
+            habitat=self._hab, issuer_id=self._iid, issuer_digest=self._isd,
+        )
+        d["ed_sig"] = self._ed_sig
+        d["ml_sig"] = self._ml_sig
+        return cbor2.dumps(d, canonical=True)
+
+    def cert_digest(self) -> bytes:
+        """SHA-256 over the full encoded cert (its identity as a chain link)."""
+        return hashlib.sha256(self.encode()).digest()
+
+    @classmethod
+    def decode(cls, data: bytes) -> "BubCert":
+        """Decode and fully validate a cert.  Refuses malformed input."""
+        if not isinstance(data, (bytes, bytearray)):
+            raise BubCertError("cert data must be bytes")
+        try:
+            d = cbor2.loads(bytes(data))
+        except Exception as exc:  # noqa: BLE001 - any decode fault is a refusal
+            raise BubCertError(f"cert is not valid CBOR: {exc}") from exc
+        if not hasattr(d, "get"):
+            raise BubCertError("cert is not a CBOR map")
+        return cls._from_map(d)
+
+    @classmethod
+    def _from_map(cls, d) -> "BubCert":
+        # cbor2 6.x decodes maps as frozendict; access via .get works on both.
+        def need(key):
+            if key not in d:
+                raise BubCertError(f"cert missing required field: {key}")
+            return d[key]
+
+        era = need("era")
+        if not isinstance(era, (list, tuple)) or len(era) != 2:
+            raise BubCertError("era must be a 2-element array")
+        kem = d.get("kem_pk", None)
+        isd = d.get("isd", None)
+        return cls(
+            version=need("v"),
+            alg=need("alg"),
+            subject_id=need("sid"),
+            dsa_pk=need("dsa_pk"),
+            kem_pk=bytes(kem) if kem is not None else None,
+            ed_pk=need("ed_pk"),
+            era_start=era[0],
+            era_end=era[1],
+            signed_at=need("sat"),
+            habitat=need("hab"),
+            issuer_id=need("iid"),
+            issuer_digest=bytes(isd) if isd is not None else None,
+            ed_sig=need("ed_sig"),
+            ml_sig=need("ml_sig"),
+        )
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, BubCert) and self.encode() == other.encode()
+
+    def __hash__(self) -> int:
+        return hash(self.cert_digest())
+
+    def __repr__(self) -> str:
+        return (
+            f"BubCert(subject_id={self._sid!r}, issuer_id={self._iid!r}, "
+            f"era={self.era}, signed_at={self._sat}, "
+            f"self_signed={self.is_self_signed})"
+        )
+
+
+# --- certificate authority ------------------------------------------------
+
+class BubbleCA:
+    """A hybrid (ML-DSA-65 + Ed25519) certificate authority.
+
+    Private key objects are held, never raw secret bytes (F8).  A production
+    CA requires a transparency backend at construction (F11).
+    """
+
+    def __init__(
+        self,
+        ca_id: str,
+        ml_dsa_private_key,
+        ed25519_private_key,
+        habitat: bytes,
+        *,
+        own_cert: Optional[BubCert] = None,
+        transparency: Optional[TransparencyBackend] = None,
+        sandbox: bool = False,
+    ) -> None:
+        if not HYBRID_PQC_AVAILABLE:  # pragma: no cover - toolchain guard
+            raise BubCertError(
+                "ML-DSA-65 is unavailable in this toolchain; refusing to build a "
+                "PKI CA rather than degrade to a classical stand-in (I10)"
+            )
+        ca_id = _norm_id(ca_id)
+        if not isinstance(ca_id, str) or not ca_id:
+            raise BubCertError("ca_id must be a non-empty str")
+        if not isinstance(habitat, (bytes, bytearray)) or len(habitat) != _HABITAT_LEN:
+            raise BubCertError(f"habitat must be {_HABITAT_LEN} bytes")
+        if not isinstance(ml_dsa_private_key, MLDSA65PrivateKey):
+            raise BubCertError("ml_dsa_private_key must be an MLDSA65PrivateKey")
+        if not isinstance(ed25519_private_key, Ed25519PrivateKey):
+            raise BubCertError("ed25519_private_key must be an Ed25519PrivateKey")
+        if own_cert is not None and not isinstance(own_cert, BubCert):
+            raise BubCertError("own_cert must be a BubCert or None")
+        if not sandbox and transparency is None:
+            raise BubCertError(
+                "a production CA requires a transparency backend; pass sandbox=True "
+                "only for sandbox use"
+            )
+        self._id = ca_id
+        self._ml = ml_dsa_private_key
+        self._ed = ed25519_private_key
+        self._hab = bytes(habitat)
+        self._own_cert = own_cert
+        self._transparency = transparency
+        self._sandbox = bool(sandbox)
+        # subject_id -> era_start of the last issuance (F15 misissuance guard)
+        self._registry: dict[str, int] = {}
+
+    # --- key objects (never raw secret bytes) ------------------------------
+
+    @classmethod
+    def from_private_keys(cls, ca_id, ml_dsa_private_key, ed25519_private_key,
+                          habitat, **kwargs) -> "BubbleCA":
+        """Primary constructor: takes live cryptography key objects."""
+        return cls(ca_id, ml_dsa_private_key, ed25519_private_key, habitat, **kwargs)
+
+    @property
+    def ca_id(self) -> str:
+        return self._id
+
+    @property
+    def habitat(self) -> bytes:
+        return self._hab
+
+    @property
+    def own_cert(self) -> Optional[BubCert]:
+        return self._own_cert
+
+    def _dsa_pub(self) -> bytes:
+        return self._ml.public_key().public_bytes_raw()
+
+    def _ed_pub(self) -> bytes:
+        return self._ed.public_key().public_bytes_raw()
+
+    # --- signing -----------------------------------------------------------
+
+    def self_sign(self, era: tuple[int, int], *, ml_kem_pk: Optional[bytes] = None) -> BubCert:
+        """Produce a self-signed root certificate (signed_at = 0)."""
+        era_start, era_end = self._coerce_era(era)
+        tbs_map = _tbs_map(
+            version=_SCHEMA_VERSION, alg=ALG, subject_id=self._id,
+            dsa_pk=self._dsa_pub(), kem_pk=ml_kem_pk, ed_pk=self._ed_pub(),
+            era_start=era_start, era_end=era_end, signed_at=0,
+            habitat=self._hab, issuer_id=self._id, issuer_digest=None,
+        )
+        tbs = cbor2.dumps(tbs_map, canonical=True)
+        ed_sig, ml_sig = self._sign(tbs, signed_at=0)
+        cert = BubCert(
+            version=_SCHEMA_VERSION, alg=ALG, subject_id=self._id,
+            dsa_pk=self._dsa_pub(), kem_pk=ml_kem_pk, ed_pk=self._ed_pub(),
+            era_start=era_start, era_end=era_end, signed_at=0,
+            habitat=self._hab, issuer_id=self._id, issuer_digest=None,
+            ed_sig=ed_sig, ml_sig=ml_sig,
+        )
+        self._own_cert = cert
+        return cert
+
+    def issue(
+        self,
+        subject_id: str,
+        ml_dsa_pk: bytes,
+        ed_pk: bytes,
+        era: tuple[int, int],
+        *,
+        ml_kem_pk: Optional[bytes] = None,
+    ) -> BubCert:
+        """Issue a certificate for `subject_id` under this CA.
+
+        Binds the subject to its ML-DSA-65 key (and optional ML-KEM-768 key),
+        in this CA's habitat, over the given era.  Records the issuance to the
+        transparency backend (production) and the in-memory misissuance registry.
+        """
+        subject_id = _norm_id(subject_id)
+        if self._own_cert is None:
+            raise BubCertError(
+                "CA has no certificate; call self_sign() (root) or pass own_cert"
+            )
+        era_start, era_end = self._coerce_era(era)
+        # F15: refuse a second issuance for the same subject in the same era.
+        prev = self._registry.get(subject_id)
+        if prev is not None and prev == era_start:
+            raise BubCertError(
+                f"duplicate issuance: {subject_id!r} already issued for era {era_start}"
+            )
+        issuer_digest = self._own_cert.cert_digest()
+        tbs_map = _tbs_map(
+            version=_SCHEMA_VERSION, alg=ALG, subject_id=subject_id,
+            dsa_pk=ml_dsa_pk, kem_pk=ml_kem_pk, ed_pk=ed_pk,
+            era_start=era_start, era_end=era_end, signed_at=era_start,
+            habitat=self._hab, issuer_id=self._id, issuer_digest=issuer_digest,
+        )
+        tbs = cbor2.dumps(tbs_map, canonical=True)
+        ed_sig, ml_sig = self._sign(tbs, signed_at=era_start)
+        cert = BubCert(
+            version=_SCHEMA_VERSION, alg=ALG, subject_id=subject_id,
+            dsa_pk=ml_dsa_pk, kem_pk=ml_kem_pk, ed_pk=ed_pk,
+            era_start=era_start, era_end=era_end, signed_at=era_start,
+            habitat=self._hab, issuer_id=self._id, issuer_digest=issuer_digest,
+            ed_sig=ed_sig, ml_sig=ml_sig,
+        )
+        # F11: a production CA records every issuance before returning it.
+        if self._transparency is not None:
+            self._transparency.register(cert.cert_digest(), cert.encode())
+        self._registry[subject_id] = era_start
+        return cert
+
+    # --- internals ---------------------------------------------------------
+
+    def _sign(self, tbs: bytes, *, signed_at: int) -> tuple[bytes, bytes]:
+        bundle = sign_binding.bundle_for(
+            classical_key=self._ed, pqc_key=self._ml,
+            suite_id=SIG_SUITE, era=signed_at, payload=tbs,
+        )
+        return bundle.classical_sig, bundle.pqc_sig
+
+    @staticmethod
+    def _coerce_era(era) -> tuple[int, int]:
+        if not isinstance(era, (list, tuple)) or len(era) != 2:
+            raise BubCertError("era must be a (start, end) pair")
+        start, end = era
+        for name, val in (("era start", start), ("era end", end)):
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                raise BubCertError(f"{name} must be a non-negative int")
+        if start > end:
+            raise BubCertError(f"era start ({start}) must be <= era end ({end})")
+        return start, end
+
+
+# --- verification ---------------------------------------------------------
+
+def _verify_cert_signature(cert: BubCert, issuer: BubCert) -> None:
+    """Verify one cert's hybrid signature against the issuer's public keys."""
+    try:
+        ed_pub = Ed25519PublicKey.from_public_bytes(issuer._ed_pk)  # noqa: SLF001
+        ml_pub = MLDSA65PublicKey.from_public_bytes(issuer._dsa_pk)  # noqa: SLF001
+    except Exception as exc:  # noqa: BLE001 - invalid key bytes are a refusal
+        raise BubCertError("issuer public key is invalid") from exc
+    bundle = sign_binding.SignatureBundle(cert._ed_sig, cert._ml_sig)  # noqa: SLF001
+    ok = bundle.verify(
+        classical_public_key=ed_pub,
+        pqc_public_key=ml_pub,
+        suite_id=SIG_SUITE,
+        era=cert.signed_at,
+        payload=cert.tbs(),
+    )
+    if not ok:
+        raise BubCertError(
+            f"signature verification failed for subject {cert.subject_id!r}"
+        )
+
+
+def verify_chain(
+    chain: Sequence[BubCert],
+    *,
+    epoch_source: EpochSource,
+    trust_anchors: Sequence[BubCert],
+    max_chain_depth: int = _DEFAULT_MAX_CHAIN_DEPTH,
+) -> dict:
+    """Verify a leaf-to-root certificate chain.
+
+    `chain[0]` is the leaf, `chain[-1]` is the root.  Returns a dict describing
+    the verified leaf, or raises BubCertError naming the first failed check.
+
+    Checks, in order:
+      * the epoch source is authentic (F1) and yields a non-negative int;
+      * chain length is within [1, max_chain_depth] (F9);
+      * no duplicate/cyclic links (F9);
+      * the chain is contiguous: chain[i].issuer_digest == chain[i+1].cert_digest();
+      * every cert's algorithm is known (F3);
+      * every cert shares the leaf's habitat (F5);
+      * the leaf's era covers the current epoch (F6);
+      * the root is self-signed, matches a trust anchor byte-for-byte, and its
+        era covers the current epoch (F2);
+      * every cert's hybrid signature verifies against its issuer (root: itself).
+    """
+    if not isinstance(epoch_source, EpochSource):
+        raise BubCertError("epoch_source must implement EpochSource")
+    if not epoch_source.is_authentic():
+        raise BubCertError("epoch source is not authentic (F1)")
+    epoch = epoch_source.current_epoch()
+    if isinstance(epoch, bool) or not isinstance(epoch, int) or epoch < 0:
+        raise BubCertError("epoch source returned an invalid epoch")
+
+    if not chain:
+        raise BubCertError("chain is empty")
+    chain = list(chain)
+    for c in chain:
+        if not isinstance(c, BubCert):
+            raise BubCertError("chain elements must be BubCert")
+    if not isinstance(max_chain_depth, int) or max_chain_depth < 1:
+        raise BubCertError("max_chain_depth must be a positive int")
+    if len(chain) > max_chain_depth:
+        raise BubCertError(
+            f"chain too deep: {len(chain)} > {max_chain_depth}"
+        )
+
+    leaf = chain[0]
+    leaf_habitat = leaf._hab  # noqa: SLF001
+
+    # F9: reject duplicate links (a repeated cert is a cycle attempt).
+    seen: set[bytes] = set()
+    for c in chain:
+        d = c.cert_digest()
+        if d in seen:
+            raise BubCertError("circular chain detected (duplicate cert in chain)")
+        seen.add(d)
+
+    # F3 + F5: algorithm and habitat uniform across the chain.
+    for c in chain:
+        if c._alg not in _KNOWN_ALGS:  # noqa: SLF001
+            raise BubCertError(f"unknown algorithm in chain: {c._alg!r}")
+        if c._hab != leaf_habitat:  # noqa: SLF001
+            raise BubCertError("habitat mismatch in chain")
+
+    # Contiguity: each cert's issuer_digest must equal the next cert's digest.
+    for i in range(len(chain) - 1):
+        if chain[i]._isd is None:  # noqa: SLF001
+            raise BubCertError(
+                "chain does not terminate: a non-root cert has no issuer digest"
+            )
+        if chain[i]._isd != chain[i + 1].cert_digest():  # noqa: SLF001
+            raise BubCertError("chain link mismatch: issuer digest does not match")
+
+    root = chain[-1]
+    if not root.is_self_signed:
+        raise BubCertError("chain does not terminate at a self-signed root")
+
+    # F6: leaf era freshness.
+    if not (leaf._era_start <= epoch <= leaf._era_end):  # noqa: SLF001
+        raise BubCertError(
+            f"epoch {epoch} outside leaf era {leaf._era_start}..{leaf._era_end}"
+        )
+
+    # F2: root must be a configured trust anchor and within its own era.
+    if not trust_anchors:
+        raise BubCertError("no trust anchors configured")
+    anchor_digests = {a.cert_digest() for a in trust_anchors if isinstance(a, BubCert)}
+    if root.cert_digest() not in anchor_digests:
+        raise BubCertError("untrusted issuer: root does not match a trust anchor")
+    if not (root._era_start <= epoch <= root._era_end):  # noqa: SLF001
+        raise BubCertError(
+            f"trust anchor era {root._era_start}..{root._era_end} does not cover epoch {epoch}"
+        )
+
+    # F4 + signatures: verify each link against its issuer (root against itself).
+    for i, c in enumerate(chain):
+        issuer = chain[i + 1] if i + 1 < len(chain) else c
+        _verify_cert_signature(c, issuer)
+
+    return {
+        "subject_id": leaf.subject_id,
+        "signing_key_bytes": leaf.signing_key_bytes,
+        "encapsulation_key_bytes": leaf.encapsulation_key_bytes,
+        "classical_key_bytes": leaf.classical_key_bytes,
+        "era": leaf.era,
+        "habitat": leaf.habitat,
+        "issuer_id": leaf.issuer_id,
+        "chain_depth": len(chain),
+    }
