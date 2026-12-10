@@ -8,7 +8,7 @@ sales conversation, a README or a handover.
 > in the private estate and are not shipped in this repository, so a row here is a claim the
 > private suite enforces, not a test you can run from here. Rows C20, C21 and C24 carry historical
 > measurements from that estate, recorded with their dates, and are not re-proved by the evidence
-> files shipped here. What this repository re-proves is its own 488-test suite and the recorded
+> files shipped here. What this repository re-proves is its own 532-test suite and the recorded
 > outputs in `evidence/`, and those are the figures the README quotes.
 >
 > **Public edition.** The claim rows C1–C24 below describe the private estate, which is not

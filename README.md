@@ -11,7 +11,7 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository publishes the **composition-and-test half** of Bubble with its proof: 19
+This repository publishes the **composition-and-test half** of Bubble with its proof: 20
 modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
 evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter. The operational
 core (sealing, custody, ledger, envelope, rotation, pack verification) is private and not shipped;
@@ -58,17 +58,17 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-proven on 2026-12-08 at commit `48b099a` (tree `0ff4848d`); the table records that gate, with
+Re-proven on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`); the table records that gate, with
 the suite and mutation counts re-derived on the current tree as marked below.
 
 | check | result |
 |---|---|
-| test suite | **488 / 488** (current tree; the 48b099a gate recorded 474 / 474) |
+| test suite | **532 / 532** (current tree) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **37 / 37 killed on a liboqs host; 36 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there). The 48b099a gate recorded 12 / 13. |
+| mutation | **37 / 37 killed on a liboqs host; 36 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there); the PKI layer adds **25 / 25 killed** via `tools/pki_mutation_check.py` |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
@@ -106,8 +106,8 @@ CI runs the same suite, demo, conformance and KAT on every push
 
 | path | contents |
 |---|---|
-| `src/` | 19 modules: the reference implementation, the SCITT binding and the demo |
-| `tests/` | 30 modules, 488 tests |
+| `src/` | 20 modules: the reference implementation, the SCITT binding, the PKI layer, and the demo |
+| `tests/` | 31 modules, 532 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

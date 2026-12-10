@@ -58,9 +58,10 @@ The guards above are not asserted; they are exercised:
 - 37 single-point mutants across 15 modules, each killed by a named test:
   37/37 on a liboqs host, 36 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
-  path, so it is classified unproven, never a pass).
+  path, so it is classified unproven, never a pass). The PKI layer adds
+  25 mutants (25/25 killed) via `tools/pki_mutation_check.py`.
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
-  488 passed, 50 subtests.
+  532 passed, 50 subtests.
 
 The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. The
 sealing, envelope, custody, rotation, and pack modules are private and their
