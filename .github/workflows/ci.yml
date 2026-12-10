@@ -34,7 +34,9 @@ jobs:
       - name: KAT
         run: python -m bubble_kat kat/cavp
       - name: mutation
-        run: python mutation_harness.py
+        run: |
+          python mutation_harness.py
+          python tools/pki_mutation_check.py
       - name: secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
