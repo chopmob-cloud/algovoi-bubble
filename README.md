@@ -64,7 +64,7 @@ the suite and mutation counts re-derived on the current tree as marked below.
 | check | result |
 |---|---|
 | test suite | **488 / 488** (current tree; the 48b099a gate recorded 474 / 474) |
-| SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11) |
+| SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |

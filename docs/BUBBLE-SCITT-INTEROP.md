@@ -121,7 +121,12 @@ fact others can verify, not a claim only the operator makes.
 
 ## 8. Open questions for the owner
 
-1. Which TS: public, or lab-private? (Decides metadata-leak exposure.)
+1. **Resolved (2026-12-10): the Transparency Service is the operator's
+   choice.** Any trusted SCITT TS URL works — sebbi.pro and a self-hosted
+   scittles instance are two verified options, not the only ones. The PKI
+   layer's `ScittTransparencyBackend` (`src/bubble_pki.py`) takes a
+   caller-supplied `base_url` and records each certificate issuance to that
+   service, so a deployment points at whatever provider the user chooses.
 2. Statement scope: all five event classes, or erasure + verdict first?
 3. Is the metadata leak (erasure timing visible to feed observers) acceptable
    given the system's erasure promise?
