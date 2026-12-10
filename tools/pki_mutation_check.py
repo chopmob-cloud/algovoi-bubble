@@ -153,6 +153,12 @@ MUTATIONS = [
         "test": "F11TransparencyTests::test_issuance_is_recorded",
     },
     {
+        "id": "F11-scitt-backend-submit",
+        "old": b'        receipt = self._transport.submit(wire)',
+        "new": b'        receipt = None  # MUT-F11C: submission disabled',
+        "test": "ScittTransparencyBackendTests::test_register_submits_to_service",
+    },
+    {
         "id": "F12-identity-normalisation",
         "old": b'    return value.strip() if isinstance(value, str) else value',
         "new": b'    return value  # MUT-F12: normalisation disabled',

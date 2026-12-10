@@ -19,7 +19,8 @@ from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
 import chain_context
 import bubble_pki as PKI
 from bubble_pki import (
-    ALG, BubCert, BubCertError, BubbleCA, FixedEpochSource, verify_chain,
+    ALG, BubCert, BubCertError, BubbleCA, FixedEpochSource,
+    ScittTransparencyBackend, SEBBI_PRO_URL, verify_chain,
 )
 
 HAB_A = chain_context.ALGORAND_MAINNET_HABITAT
@@ -35,6 +36,15 @@ class _RecordingTransparency:
     def register(self, cert_digest: bytes, cert_bytes: bytes) -> dict:
         self.records.append((cert_digest, cert_bytes))
         return {"index": len(self.records) - 1}
+
+
+class _FakeScittHttp:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, method, url, *, headers, body, timeout=None):
+        self.calls.append((method, url, body))
+        return (201, {}, b"receipt")
 
 
 def _keys():
@@ -330,6 +340,47 @@ class F11TransparencyTests(unittest.TestCase):
         leaf = ca.issue("leaf", ml_pub, ed_pub, (0, 10))
         self.assertEqual(len(tr.records), 1)
         self.assertEqual(tr.records[0][0], leaf.cert_digest())
+
+
+class ScittTransparencyBackendTests(unittest.TestCase):
+    def setUp(self):
+        self.http = _FakeScittHttp()
+        self.key = Ed25519PrivateKey.generate()
+        self.digest = hashlib.sha256(b"fake-cert").digest()
+        self.cert = b"fake-cert-bytes"
+
+    def test_register_submits_to_service(self):
+        backend = ScittTransparencyBackend(
+            "https://ts.example", self.http, signing_key=self.key)
+        result = backend.register(self.digest, self.cert)
+        self.assertEqual(len(self.http.calls), 1)
+        method, url, body = self.http.calls[0]
+        self.assertEqual(method, "POST")
+        self.assertEqual(url, "https://ts.example/entries")
+        self.assertEqual(result["cert_digest"], self.digest.hex())
+        self.assertEqual(result["receipt"], b"receipt")
+
+    def test_arbitrary_url_is_honoured(self):
+        a = _FakeScittHttp()
+        b = _FakeScittHttp()
+        ScittTransparencyBackend("https://one.example", a, signing_key=self.key) \
+            .register(self.digest, self.cert)
+        ScittTransparencyBackend("https://two.example", b, signing_key=self.key) \
+            .register(self.digest, self.cert)
+        self.assertEqual(a.calls[0][1], "https://one.example/entries")
+        self.assertEqual(b.calls[0][1], "https://two.example/entries")
+
+    def test_sebbi_pro_is_one_option_not_default(self):
+        self.assertEqual(SEBBI_PRO_URL, "https://sebbi.pro")
+        # The backend requires a caller-supplied URL; it never defaults to
+        # sebbi.pro (an empty base_url is refused by the transport).
+        with self.assertRaises(ValueError):
+            ScittTransparencyBackend("", self.http, signing_key=self.key)
+
+    def test_refuses_non_ed25519_key(self):
+        with self.assertRaisesRegex(BubCertError, "Ed25519PrivateKey"):
+            ScittTransparencyBackend(
+                "https://ts.example", self.http, signing_key="not-a-key")
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")

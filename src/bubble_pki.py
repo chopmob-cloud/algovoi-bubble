@@ -36,7 +36,9 @@ Security properties enforced, each with a covering test. The load-bearing guard 
   F10 Keys are exposed by role (signing / encapsulation / classical), never as
       one generic public_key, so a KEM key cannot be used to verify.
   F11 A production CA cannot be constructed without a transparency backend;
-      issues are recorded before the cert is returned.
+      issues are recorded before the cert is returned.  ScittTransparencyBackend
+      is a concrete backend recording to any trusted SCITT TS URL (sebbi.pro is
+      one option, not a default).
   F12 Identity strings (subject_id, issuer_id, ca_id) are stripped of
       surrounding whitespace; control characters are refused in subject_id
       and issuer_id.
@@ -71,6 +73,7 @@ except (ImportError, AttributeError):  # pragma: no cover - toolchain guard
     HYBRID_PQC_AVAILABLE = False
 
 import sign_binding
+import scitt_binding
 
 __all__ = [
     "ALG",
@@ -81,6 +84,8 @@ __all__ = [
     "EpochSource",
     "FixedEpochSource",
     "TransparencyBackend",
+    "ScittTransparencyBackend",
+    "SEBBI_PRO_URL",
     "verify_chain",
 ]
 
@@ -165,6 +170,49 @@ class TransparencyBackend(Protocol):
 
     def register(self, cert_digest: bytes, cert_bytes: bytes) -> dict:
         ...
+
+
+# --- concrete SCITT transparency backend (F11) -----------------------------
+
+#: One example of a public SCITT Transparency Service. Any trusted SCITT TS
+#: URL works; this constant documents one option, it is not a default.
+SEBBI_PRO_URL = "https://sebbi.pro"
+
+
+class ScittTransparencyBackend:
+    """Record every issuance to a SCITT Transparency Service at a caller-chosen
+    trusted URL.
+
+    ``base_url`` is the operator's choice, not this module's: any trusted SCITT
+    TS works (a self-hosted scittles instance, ``SEBBI_PRO_URL``, or another
+    service). ``http`` is an injected callable with the signature
+
+        http(method, url, *, headers, body, timeout) -> (status, headers, body)
+
+    (see :class:`scitt_binding.ScrapiTransport`); ``signing_key`` is the
+    Ed25519 key the CA uses as its SCITT identity. ``register`` signs the cert
+    bytes as a COSE_Sign1 statement and submits them to ``{base_url}/entries``,
+    returning the cert digest and the receipt the TS returned.
+
+    No network call is made by this module itself: the caller supplies ``http``
+    so a test double can stand in for the live service.
+    """
+
+    def __init__(self, base_url, http, *, signing_key, key_id=None,
+                 token=None, poll_interval=1.0, max_attempts=20, timeout=None):
+        if not isinstance(signing_key, Ed25519PrivateKey):
+            raise BubCertError("signing_key must be an Ed25519PrivateKey")
+        self._transport = scitt_binding.ScrapiTransport(
+            base_url, http, token=token, poll_interval=poll_interval,
+            max_attempts=max_attempts, timeout=timeout)
+        self._signing_key = signing_key
+        self._key_id = key_id
+
+    def register(self, cert_digest: bytes, cert_bytes: bytes) -> dict:
+        stmt = {"cert_digest": cert_digest.hex(), "cert": cert_bytes}
+        wire = scitt_binding.sign_statement(self._signing_key, stmt, self._key_id)
+        receipt = self._transport.submit(wire)
+        return {"cert_digest": cert_digest.hex(), "receipt": receipt}
 
 
 # --- certificate -----------------------------------------------------------
