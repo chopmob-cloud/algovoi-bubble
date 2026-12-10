@@ -470,18 +470,40 @@ def _mmr_included_root(i, node, path):
     return node
 
 
+def normalise_entry_digest(wire: bytes) -> bytes:
+    """CCF entry-digest: SHA-256 of COSE_Sign1 with the unprotected map replaced
+    by an empty map and tag 18 applied.
+
+    Justin Dobson (sebbi.pro, 2026-12-08) confirmed the rule:
+
+        entry_digest = SHA-256( cbor( Tag(18, [protected_bstr, {}, payload, sig]) ) )
+
+    The protected header, payload and signature are taken byte-for-byte as
+    submitted. Only the unprotected map is replaced. An untagged statement is
+    treated as if it carried tag 18 (the tag is added before hashing).
+
+    Anything that must be covered by the log entry should sit in the protected
+    header; the unprotected map is explicitly outside the digest by design.
+    """
+    obj = cbor2.loads(wire)
+    if isinstance(obj, cbor2.CBORTag) and obj.tag == 18:
+        prot, _, payload, sig = obj.value
+    else:
+        prot, _, payload, sig = obj
+    return hashlib.sha256(
+        cbor2.dumps(cbor2.CBORTag(18, [prot, {}, payload, sig]))
+    ).digest()
+
+
 def mmr_leaf_hash(index, entry_digest, ts=b""):
     """MMR leaf hash per draft-ietf-scitt-receipts-mmr-profile-01.
 
     ``H(0x00 || (index+1) || H(ts) || entry_digest)``
 
-    ``entry_digest`` is sha256 of the statement bytes as registered with the
-    TS. The reference implementation (sebbi.pro) normalises by computing
-    sha256 over the COSE_Sign1 with an **empty unprotected map** (tag 18 is
-    kept, the unprotected map is replaced with ``{}``). Callers that submit
-    statements with a non-empty unprotected header (e.g. a KID) must supply
-    the digest of the normalised form rather than the submitted bytes; consult
-    your TS's documentation to confirm the normalisation rule.
+    ``entry_digest`` must be the CCF-normalised digest; use
+    :func:`normalise_entry_digest` to compute it from the submitted statement
+    bytes. For statements submitted with an empty unprotected map (the common
+    case) ``normalise_entry_digest(wire)`` equals ``sha256(wire)``.
 
     ``ts`` is the per-entry timestamp bytes carried in the proof; pass ``b""``
     when the proof entry has only two elements (index + path).

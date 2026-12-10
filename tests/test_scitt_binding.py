@@ -519,6 +519,39 @@ class MmrReceiptVerification(unittest.TestCase):
         with self.assertRaises(sb.ScittVerificationError):
             sb.verify_receipt(wire, self.ed_pub, self.lh2, 2, (2, b""))
 
+    def test_normalise_entry_digest_strips_uhdr(self):
+        """normalise_entry_digest must strip a non-empty unprotected map."""
+        priv, _ = _keypair()
+        prot = cbor2.dumps({1: -8})
+        payload = b"test"
+        sig = priv.sign(sb._sig_structure(prot, payload))
+        wire_empty = cbor2.dumps(cbor2.CBORTag(18, [prot, {}, payload, sig]))
+        wire_kid   = cbor2.dumps(cbor2.CBORTag(18, [prot, {4: b"kid123"}, payload, sig]))
+        self.assertEqual(
+            sb.normalise_entry_digest(wire_empty),
+            sb.normalise_entry_digest(wire_kid),
+            "normalise_entry_digest must produce same digest regardless of unprotected map",
+        )
+        self.assertNotEqual(
+            hashlib.sha256(wire_kid).digest(),
+            sb.normalise_entry_digest(wire_kid),
+            "sha256(wire_kid) must differ from the normalised digest when uhdr is non-empty",
+        )
+
+    def test_normalise_entry_digest_untagged(self):
+        """normalise_entry_digest must handle untagged (bare array) statements."""
+        priv, _ = _keypair()
+        prot = cbor2.dumps({1: -8})
+        payload = b"test"
+        sig = priv.sign(sb._sig_structure(prot, payload))
+        wire_tagged   = cbor2.dumps(cbor2.CBORTag(18, [prot, {}, payload, sig]))
+        wire_untagged = cbor2.dumps([prot, {}, payload, sig])
+        self.assertEqual(
+            sb.normalise_entry_digest(wire_tagged),
+            sb.normalise_entry_digest(wire_untagged),
+            "untagged statement must digest the same as the tagged form",
+        )
+
     def test_sebbi_pro_known_answer(self):
         """Pinned sebbi.pro receipt (2026-12-08, index 10443, path_len=0).
 
@@ -532,6 +565,10 @@ class MmrReceiptVerification(unittest.TestCase):
         statement; sebbi.pro mirrors it. This test is not a round-trip
         through our own signing code: the TS signature over the MMR peak is
         independently produced by sebbi.pro.
+
+        The entry_digest is computed via normalise_entry_digest (CCF rule:
+        sha256 of Tag(18, [protected, {}, payload, sig])). For this statement
+        the unprotected map was already empty so the result equals sha256(wire).
         """
         from cryptography.hazmat.primitives.asymmetric.ed25519 import (
             Ed25519PublicKey as _Pub,
@@ -550,6 +587,22 @@ class MmrReceiptVerification(unittest.TestCase):
         index = 10443
         ts_pub = _Pub.from_public_bytes(bytes.fromhex(ts_pub_hex))
         entry_digest = bytes.fromhex(entry_digest_hex)
+        # normalise_entry_digest on the statement wire must equal sha256(wire)
+        # here because the unprotected map was already empty.
+        stmt_wire = bytes.fromhex(
+            "d284585fa401270fa3017275726e3a627562626c653a6d6d722d6b617402676669"
+            "787475726508a101a30101200621582037074c7bc752134e4b28da98405d46b30c"
+            "308ba4546b38460871bffa3f39cc481901022f1901036a746578742f706c61696e"
+            "a05820d6886408cb07dff340eab57a63adb25da218c7c6e9e1a618a9b7cfc95201"
+            "80b158401b16afdd0dccd8d7da54837aaf12fd7ec2baac730954af9b0d73a6c16d"
+            "2790834083d15a14e775d2e77f833e85af278421effb1494e5e62003bd0905bdb4"
+            "4c0a"
+        )
+        self.assertEqual(
+            sb.normalise_entry_digest(stmt_wire),
+            entry_digest,
+            "normalise_entry_digest must equal sha256(wire) for empty unprotected map",
+        )
         leaf_h = sb.mmr_leaf_hash(index, entry_digest)
         ok = sb.verify_receipt(receipt_bytes, ts_pub, leaf_h, index, (index, b""))
         self.assertTrue(ok, "sebbi.pro KAT: receipt did not verify")
