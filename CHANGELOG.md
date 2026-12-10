@@ -7,6 +7,14 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- `mutation_harness.py`: five new mutants pinning the guards the 2026-12-06
+  red team exposed (EK01 negative era, EK03 era ceiling, EK05 empty habitat
+  digest, EK06 empty ML-KEM ct digest, CHAINCTX03 EIP-155 u64 bound), closing
+  the RT-1 coverage gap; `test_chain_context.py` gains
+  `test_make_habitat_digest_evm_u64_bound_refused`, pinning both directions
+  (refusal above 2**64, acceptance at the boundary). The harness now covers
+  42 mutants: 42/42 killed on a liboqs host (100.0%); the clean room kills 41
+  and reports FALCON01 unproven (liboqs absent). Suite: 533 tests.
 - `docs/BUBBLE-CHARTER.md`, `docs/BUBBLE-ANNEX.md` and
   `docs/BUBBLE-THREAT-MODEL.md` (Phase C publication): the framework charter,
   the claim-to-check map, and the threat model, scoped to the
