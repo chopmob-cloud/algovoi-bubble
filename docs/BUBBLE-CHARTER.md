@@ -60,10 +60,10 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 532 passed, 50 subtests | live run, `tests/` |
+| test suite | 533 passed, 50 subtests | live run, `tests/` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 37 single-point mutants across 15 modules; 37/37 killed on a liboqs host, 36 killed + 1 unproven in the clean room and CI; plus 25 PKI mutants, 25/25 killed | `mutation_harness.py`, `tools/pki_mutation_check.py` |
+| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 25 PKI mutants, 25/25 killed | `mutation_harness.py`, `tools/pki_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |

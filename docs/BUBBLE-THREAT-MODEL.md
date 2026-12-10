@@ -47,6 +47,8 @@ Explicitly not covered, and not claimed:
 | Seed silently ignored on a keyless suite | Rule 3 refusal in `_make_keys` | mutation SUITE01; `tests/test_suite_providers.py` |
 | Unknown statement kind, field, or verdict | schema guards | mutations SCITT01, SCITT02, SCITT05 |
 | Habitat provenance confusion | binding-kind registry, never a comment | mutations CHAINCTX01, CHAINCTX02; `tests/test_chain_context.py` |
+| Out-of-range chain_id degrades to a raw OverflowError | EIP-155 u64 bound check raises a clean refusal | mutation CHAINCTX03; `tests/test_chain_context.py` (red team RT-1, 2026-12-06) |
+| Malformed era input (negative, over ceiling, empty digest) | `_check_era` and `derive_era_key` guards refuse with ValueError | mutations EK01, EK03, EK05, EK06; `tests/test_era_kdf.py` |
 | Destruction fired by a single signal | quorum of distinct registered verifier keys | mutations M01-M13; `tests/test_shred_intent.py` |
 
 ## 4. Empirical validation
@@ -55,13 +57,13 @@ The guards above are not asserted; they are exercised:
 
 - 32 attacks blocked, 0 landed, honest positive controls 6/6, mutation
   controls 4/4 (`docs/SECURITY-VALIDATION.md`).
-- 37 single-point mutants across 15 modules, each killed by a named test:
-  37/37 on a liboqs host, 36 killed + 1 unproven in the clean room and CI
+- 42 single-point mutants across 15 modules, each killed by a named test:
+  42/42 on a liboqs host, 41 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
   path, so it is classified unproven, never a pass). The PKI layer adds
   25 mutants (25/25 killed) via `tools/pki_mutation_check.py`.
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
-  532 passed, 50 subtests.
+  533 passed, 50 subtests.
 
 The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. The
 sealing, envelope, custody, rotation, and pack modules are private and their

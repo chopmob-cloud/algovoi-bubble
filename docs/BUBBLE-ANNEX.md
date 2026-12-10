@@ -46,8 +46,8 @@ list, not a pass.
 
 ## Mutation coverage
 
-37 single-point mutants across 15 modules, each a unique anchor killed by a
-named test. On a liboqs host all 37 are killed; in the clean room and CI the
+42 single-point mutants across 15 modules, each a unique anchor killed by a
+named test. On a liboqs host all 42 are killed; in the clean room and CI the
 Falcon mutant is UNPROVEN (liboqs absent, its covering test early-returns on
 the refusal path), never counted as killed or as a pass.
 

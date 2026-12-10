@@ -63,12 +63,12 @@ the suite and mutation counts re-derived on the current tree as marked below.
 
 | check | result |
 |---|---|
-| test suite | **532 / 532** (current tree) |
+| test suite | **533 / 533** (current tree) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **37 / 37 killed on a liboqs host; 36 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there); the PKI layer adds **25 / 25 killed** via `tools/pki_mutation_check.py` |
+| mutation | **42 / 42 killed on a liboqs host; 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there); the PKI layer adds **25 / 25 killed** via `tools/pki_mutation_check.py` |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
@@ -107,7 +107,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | path | contents |
 |---|---|
 | `src/` | 20 modules: the reference implementation, the SCITT binding, the PKI layer, and the demo |
-| `tests/` | 31 modules, 532 tests |
+| `tests/` | 31 modules, 533 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

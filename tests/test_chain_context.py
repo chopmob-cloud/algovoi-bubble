@@ -303,6 +303,23 @@ class TestEVMChainContext(unittest.TestCase):
             with self.assertRaises((ValueError, TypeError)):
                 CC.make_habitat_digest_evm(chain_id=bad, name="test")  # type: ignore[arg-type]
 
+    def test_make_habitat_digest_evm_u64_bound_refused(self):
+        """RT-1: chain_id at or above 2**64 must raise a clean ValueError.
+
+        The EIP-155 binding packs chain_id into 8 bytes; without the bound
+        check, chain_id=2**64 leaks a raw OverflowError from to_bytes()
+        instead of the module's ValueError contract (red team 2026-12-06).
+        """
+        import chain_context as CC
+        for cid in (2**64, 2**64 + 1, 2**70):
+            with self.assertRaises(ValueError) as ctx:
+                CC.make_habitat_digest_evm(chain_id=cid, name="test")
+            self.assertIn("u64", str(ctx.exception))
+        # Boundary values that fit the u64 binding are accepted.
+        for cid in (1, 2**63 - 1, 2**64 - 1):
+            self.assertEqual(
+                len(CC.make_habitat_digest_evm(chain_id=cid, name="test")), 32)
+
     def test_all_habitats_are_distinct(self):
         """Every supported chain produces a unique habitat digest."""
         import chain_context as CC
