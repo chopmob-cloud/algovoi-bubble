@@ -69,6 +69,7 @@ tree. Nothing is typed from memory.
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |
 | cross-chain binding | 13340/13340 foreign opens refused (116 x 115 matrix) | same |
 | security validation | 2026-12-15 fresh-container gate: 725 tests + 50 subtests, six mutation batteries all caught, WAF red-team 26/26 sound; PKI red-team 46/46 sound; fault injection 0 allowed / 0 unexpected; liboqs-host FALCON01 killed (42/42) | `evidence/cleanroom-public-20261215.txt`, `evidence/pki-redteam-20261215.txt`, `evidence/pki-sidechannel-fault-20261215.txt`, `evidence/cleanroom-liboqs-20261215.txt`, `docs/SECURITY-VALIDATION.md` |
+| audit-remediation re-gate | 2026-12-15 clean-room: 769 passed + 53 subtests, conformance 86/86, demo 174/174, KAT 7 families (0 failed), mutation 41 killed + 1 unproven, batteries 39/39 PKI, 6/6 CRL, 7/7 CRL fetch, 6/6 root custody, 14/14 composite authority, 18/18 KEM binding, 47/47 merge gate, PKI red-team 46/46, fault 0 allowed / 0 unexpected | `evidence/cleanroom-remediation-20261215.txt` |
 
 ## 3. Boundary
 
