@@ -1,0 +1,65 @@
+Bubble v0.4.1 fresh-container gate, 2026-12-15
+Container: bubble-v041-fresh (python:3.12-slim, Python 3.12.16), cryptography 51.0.1, pytest pytest 9.2.0
+Gated tree: d2a5ddfa89a8819de516e446334cea787a531075 (tag v0.4.1, commit eab4d0a)
+
+=== compileall ===
+compileall rc=0
+=== pytest ===
+........................................................................ [ 92%]
+.......................................................                  [100%]
+725 passed, 50 subtests passed in 5.03s
+pytest rc=0
+=== unittest ===
+Ran 690 tests in 4.085s
+OK
+=== demo (module) ===
+RESULT: 174/174 checks passed
+PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused — four testnets, five mainnet chains and all 116 bound habitats.
+=== demo (documented path) ===
+PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused — four testnets, five mainnet chains and all 116 bound habitats.
+=== conformance ===
+vectors: 86/86 matched
+overall: PASS
+=== KAT ===
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable [PASS]
+KAT PASS lanes: 7
+=== mutation_harness ===
+mutants=42 killed=41 survived=0 unproven=1 errors=0 score=97.6%
+UNPROVEN (covering test skipped in this toolchain; not counted as killed): FALCON01-verify-fail-open
+=== mutation batteries ===
+--- pki
+[restore] byte-identical=True green=True agility_green=True
+
+SUMMARY: 36/36 caught; missed/unapplied=[]
+--- crl
+[restore] byte-identical=True green=True
+
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- crl_fetch
+[restore] byte-identical=True green=True
+
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- root_custody
+[restore] byte-identical=True green=True
+
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- authority
+[restore] byte-identical=True green=True
+
+SUMMARY: 14/14 caught; missed/unapplied=[]
+--- merge_gate
+[restore] byte-identical=True green=True
+
+SUMMARY: 47/47 caught; missed/unapplied=[]
+=== red-team battery (WAF PQC enforcement core, /work/waf) ===
+SOUND=26  BYPASS=0  ERROR=0  FAIL=0
+Honest baselines: SOUND
+
+Wrote /work/waf/redteam/report.json and report.md
+redteam rc=0

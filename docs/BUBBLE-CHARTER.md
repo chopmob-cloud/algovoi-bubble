@@ -68,7 +68,7 @@ tree. Nothing is typed from memory.
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |
 | cross-chain binding | 13340/13340 foreign opens refused (116 x 115 matrix) | same |
-| security validation | 32 attacks blocked, 0 landed, honest controls fired | `docs/SECURITY-VALIDATION.md` |
+| security validation | 2026-12-15 fresh-container gate: 725 tests + 50 subtests, six mutation batteries all caught, red-team battery 26/26 sound | `evidence/cleanroom-public-20261215.txt`, `docs/SECURITY-VALIDATION.md` |
 
 ## 3. Boundary
 

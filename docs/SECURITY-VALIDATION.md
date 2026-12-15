@@ -1,5 +1,52 @@
 # Security validation
 
+## v0.4.1 validation record (2026-12-15, current)
+
+Run in a fresh VM2 clean-room container (`bubble-v041-fresh`, `python:3.12-slim`,
+Python 3.12.16, `cryptography` 51.0.1, pytest 9.2.0) against the committed tree
+`d2a5ddf` (tag `v0.4.1`, commit `eab4d0a`). Raw log:
+[`evidence/cleanroom-public-20261215.txt`](../evidence/cleanroom-public-20261215.txt).
+
+| measure | result |
+|---|---|
+| test suite | 725 passed, 50 subtests passed |
+| unittest | Ran 690 tests, OK |
+| demo (module and documented path) | 174 / 174 checks passed |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 PASS lanes |
+| `mutation_harness.py` | 42 mutants: 41 killed, 0 survived, 1 unproven (FALCON01), 0 errors, score 97.6% |
+| PKI mutation battery | 36 / 36 caught |
+| CRL mutation battery | 6 / 6 caught |
+| CRL fetch mutation battery | 6 / 6 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| merge gate mutation battery | 47 / 47 caught |
+| wheel installed in a clean venv | rc 0; `bubble-demo` PASS; imports OK |
+| red-team battery (WAF `redteam/battery.py`, 26 attacks) | 26 / 26 SOUND, 0 bypass, 0 error, 0 fail; honest baselines SOUND |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
+What this run does not prove:
+
+- The red-team battery exercises the WAF PQC enforcement core (`algovoi_waf`
+  `pqc_decision`, `payment`, `behaviour`, `pqc_payment`). The v0.4.1 PKI layer
+  (`bubble_pki`, `bubble_crl`, `crl_fetch`, `root_custody`,
+  `composite_authority`, `kem_binding`) is covered by its unit tests and the six
+  mutation batteries, not by a dedicated red-team battery.
+- FALCON01 is unproven in this toolchain: its covering test skips because liboqs
+  is absent, so it is classified unproven, never a pass.
+- No cryptographic break, side-channel, timing or fault-injection analysis was
+  attempted; hardness is inherited from `cryptography` and its ML-KEM / ML-DSA
+  implementations. No live wiring was exercised.
+
+---
+
+## Earlier validation record (2026-12-04)
+
+The material below is the validation record of the previous composition-and-test
+edition. Some paths it names (`sats/`, `validation/`) are in the private estate and
+are not shipped in this repository. It is kept as history.
+
 Run 2026-12-04 in a clean room on Linux x86_64, Python 3.12.16, `cryptography` 50.0.1,
 against a `git archive` of the committed tree. Raw results:
 `evidence/cleanroom-public-20261204.txt` and

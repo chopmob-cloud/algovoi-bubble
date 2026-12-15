@@ -64,9 +64,10 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-verified in the VM2 clean room on 2026-12-15 against tree `0a38487` (v0.4.1);
-the suite and mutation counts are from that run. An earlier gate ran on
-2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
+Re-verified in a fresh VM2 clean-room container on 2026-12-15 against tree `d2a5ddf`
+(v0.4.1, commit `eab4d0a`); the suite, mutation and red-team counts are from that run,
+logged at [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
+An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
 
 | check | result |
 |---|---|
@@ -115,7 +116,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
-| [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | 32 attacks, mutation controls, secret sweep |
+| [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | the validation record: clean-room gate, mutation batteries, red-team battery |
 | [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | primitive surface and binding families |
 | [`docs/BUBBLE-SCITT-INTEROP.md`](docs/BUBBLE-SCITT-INTEROP.md) | SCITT interop: the statement and receipt binding, the live SCRAPI adapter, and what remains unproven |
 

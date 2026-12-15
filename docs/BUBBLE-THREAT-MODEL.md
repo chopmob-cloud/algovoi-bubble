@@ -147,8 +147,10 @@ Explicitly not covered, and not claimed:
 
 The guards above are not asserted; they are exercised:
 
-- 32 attacks blocked, 0 landed, honest positive controls 6/6, mutation
-  controls 4/4 (`docs/SECURITY-VALIDATION.md`).
+- Clean-room gate 2026-12-15 (fresh VM2 container, tree `d2a5ddf`): suite 725
+  passed + 50 subtests, demo 174/174, conformance 86/86, KAT 7 families, six
+  mutation batteries all caught, red-team battery 26/26 sound
+  (`evidence/cleanroom-public-20261215.txt`).
 - 42 single-point mutants across 15 modules, each killed by a named test:
   42/42 on a liboqs host, 41 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
