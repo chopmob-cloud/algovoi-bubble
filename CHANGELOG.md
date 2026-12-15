@@ -7,6 +7,14 @@ All notable changes to this project are recorded here. The format follows
 ## [0.4.1] - 2026-12-15
 
 ### Added
+- `tools/pki_redteam_battery.py` (46 checks: 39 refusal attacks, 1
+  implicit-rejection detection, 6 honest controls, 46/46 SOUND) and
+  `tools/pki_sidechannel_fault_check.py` (250 single-bit flips all refused,
+  timing smoke measurement), both run in CI; evidence in
+  `evidence/pki-redteam-20261215.txt` and
+  `evidence/pki-sidechannel-fault-20261215.txt`.
+  `evidence/cleanroom-liboqs-20261215.txt` records the liboqs-host run that
+  kills FALCON01 (42/42 mutants, 100.0%).
 - `bubble_pki.py`: the Bubble PKI module — a `BubbleCA` that issues `BubCert`
   certificates over the ML-KEM + ML-DSA hybrid, with enforcement guards
   F16–F22 and G3: CA constraints (`is_ca`, `pathLen`), key-usage separation,
