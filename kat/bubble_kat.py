@@ -208,7 +208,7 @@ def run_all(cavp_dir: str) -> dict:
         ed_e = _load(cavp_dir, "ML-KEM-encapDecap-FIPS203_expectedResults.json")
         exp_k = {t["tcId"]: bytes.fromhex(t["k"])
                  for g in ed_e["testGroups"] for t in g["tests"] if "k" in t}
-        matched = unreachable = 0
+        matched = unreachable = failed = 0
         for g in ed_p["testGroups"]:
             if g.get("parameterSet") != "ML-KEM-768":
                 continue
@@ -216,15 +216,17 @@ def run_all(cavp_dir: str) -> dict:
                 if set(t.keys()) == {"c", "dk", "tcId"} and _oqs is not None:
                     # VAL: liboqs ctor accepts the expanded 2400 B dk
                     # (length-validated); decap_secret reproduces k exactly.
+                    # A wrong result or an exception is a real failure,
+                    # never documented-unreachable.
                     try:
                         kem = _oqs.KeyEncapsulation(
                             "ML-KEM-768", secret_key=bytes.fromhex(t["dk"]))
                         if kem.decap_secret(bytes.fromhex(t["c"])) == exp_k[t["tcId"]]:
                             matched += 1
                         else:
-                            unreachable += 1
+                            failed += 1
                     except Exception:
-                        unreachable += 1
+                        failed += 1
                 else:
                     # AFT: coin not injectable on any installed binding
                     # (encapsulate() takes no coin arg; encap_secret() 2-arg).
@@ -232,9 +234,10 @@ def run_all(cavp_dir: str) -> dict:
                     # fixture author (mixed 5/10 under zero-ct probe).
                     # Both stay honestly unreachable - never synthesized.
                     unreachable += 1
-        results["mlkem_encapdecap"] = {"total": matched + unreachable,
+        results["mlkem_encapdecap"] = {"total": matched + unreachable + failed,
                                        "matched": matched,
-                                       "unreachable": unreachable}
+                                       "unreachable": unreachable,
+                                       "failed": failed}
     else:
         results["mlkem_keygen_ek"] = {"total": 0, "matched": 0,
                                       "unreachable": 0, "note": "mlkem absent"}
@@ -254,9 +257,11 @@ def summarise(results: dict) -> str:
         total = r["total"]
         matched = r["matched"]
         unreach = r.get("unreachable", 0)
-        ok = (matched + unreach == total)
+        failed = r.get("failed", 0)
+        ok = (matched + unreach + failed == total) and failed == 0
         lines.append(f"  {family}: {matched}/{total} matched, "
-                     f"{unreach} unreachable [{'PASS' if ok else 'FAIL'}]")
+                     f"{unreach} unreachable, {failed} failed "
+                     f"[{'PASS' if ok else 'FAIL'}]")
     return "\n".join(lines)
 
 
@@ -271,7 +276,9 @@ def _gate_ok(results: dict) -> bool:
             continue
         if r["total"] == 0:
             return False  # an absent primitive reports zero vectors: that is a FAIL
-        if r["matched"] + r.get("unreachable", 0) != r["total"]:
+        if r.get("failed", 0) != 0:
+            return False  # an attempted check failed: never masked as unreachable
+        if r["matched"] + r.get("unreachable", 0) + r.get("failed", 0) != r["total"]:
             return False
         doc = DOCUMENTED_UNREACHABLE.get(family)
         tcs = r.get("unreachable_tcs") or []
@@ -282,10 +289,20 @@ def _gate_ok(results: dict) -> bool:
     return True
 
 
+def _default_cavp_dir() -> str:
+    """The shipped fixtures live at <repo>/kat/cavp, not beside the module."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(here)
+    for cand in (os.path.join(repo_root, "kat", "cavp"),
+                 os.path.join(here, "cavp")):
+        if os.path.isdir(cand):
+            return cand
+    return os.path.join(repo_root, "kat", "cavp")
+
+
 def main(argv=None):
     argv = argv or sys.argv
-    cavp_dir = argv[1] if len(argv) > 1 else os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "cavp")
+    cavp_dir = argv[1] if len(argv) > 1 else _default_cavp_dir()
     try:
         results = run_all(cavp_dir)
     except FileNotFoundError as ex:

@@ -39,7 +39,22 @@ instead of the vendored `cavp/`.
 | ML-DSA-65 | keyGen | 25 | 25/25 PASS |
 | ML-DSA-65 | sigVer (pure/mu) | 15 | 15/15 PASS |
 | ML-KEM-768 | keyGen | 25 | 25/25 PASS |
-| ML-KEM-768 | encapDecap | N/A | **UNREACHABLE** (documented) |
+| ML-KEM-768 | encapDecap (VAL/AFT/negative) | 55 | with liboqs: 10/55 matched, 45 unreachable, 0 failed; without liboqs: 0/55 matched, 55 unreachable, 0 failed |
+
+### Failure classification (`mlkem_encapdecap`)
+
+The `mlkem_encapdecap` family reports three outcomes: `matched`, `unreachable`, and `failed`.
+
+- `matched`: a VAL decapsulation vector (`{c, dk, tcId}`) was attempted with liboqs and `decap_secret(c)` reproduced the expected `k`.
+- `failed`: a VAL decapsulation vector was attempted with liboqs and either returned a wrong `k` or raised an exception during decapsulation. Any `failed > 0` makes `summarise` print `FAIL` (showing the failed count) and makes `_gate_ok` return `False` (CLI exit 1); a failure is never folded into `unreachable`.
+- `unreachable`: AFT vectors (25), negative key-check vectors (20), and all VAL vectors when liboqs is absent. These remain documented unreachable.
+
+Measured counts (55 ML-KEM-768 encapDecap vectors total):
+
+| Environment | Matched | Unreachable | Failed | Total |
+|---|---|---|---|---|
+| liboqs present | 10 | 45 | 0 | 55 |
+| liboqs absent | 0 | 55 | 0 | 55 |
 
 ### Documented unreachable cases (machine-checked)
 
@@ -48,8 +63,9 @@ and are explicitly marked `DOCUMENTED_UNREACHABLE` in `bubble_kat.py`:
 
 - ML-DSA `sk` (secret key): expected 4032 B, but only 32 B seed / 54 B PKCS8 available
 - ML-DSA `sigVer` preHash / noCtx: tgId 4/10 TRUE cases (52/55/58, 136/137/144): 12/15 across all routes
-- ML-KEM `dk` (decapsulation key): expected 2400 B, but only 64/86 B available
-- ML-KEM `encapDecap` both directions: `encapsulate()` takes no arguments in Bubble's API
+- ML-KEM `dk` (decapsulation key): expected 2400 B, but keyGen exposes only the 64 B seed; the expanded fixture `dk` is used only for VAL decapsulation via liboqs-python when present
+- ML-KEM `encapDecap` VAL: reachable via liboqs-python dk injection (10/55 matched with liboqs; 0/55 documented-unreachable without liboqs)
+- ML-KEM `encapDecap` AFT (25 vectors) and negative key-check vectors (20 vectors): unreachable (`encapsulate()` takes no coin argument; fixture-author semantics for the negative cases are undocumented)
 
 These are not test failures; they are **honest ceilings** documented in
 `docs/claims.md` (C12, C24).

@@ -17,6 +17,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from bubble_kat import run_all, main, HYBRID_PQC_AVAILABLE, _oqs
 
@@ -42,6 +43,39 @@ def _tamper_cavp(tmpdir, mutate):
                       encoding="utf-8") as f:
                 json.dump(obj, f)
     return tmpdir
+
+
+def _mlkem_val_count():
+    """Count ML-KEM-768 VAL decapsulation vectors (c, dk, tcId) in the fixture."""
+    path = os.path.join(CAVP_DIR, "ML-KEM-encapDecap-FIPS203_prompt.json")
+    with open(path, encoding="utf-8") as f:
+        prompt = json.load(f)
+    return sum(
+        1 for g in prompt["testGroups"]
+        if g.get("parameterSet") == "ML-KEM-768"
+        for t in g["tests"]
+        if set(t.keys()) == {"c", "dk", "tcId"}
+    )
+
+
+class _FakeWrongDecapKem:
+    def decap_secret(self, c):
+        return b"\x00" * 32
+
+
+class _FakeWrongDecapOQS:
+    def KeyEncapsulation(self, alg, secret_key=None):
+        return _FakeWrongDecapKem()
+
+
+class _FakeRaisingKem:
+    def decap_secret(self, c):
+        raise RuntimeError("fake decap failure")
+
+
+class _FakeRaisingOQS:
+    def KeyEncapsulation(self, alg, secret_key=None):
+        return _FakeRaisingKem()
 
 
 @unittest.skipUnless(HYBRID_PQC_AVAILABLE,
@@ -119,19 +153,25 @@ class TestKATIngestion(unittest.TestCase):
                          msg="encapdecap VAL: expect 10/55 matched with "
                              "liboqs present, 0/55 documented-unreachable without")
         self.assertEqual(r["unreachable"], r["total"] - expected)
+        self.assertEqual(r["failed"], 0)
         self.assertGreater(r["total"], 0)
 
     # -- Invariant: no silent skips --
     def test_no_silent_skip(self):
-        """Every check either matches or is explicitly unreachable."""
+        """Every check either matches, is unreachable, or explicitly failed."""
         for family, r in self.results.items():
             if "gate" in r:
                 continue
+            failed = r.get("failed", 0)
             self.assertEqual(
-                r["matched"] + r.get("unreachable", 0), r["total"],
+                r["matched"] + r.get("unreachable", 0) + failed, r["total"],
                 f"{family}: matched({r['matched']}) + "
-                f"unreachable({r.get('unreachable', 0)}) != "
-                f"total({r['total']}) — silent skip detected")
+                f"unreachable({r.get('unreachable', 0)}) + "
+                f"failed({failed}) != total({r['total']}) — silent skip detected")
+            if r.get("failed", 0):
+                self.assertIn(
+                    family, {"mlkem_encapdecap"},
+                    f"{family} has failed checks but no failure classification")
 
     # -- Invariant: unreachable count is only in documented families --
     def test_unreachable_only_in_documented_families(self):
@@ -200,6 +240,46 @@ class TestKATNegativeControls(unittest.TestCase):
             self.assertEqual(rc, 2)
 
 
+@unittest.skipUnless(HYBRID_PQC_AVAILABLE,
+                     "ML-DSA-65 unavailable (I10 gate)")
+class TestKATEncapDecapFailureClassification(unittest.TestCase):
+    """H2: attempted VAL decap failures count as failed, never unreachable."""
+
+    def test_val_wrong_decap_counts_failed_not_unreachable(self):
+        import bubble_kat as BK
+        val_count = _mlkem_val_count()
+        self.assertEqual(val_count, 10, "fixture VAL vector count")
+        with mock.patch.object(BK, "_oqs", _FakeWrongDecapOQS()):
+            results = run_all(CAVP_DIR)
+        r = results["mlkem_encapdecap"]
+        self.assertEqual(r["matched"], 0)
+        self.assertEqual(r["failed"], val_count)
+        self.assertEqual(r["unreachable"], r["total"] - val_count)
+        self.assertIs(BK._gate_ok(results), False)
+
+    def test_val_decap_exception_counts_failed_not_unreachable(self):
+        import bubble_kat as BK
+        val_count = _mlkem_val_count()
+        self.assertEqual(val_count, 10, "fixture VAL vector count")
+        with mock.patch.object(BK, "_oqs", _FakeRaisingOQS()):
+            results = run_all(CAVP_DIR)
+        r = results["mlkem_encapdecap"]
+        self.assertEqual(r["matched"], 0)
+        self.assertEqual(r["failed"], val_count)
+        self.assertEqual(r["unreachable"], r["total"] - val_count)
+        self.assertIs(BK._gate_ok(results), False)
+
+    def test_absent_oqs_keeps_val_unreachable_and_gate_documented(self):
+        import bubble_kat as BK
+        with mock.patch.object(BK, "_oqs", None):
+            results = run_all(CAVP_DIR)
+        r = results["mlkem_encapdecap"]
+        self.assertEqual(r["matched"], 0)
+        self.assertEqual(r["failed"], 0)
+        self.assertEqual(r["unreachable"], r["total"])
+        self.assertIs(BK._gate_ok(results), True)
+
+
 class GateShapeTests(unittest.TestCase):
     """M1: a family with zero vectors must fail the gate, never pass it."""
 
@@ -215,6 +295,25 @@ class GateShapeTests(unittest.TestCase):
         import bubble_kat as BK
         self.assertTrue(BK._gate_ok(
             {"mldsa_keygen_pk": {"total": 25, "matched": 25, "unreachable": 0}}))
+
+    def test_failed_family_fails_gate_and_summary(self):
+        import bubble_kat as BK
+        results = {"mlkem_encapdecap": {
+            "total": 55, "matched": 0, "unreachable": 45, "failed": 10}}
+        self.assertFalse(BK._gate_ok(results))
+        out = BK.summarise(results)
+        self.assertIn("10 failed", out)
+        self.assertIn("FAIL", out)
+
+    def test_unreconciled_sum_with_failed_fails_gate(self):
+        import bubble_kat as BK
+        self.assertFalse(BK._gate_ok({"mlkem_encapdecap": {
+            "total": 55, "matched": 0, "unreachable": 44, "failed": 10}}))
+
+    def test_unreconciled_sum_without_failed_fails_gate(self):
+        import bubble_kat as BK
+        self.assertFalse(BK._gate_ok({"mlkem_encapdecap": {
+            "total": 55, "matched": 0, "unreachable": 54, "failed": 0}}))
 
 
 if __name__ == "__main__":
