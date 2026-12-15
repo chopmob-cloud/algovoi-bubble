@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """root_custody.py — root-key rotation custody controls (G1).
 
 Models a root-key rotation as a composite-authority act, exactly per

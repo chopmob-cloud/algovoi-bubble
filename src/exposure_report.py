@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """exposure_report.py — executable model of charter v0.2 S2 / E5.
 
 An exposure report is REGENERATED, never typed: its numbers are derived

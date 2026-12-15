@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Acceptance gate for the SATS/1 reference core (build + test stage).
 
 Runs against the model-authored sats_core.py. Real primitives only:

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """bubble_crl.py — issuer-signed Certificate Revocation List (CRL) for bubble_pki.
 
 F19: an issuer-signed, hybrid-signed (ML-DSA-65 + Ed25519) list of revoked

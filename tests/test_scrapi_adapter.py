@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Tests for the live SCRAPI adapter (ScrapiTransport).
 
 The adapter must make no network call of its own: everything is driven

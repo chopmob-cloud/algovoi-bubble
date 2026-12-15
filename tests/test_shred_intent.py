@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_shred_intent.py — executable checks for charter v0.2 invariant I9.
 
 Every test is a negative or positive control against RT-1 (automated shred as

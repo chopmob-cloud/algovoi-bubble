@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """migration_window.py — executable model of charter v0.2 P4.
 
 P4 requires: dual-algorithm transition windows; an algorithm is

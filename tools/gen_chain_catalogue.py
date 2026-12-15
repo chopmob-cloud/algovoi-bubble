@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """gen_chain_catalogue.py - render docs/CHAIN-CATALOGUE.md.
 
 Joins the committed DeFiLlama snapshot to the habitats in chain_context, so a

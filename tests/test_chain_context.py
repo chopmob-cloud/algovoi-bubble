@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_chain_context.py -- tests for chain_context.py (Algorand/VOI native support).
 
 Verifies:

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_destroy_order.py — executable checks for charter v0.2 S6 / E2."""
 
 import unittest

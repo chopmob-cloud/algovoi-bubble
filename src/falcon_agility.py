@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """falcon_agility.py — side project B: Falcon-512 side support.
 
 SANDBOX REFERENCE MODEL ONLY. No live keys are handled here.

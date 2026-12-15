@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Can-fail tests for the SCITT binding (prep lane).
 
 Every test here must be able to fail: the RFC 9162 s2.1.5 worked example

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Pinning test for the F-1 quorum-independence fix (security review
 2026-12-08, finding F-1 in SECURITY-FINDINGS-2026-12-08.md).
 

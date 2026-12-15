@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_bubble_crl.py — security tests for the CRL layer (bubble_crl.py).
 
 One class per security finding (C1-C5).  Mirrors test_bubble_pki.py's style:

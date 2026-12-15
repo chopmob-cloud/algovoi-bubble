@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_kat.py — TA: KAT ingestion harness tests.
 
 Asserts that the Bubble binding layer reproduces the official NIST

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Unit tests for the gen_chain_catalogue.build_index() collision guard.
 
 A join that silently resolves an ambiguous slot by insertion order is the defect

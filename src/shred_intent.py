@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """shred_intent.py — executable model of charter v0.2 invariant I9 / S4(b).
 
 A shred intent is a SIGNED record proposing destruction of exactly one era.

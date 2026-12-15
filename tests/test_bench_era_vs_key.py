@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_bench_era_vs_key.py — the era-vs-keys benchmark gate.
 
 The benchmark tool (tools/bench_era_vs_key.py) must be able to fail, and

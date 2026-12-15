@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_hybrid_sig.py — A2 real hybrid P2 upgrade (2026-12-05).
 
 The PQC half is now a genuine ML-DSA-65 key. These tests pin:

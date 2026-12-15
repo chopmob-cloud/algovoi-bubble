@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_adversarial.py — TB adversarial corpus (B1, NSA/GCHQ-grade programme).
 
 Attacker-crafted cases against the shipped sandbox modules; every case

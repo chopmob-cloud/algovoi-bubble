@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """crl_fetch_mutation_check.py — prove each CRL-fetch security guard is load-bearing.
 
 Same pattern as crl_mutation_check.py/pki_mutation_check.py: for every guard

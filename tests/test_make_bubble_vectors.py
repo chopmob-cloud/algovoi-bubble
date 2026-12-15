@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_make_bubble_vectors.py — freeze-reproduce guard for the corpus generator.
 
 The shipped corpus in ``vectors/bubble_vectors_v3.json`` is meant to be

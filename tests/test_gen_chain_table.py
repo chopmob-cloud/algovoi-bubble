@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_gen_chain_table.py — the table generator's marker handling.
 
 ``tools/gen_chain_table.py`` rewrites only the region between its BEGIN and END

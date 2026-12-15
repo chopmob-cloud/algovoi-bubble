@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """gen_pki_demo.py — end-to-end PKI demonstration (sandbox only).
 
 Builds a root CA -> intermediate CA -> leaf certificate entirely in memory,

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """pki_mutation_check.py — prove each PKI security guard is load-bearing.
 
 For every guard in bubble_pki.py, disable it with a single-anchor mutation and

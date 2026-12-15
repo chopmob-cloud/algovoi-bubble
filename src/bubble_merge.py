@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Bubbles clash, and related bubbles merge into a stronger one.
 
 A bubble is an epoch store plus the key lineage that produced it. Two bubbles can only fuse when the

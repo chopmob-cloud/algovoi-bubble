@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_rng_policy.py — P6/E11 conformance: failed-RNG case + no-degradation.
 
 Charter v0.2 P6: "RNG failure refuses rather than degrading. Conformance

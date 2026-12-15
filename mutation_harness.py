@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """mutation_harness.py — mutation-testing pass over the shipped modules.
 
 Applies seeded single-point mutations IN PLACE, one at a time, over the shipped

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """composite_authority.py — era-bound threshold-composite authority (sandbox reference model).
 
 The authority is the element the ERA cannot lose.  An authority act (issue,

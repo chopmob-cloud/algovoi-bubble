@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_bubble_pki.py — security tests for the PQC PKI layer.
 
 One class per security finding (F1–F12, F15–F18).  Each test constructs the threat

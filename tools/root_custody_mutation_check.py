@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """root_custody_mutation_check.py — prove each root-key rotation custody guard is load-bearing.
 
 For every guard in root_custody.py, disable it with a single-anchor mutation

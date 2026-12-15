@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """SCITT interop binding for Bubble — prep lane (offline-first).
 
 Grounding (verified against IETF text, 2026-12-08):

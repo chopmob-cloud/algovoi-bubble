@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """gen_chain_table.py -- render the chain-coverage tables from chain_context.
 
 Both tables are generated, never typed: they are rendered from

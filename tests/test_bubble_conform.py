@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_bubble_conform.py — negative controls for the conformance runner (I10).
 
 The corpus itself must be tamper-evident: flipping a frozen value has to be

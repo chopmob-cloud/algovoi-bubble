@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """sign_binding.py — executable model of charter v0.2 P2 sub-claims.
 
 Two sub-claims, tested here:

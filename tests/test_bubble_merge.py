@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Gate for bubble_merge: related bubbles get stronger when they fuse; unrelated ones are refused.
 
     clash(a_dir, b_dir) -> {"related", "kind", "common_prefix", "reason"}

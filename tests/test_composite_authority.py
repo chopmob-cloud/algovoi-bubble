@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_composite_authority.py — security tests for era-bound threshold-composite authority.
 
 The authority is the element the ERA cannot lose: an authority act (issue,

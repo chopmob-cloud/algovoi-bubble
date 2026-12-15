@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """merge_gate_mutation_check.py — prove each merge-authority guard is load-bearing.
 
 For every guard the merge gate adds to bubble_merge.py, disable it with a

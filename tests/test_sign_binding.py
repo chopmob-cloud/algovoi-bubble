@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_sign_binding.py — executable checks for charter v0.2 P2 sub-claims.
 
 Sub-claim (a): AND-verification — a classical-only forgery fails while the

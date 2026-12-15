@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_demo_mainnet_sweep.py — the demo's mainnet act and full-chain sweep.
 
 The demo grew two acts beyond the four testnets:

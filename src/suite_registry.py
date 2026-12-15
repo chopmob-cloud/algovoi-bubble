@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """suite_registry.py — executable model of charter v0.2 P3 (crypto-agility).
 
 P3 requires: an algorithm registry and suite negotiation per era; the

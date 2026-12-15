@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """era_kdf.py — executable model of charter v0.2 P1 / E3 (hybrid era KDF).
 
 Era keys derive from HKDF-SHA256 over the concatenated secret shares

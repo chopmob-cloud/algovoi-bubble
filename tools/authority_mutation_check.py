@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """authority_mutation_check.py — prove each composite-authority guard is load-bearing.
 
 For every guard in composite_authority.py, disable it with a single-anchor

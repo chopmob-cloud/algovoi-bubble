@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_crl_fetch.py — security tests for the CRL fetch/cache layer (crl_fetch.py).
 
 Mirrors test_bubble_crl.py's style: one class per security property

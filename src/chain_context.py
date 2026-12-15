@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """chain_context.py -- Bubble framework chain context for all supported chains.
 
 Provides habitat digest construction so era keys derived on one chain are

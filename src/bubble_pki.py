@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """bubble_pki.py — PQC-native certificate infrastructure on Bubble primitives.
 
 A Public Key Infrastructure (PKI) layer built directly on the Bubble sandbox

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """destroy_order.py — executable model of charter v0.2 S6 / E2.
 
 A destroy has no inverse and a fixed order: the retained store is emptied

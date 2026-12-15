@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """crl_fetch.py — CRL revocation transport with era-staleness bound (G4).
 
 Fetches an issuer's CRL (``bubble_crl.BubCRL``) from a distribution point

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_canary.py — executable checks for charter v0.2 S1 / E8 (proven erasure)."""
 
 import unittest

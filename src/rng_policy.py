@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """rng_policy.py — executable model of charter v0.2 P6 (E11).
 
 P6 requires: key material comes only from the OS CSPRNG through the

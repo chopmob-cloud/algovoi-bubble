@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_falcon_agility.py — side project B: Falcon-512 agility contract.
 
 ADAPTIVE, never skipping: every test asserts the behaviour that applies on

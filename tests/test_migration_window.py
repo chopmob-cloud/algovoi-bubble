@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_migration_window.py — executable checks for charter v0.2 P4."""
 
 import unittest

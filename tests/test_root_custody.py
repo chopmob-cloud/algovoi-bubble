@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_root_custody.py — security tests for root-key rotation custody (G1).
 
 root_custody.py shapes a rotation challenge and delegates approval entirely

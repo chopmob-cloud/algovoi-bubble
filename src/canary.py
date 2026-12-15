@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """canary.py — executable model of charter v0.2 S1 / E8 (proven erasure).
 
 After a shred, the evaluator attempts to open ONE canary ciphertext per

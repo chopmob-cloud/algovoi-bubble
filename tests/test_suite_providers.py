@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_suite_providers.py — validation of suite_providers.py (charter v0.2 P3).
 
 Covers:

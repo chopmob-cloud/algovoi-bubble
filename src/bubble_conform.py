@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """bubble_conform.py — Bubble conformance runner (charter v0.2 P5, I10 gate).
 
 Replays the frozen corpus bubble_vectors_v3.json against the deployed

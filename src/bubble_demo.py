@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """bubble_demo.py — one secret, four testnets, five mainnet chains, all 116 habitats.
 
 The demo is the executable proof. It seals one message under era keys bound

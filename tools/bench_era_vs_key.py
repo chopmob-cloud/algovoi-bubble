@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """bench_era_vs_key.py — measured evidence for era-derived keys vs static keys.
 
 The question this tool answers, with numbers instead of adjectives:

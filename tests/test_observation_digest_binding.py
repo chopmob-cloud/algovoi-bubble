@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_observation_digest_binding.py — F-2 pin (security review 2026-12-08).
 
 A shred signal must COMMIT to an observation. Before F-2 the empty default

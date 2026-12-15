@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """four_testnet_demos.py - thin wrapper around src/bubble_demo.py.
 
 The demo itself lives in the package as `bubble_demo`, which installs the

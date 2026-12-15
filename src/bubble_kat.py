@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """bubble_kat.py — TA: external NIST CAVP KAT ingestion harness.
 
 Runs official NIST ACVP-Server known-answer tests against the

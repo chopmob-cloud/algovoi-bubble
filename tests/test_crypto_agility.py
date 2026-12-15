@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_crypto_agility.py — tests for G3 crypto-agility wiring
 (suite_registry.Registry -> bubble_pki.BubbleCA).
 

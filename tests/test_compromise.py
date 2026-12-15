@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_compromise.py — B3/TF: the hybrid compromise matrix.
 
 Five compromise scenarios over the A2 hybrid bundle (ML-DSA-65 AND

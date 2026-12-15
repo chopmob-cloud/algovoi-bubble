@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """suite_providers.py — executable model of charter v0.2 P3 (crypto-agility).
 
 suite_registry.py models WHEN a suite is in service (negotiation, shred

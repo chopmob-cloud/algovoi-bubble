@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_era_kdf.py — executable checks for charter v0.2 P1 / E3, and the
 first published golden vectors (P5 seed).
 

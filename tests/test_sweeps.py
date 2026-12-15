@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_sweeps.py — B3/TE: exhaustive bounded sweeps over the era-KDF and
 grace-window contracts (charter I6 runtime budget, D2 era ceiling, D1/D2
 review fixes). Deterministic: no os.urandom, no clock, no dict-ordering

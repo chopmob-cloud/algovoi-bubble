@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_examples_four_testnets.py — the four-testnet demo must refuse cross-chain opens.
 
 This proves the demo's own checks can fail: if two chains are given the same

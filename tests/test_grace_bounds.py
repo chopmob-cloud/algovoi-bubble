@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_grace_bounds.py — mutation-pass gap closers for shred_intent.
 
 Added after the mutation-testing pass found two genuine coverage gaps:

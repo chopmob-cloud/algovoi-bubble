@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """test_exposure_report.py — executable checks for charter v0.2 S2 / E5."""
 
 import unittest

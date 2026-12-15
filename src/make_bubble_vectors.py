@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """make_bubble_vectors.py — freeze the Bubble conformance corpus (charter v0.2 P5).
 
 Computes golden vectors under the freeze toolchain (CPython 3.14.7 /
