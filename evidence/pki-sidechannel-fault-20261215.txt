@@ -1,16 +1,23 @@
+Honest controls (baseline before flipping)
+  verify_chain           OK   subject=leaf depth=3
+  crl.verify_issuer      OK   era=10
+  authority.authorize    OK   lineages=['a', 'b']
+  kem.roundtrip          OK   secret_len=32
+controls: PASS
+
 Fault injection (single-bit flips)
-artefact         flips refused allowed unexpected
-certificate        100     100       0          0
-crl                 60      60       0          0
-authority_proof     40      40       0          0
-kem_ciphertext      50      50       0          0
+artefact         flips refused implicit allowed unexpected
+certificate        100     100        0       0          0
+crl                 60      60        0       0          0
+authority_proof     40      40        0       0          0
+kem_ciphertext      50       0       50       0          0
 fault gate: PASS
 
 Timing measurement (us, informational only; not a constant-time proof)
 case                          n    median      mean       min       max
-verify_chain valid          120   1116.82    1121.3   1049.28   1330.63
-verify_chain tampered       120    399.61    407.66    354.11    597.32
-decapsulate valid ct        120     36.75     38.48     36.42     58.41
-decapsulate random ct       120      36.7     40.85     36.46    151.72
+verify_chain valid          120   1118.99   1155.48   1059.12   1651.41
+verify_chain tampered       120    409.02    421.74     355.1    654.25
+decapsulate valid ct        120     40.91     47.24     36.34      86.0
+decapsulate random ct       120     43.06     47.35     36.34     87.81
 
-FAULT_SUMMARY: certificate=refused:100/allowed:0/unexpected:0 crl=refused:60/allowed:0/unexpected:0 authority_proof=refused:40/allowed:0/unexpected:0 kem_ciphertext=refused:50/allowed:0/unexpected:0
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0

@@ -8,9 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 - `tools/pki_redteam_battery.py` (46 checks: 39 refusal attacks, 1
-  implicit-rejection detection, 6 honest controls, 46/46 SOUND) and
-  `tools/pki_sidechannel_fault_check.py` (250 single-bit flips all refused,
-  timing smoke measurement), both run in CI; evidence in
+  implicit-rejection detection, 6 honest controls, 46/46 SOUND; denial rows
+  must match their expected refusal reason) and
+  `tools/pki_sidechannel_fault_check.py` (honest controls, then 250 single-bit
+  flips: 200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements,
+  0 allowed, 0 unexpected; timing smoke measurement), both run in CI; evidence in
   `evidence/pki-redteam-20261215.txt` and
   `evidence/pki-sidechannel-fault-20261215.txt`.
   `evidence/cleanroom-liboqs-20261215.txt` records the liboqs-host run that

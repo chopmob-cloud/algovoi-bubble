@@ -4,7 +4,8 @@
 
 Run in a fresh VM2 clean-room container (`bubble-v041-fresh`, `python:3.12-slim`,
 Python 3.12.16, `cryptography` 51.0.1, pytest 9.2.0) against the committed tree
-`d2a5ddf` (tag `v0.4.1`, commit `eab4d0a`). Raw log:
+`d2a5ddf` (the tree of commit `eab4d0a`; later `v0.4.1` commits are docs, evidence,
+tools and CI only, `src/` is unchanged since `eab4d0a`). Raw log:
 [`evidence/cleanroom-public-20261215.txt`](../evidence/cleanroom-public-20261215.txt).
 
 | measure | result |
@@ -21,7 +22,7 @@ Python 3.12.16, `cryptography` 51.0.1, pytest 9.2.0) against the committed tree
 | root custody mutation battery | 6 / 6 caught |
 | composite authority mutation battery | 14 / 14 caught |
 | merge gate mutation battery | 47 / 47 caught |
-| wheel installed in a clean venv | rc 0; `bubble-demo` PASS; imports OK |
+| wheel installed in a clean venv | 125,554 B, sha256 `5dbfe0a7…288c0c`; `bubble-demo` 174/174; 10 modules import — `evidence/cleanroom-wheel-20261215.txt` |
 | red-team battery (WAF `redteam/battery.py`, 26 attacks) | 26 / 26 SOUND, 0 bypass, 0 error, 0 fail; honest baselines SOUND |
 
 Each mutation battery restored its mutated source byte-identically after the run.
@@ -30,8 +31,10 @@ Additional v0.4.1 checks:
 
 - **PKI red-team battery (2026-12-15).** `tools/pki_redteam_battery.py`: 46/46
   SOUND (checks=46 sound=46 bypass=0 error=0 fail=0), covering certificate
-  chain, CRL, CRL fetch, composite authority, root custody and KEM binding.
-  Log: `evidence/pki-redteam-20261215.txt`.
+  chain, CRL, CRL fetch, composite authority, root custody and KEM binding;
+  every denial row must also match its expected refusal reason, so a right
+  class exception from the wrong guard scores ERROR. Log:
+  `evidence/pki-redteam-20261215.txt`.
 - **liboqs-host mutation record (2026-12-15, `bubble-v041-falcon`).** liboqs
   0.18.0-dev built from source with oqs-python 0.17.0 (293 enabled signature
   schemes, Falcon-512 present): `mutation_harness.py` **42/42 killed**, 0
@@ -40,14 +43,19 @@ Additional v0.4.1 checks:
   Log: `evidence/cleanroom-liboqs-20261215.txt`. In the liboqs-less pinned
   clean room FALCON01 is still classified unproven, never a pass.
 - **Fault injection and timing smoke check (2026-12-15).**
-  `tools/pki_sidechannel_fault_check.py`: flips refused certificate 100/100,
-  CRL 60/60, authority proof 40/40, KEM ciphertext 50/50 (implicit rejection);
-  0 allowed, 0 unexpected. Timing medians (us, n=120): verify_chain valid
-  1116.82 vs tampered 399.61; decapsulate valid 36.75 vs random 36.70. Log:
-  `evidence/pki-sidechannel-fault-20261215.txt`.
+  `tools/pki_sidechannel_fault_check.py`: honest controls (verify_chain,
+  crl.verify_issuer, authority.authorize, kem.roundtrip) pass first; then
+  single-bit flips: certificate 100/100 refusal exceptions, CRL 60/60,
+  authority proof 40/40, KEM ciphertext 50/50 ML-KEM implicit-rejection
+  disagreements (a different 32-byte secret, not an exception); 0 allowed,
+  0 unexpected. Timing medians (us, n=120, interleaved per iteration):
+  verify_chain valid 1118.99 vs tampered 409.02; decapsulate valid 40.91 vs
+  random 43.06. Log: `evidence/pki-sidechannel-fault-20261215.txt`.
 
 Coverage and limits:
 
+- The two tools listed above were added in commits after `eab4d0a` and run
+  against the unchanged `src/` tree (`d2a5ddf`).
 - The WAF red-team battery exercises the WAF PQC enforcement core (`algovoi_waf`
   `pqc_decision`, `payment`, `behaviour`, `pqc_payment`); the PKI layer's own
   battery is listed above.

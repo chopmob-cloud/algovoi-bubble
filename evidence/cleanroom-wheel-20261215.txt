@@ -1,0 +1,15 @@
+Bubble v0.4.1 released-wheel install record, 2026-12-15
+Container: bubble-v041-fresh (python:3.12-slim, Python 3.12.16)
+Gated tree of the wheel: d2a5ddfa89a8819de516e446334cea787a531075 (commit eab4d0a)
+wheel: 125554 bytes sha256 5dbfe0a727d72a76bf1072e4fe90f84f7a0ca073d4b61930d69e08f2ec288c0c
+
+=== pip show (venv /tmp/wc) ===
+Name: algovoi-bubble
+Version: 0.4.1
+License-Expression: Apache-2.0
+Requires: cbor2, cryptography
+=== bubble-demo ===
+RESULT: 174/174 checks passed
+PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused — four testnets, five mainnet chains and all 116 bound habitats.
+=== imports ===
+imports ok (10 modules)

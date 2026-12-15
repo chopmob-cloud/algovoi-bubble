@@ -51,6 +51,51 @@ HAB_B = chain_context.VOI_MAINNET_HABITAT
 DP = "https://crl.example/root.crl"
 EPOCH = 10
 
+# Expected refusal-reason substring per deny row. A row that raises the right
+# exception class for the wrong reason (for example a signature failure where
+# a habitat check should have fired) is scored ERROR, not SOUND.
+EXPECTED_REASON = {
+    "PKI-01-tampered-leaf-subject": "signature verification failed",
+    "PKI-02-foreign-root": "untrusted issuer",
+    "PKI-03-expired-leaf": "outside leaf era",
+    "PKI-04-before-era": "outside leaf era",
+    "PKI-05-unauthentic-epoch": "not authentic",
+    "PKI-06-cross-habitat": "habitat mismatch",
+    "PKI-07-broken-link": "chain link mismatch",
+    "PKI-08-duplicate-cert": "circular chain",
+    "PKI-09-chain-too-deep": "chain too deep",
+    "PKI-10-non-ca-issuing": "not a CA cert",
+    "PKI-11-pathlen-exceeded": "pathlen exceeded",
+    "PKI-12-unknown-alg": "unknown algorithm",
+    "PKI-13-inverted-era": "era start",
+    "PKI-14-short-key": "dsa_pk must be 1952",
+    "PKI-15-revoked-leaf": "certificate revoked",
+    "PKI-16-revoked-intermediate": "certificate revoked",
+    "PKI-17-crl-unrelated-issuer": "crl issuer does not match",
+    "PKI-18-crl-tampered": "signature verification failed",
+    "PKI-19-crl-habitat-mismatch": "habitat does not match",
+    "PKI-20-crl-malformed-digest": "32-byte digest",
+    "PKI-21-crl-non-ca-issuer": "not a ca",
+    "CRLF-01-transport-exception": "transport failed",
+    "CRLF-02-non-200": "non-200",
+    "CRLF-03-stale-crl": "stale",
+    "CRLF-04-era-rollback": "rollback",
+    "CRLF-05-forged-crl-body": "issuer_id does not match",
+    "AUTH-01-single-lineage": "requires 2 of 3",
+    "AUTH-02-duplicate-lineage": "requires 2 of 3",
+    "AUTH-03-stale-era-proof": "requires 2 of 3",
+    "AUTH-04-unregistered-lineage": "unregistered lineage",
+    "AUTH-05-tampered-proof": "requires 2 of 3",
+    "AUTH-06-unauthentic-epoch": "not authentic",
+    "ROTC-01-empty-nonce": "nonce is mandatory",
+    "ROTC-02-insufficient-quorum": "requires 2 of 3",
+    "ROTC-03-tampered-challenge": "requires 2 of 3",
+    "KEM-02-bad-public-key": "1184 bytes",
+    "KEM-03-bad-ciphertext": "1088 bytes",
+    "KEM-04-bad-seed": "64 bytes",
+    "KEM-05-bad-private-key-type": "mlkem768privatekey",
+}
+
 
 # ── builders ────────────────────────────────────────────────────────────────
 
@@ -156,6 +201,7 @@ class Battery:
 
     def deny(self, name, surface, why, fn, exc):
         t0 = time.perf_counter()
+        match = EXPECTED_REASON.get(name)
         try:
             fn()
             action, detail = "ALLOWED", "no exception"
@@ -163,7 +209,13 @@ class Battery:
         except Exception as e:  # noqa: BLE001
             action = "DENIED"
             detail = f"{type(e).__name__}: {e}"
-            verdict = "SOUND" if isinstance(e, exc) else "ERROR"
+            if not isinstance(e, exc):
+                verdict = "ERROR"
+            elif match is not None and match.lower() not in str(e).lower():
+                verdict = "ERROR"
+                detail = f"{detail} [wrong reason: expected {match!r}]"
+            else:
+                verdict = "SOUND"
         self._add(name, surface, "DENIED", action, verdict, why, detail, t0)
 
     def allow(self, name, surface, why, fn):
@@ -452,9 +504,17 @@ def build(b: Battery):
         older = BubCRL.issue(issuer_cert=cert, ml_dsa_private_key=ml,
                              ed25519_private_key=ed, era=100, revoked=[]).encode()
         t = _Transport(responses=[(200, newer), (200, older)])
-        f = CRLFetcher(t, freshness_policy=lambda era: era >= 50)
-        f.fetch(cert, DP)
-        f._freshness_policy = lambda era: era >= 50 and era != 900
+        state = {"retire_900": False}
+
+        def policy(era):
+            return era >= 50 and not (state["retire_900"] and era == 900)
+
+        f = CRLFetcher(t, freshness_policy=policy)
+        first = f.fetch(cert, DP)
+        if first.era != 900 or len(t.calls) != 1:
+            raise AssertionError(
+                f"first fetch did not return era 900: era={first.era} calls={len(t.calls)}")
+        state["retire_900"] = True
         f.fetch(cert, DP)
     b.deny("CRLF-04-era-rollback", "CRLFetcher.fetch",
            "A refetch that returns an older era must be refused, not rolled back (T5).",
@@ -578,9 +638,12 @@ def build(b: Battery):
         other = KB.generate_keypair()
         ct, ss = KB.encapsulate(kp.public_key)
         got = KB.decapsulate(other.private_key, ct)
+        again = KB.decapsulate(other.private_key, ct)
         if got == ss:
             raise AssertionError("wrong private key returned the same secret")
-        return f"wrong key yields a different 32-byte secret ({got[:6].hex()} vs {ss[:6].hex()})"
+        if got != again or len(got) != 32:
+            raise AssertionError("implicit rejection is not deterministic / not 32 bytes")
+        return f"wrong key yields a different deterministic 32-byte secret ({got[:6].hex()} vs {ss[:6].hex()})"
     b.detect("KEM-01-wrong-key-implicit-reject", "kem_binding.decapsulate",
              "ML-KEM implicit rejection: a wrong private key must not yield the shared secret.",
              kem_wrong_key)
@@ -617,8 +680,9 @@ def build(b: Battery):
         t = _three_tier()
         r = verify_chain(_chain(t), epoch_source=FixedEpochSource(EPOCH),
                          trust_anchors=[t["root"]])
-        detail = r.get("subject_id") if isinstance(r, dict) else str(r)
-        return f"leaf verified: {str(detail)[:60]}"
+        if r.get("subject_id") != "leaf" or r.get("chain_depth") != 3:
+            raise AssertionError(f"unexpected verify_chain result: {r!r}")
+        return f"leaf verified: {r['subject_id']}, depth {r['chain_depth']}"
     b.allow("HONEST-01-valid-chain", "verify_chain",
             "The honest three-tier chain must verify.", honest_chain)
 
@@ -626,9 +690,11 @@ def build(b: Battery):
         t = _three_tier()
         crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ml"],
                            ed25519_private_key=t["root_ed"], era=EPOCH, revoked=[])
-        verify_chain(_chain(t), epoch_source=FixedEpochSource(EPOCH),
-                     trust_anchors=[t["root"]], crl=crl)
-        return "valid chain with a valid empty CRL verified"
+        r = verify_chain(_chain(t), epoch_source=FixedEpochSource(EPOCH),
+                         trust_anchors=[t["root"]], crl=crl)
+        if r.get("subject_id") != "leaf" or r.get("chain_depth") != 3:
+            raise AssertionError(f"unexpected verify_chain result: {r!r}")
+        return "valid chain with a valid empty CRL verified, subject leaf, depth 3"
     b.allow("HONEST-02-valid-chain-with-crl", "verify_chain + CRL",
             "A valid chain with a valid CRL that revokes nothing must verify.",
             honest_chain_crl)
@@ -639,7 +705,9 @@ def build(b: Battery):
                            ed25519_private_key=ed, era=EPOCH, revoked=[])
         t = _Transport(responses=[(200, crl.encode())])
         got = CRLFetcher(t, freshness_policy=lambda era: era >= 0).fetch(cert, DP)
-        return f"fetched CRL era={got.era}"
+        if got.era != EPOCH or got.issuer_id != "root":
+            raise AssertionError(f"unexpected fetched CRL: era={got.era} issuer={got.issuer_id}")
+        return f"fetched CRL era={got.era} issuer={got.issuer_id}"
     b.allow("HONEST-03-valid-crl-fetch", "CRLFetcher.fetch",
             "A valid CRL over an injected transport must be returned.", honest_crl_fetch)
 
@@ -648,7 +716,7 @@ def build(b: Battery):
         ch = b"honest-authority-challenge"
         r = auth.authorize(ch, [_proof("a", *keys["a"], ch, era=7),
                                 _proof("b", *keys["b"], ch, era=7)])
-        if not r.get("authorized"):
+        if not r.get("authorized") or sorted(r.get("lineages", [])) != ["a", "b"]:
             raise AssertionError(r)
         return f"authorized by {r.get('lineages')}"
     b.allow("HONEST-04-valid-authority", "CompositeAuthority.authorize",

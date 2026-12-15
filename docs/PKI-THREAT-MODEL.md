@@ -321,15 +321,19 @@ position rather than an oversight.
 
 ### v0.4.1 measurements (2026-12-15)
 
-`tools/pki_sidechannel_fault_check.py` records two smoke checks against tree
-`d2a5ddf` (log `evidence/pki-sidechannel-fault-20261215.txt`):
+`tools/pki_sidechannel_fault_check.py` (added after the `eab4d0a` gate; run on
+the unchanged `src/` tree `d2a5ddf`) records two smoke checks; log
+`evidence/pki-sidechannel-fault-20261215.txt`:
 
-- Fault injection: single-bit flips refuse closed, with 0 allowed and 0
-  unexpected exceptions (certificate 100/100, CRL 60/60, authority proof 40/40,
-  KEM ciphertext 50/50 by ML-KEM implicit rejection).
-- Timing (Python-level, n=120, informational): `verify_chain` median
-  1116.82 us valid vs 399.61 us tampered (the difference is the failure path's
-  early raise, not a secret-dependent branch); ML-KEM decapsulation median
-  36.75 us valid ciphertext vs 36.70 us random ciphertext.
+- Honest controls first (`verify_chain`, `crl.verify_issuer`,
+  `authority.authorize`, `kem.roundtrip` all pass), then fault injection:
+  single-bit flips refuse closed with 0 allowed and 0 unexpected: certificate
+  100/100 refusal exceptions, CRL 60/60, authority proof 40/40, KEM ciphertext
+  50/50 by ML-KEM implicit rejection (a different 32-byte secret, not an
+  exception).
+- Timing (Python-level, n=120, interleaved per iteration, informational):
+  `verify_chain` median 1118.99 us valid vs 409.02 us tampered (the difference
+  is the failure path's early raise, not a secret-dependent branch); ML-KEM
+  decapsulation median 40.91 us valid ciphertext vs 43.06 us random ciphertext.
 
 These measurements do not prove constant-time behaviour and are not claimed to.

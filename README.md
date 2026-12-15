@@ -65,8 +65,9 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
 Re-verified in a fresh VM2 clean-room container on 2026-12-15 against tree `d2a5ddf`
-(v0.4.1, commit `eab4d0a`); the suite, mutation and red-team counts are from that run,
-logged at [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
+(commit `eab4d0a`; later `v0.4.1` commits are docs, evidence, tools and CI only and
+`src/` is unchanged since `eab4d0a`); the suite, mutation and WAF red-team counts are
+from that run, logged at [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
 An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
 
 | check | result |
@@ -77,10 +78,10 @@ An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
 | mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host, [`evidence/cleanroom-liboqs-20261215.txt`](evidence/cleanroom-liboqs-20261215.txt)). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), CRL **6 / 6** (`tools/crl_mutation_check.py`), CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), and composite authority **14 / 14** (`tools/authority_mutation_check.py`) |
-| PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls); fault injection **250 / 250 refused**, 0 allowed (`tools/pki_sidechannel_fault_check.py`) |
+| PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
-| wheel built and run installed | yes, inside the container |
+| wheel built and run installed | yes, inside the container ([`evidence/cleanroom-wheel-20261215.txt`](evidence/cleanroom-wheel-20261215.txt): 125,554 B, sha256 `5dbfe0a7…288c0c`, `bubble-demo` 174/174, 10 modules import) |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks on every push to `main`.

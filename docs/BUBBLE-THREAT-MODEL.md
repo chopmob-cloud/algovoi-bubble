@@ -151,14 +151,18 @@ The guards above are not asserted; they are exercised:
 
 - Clean-room gate 2026-12-15 (fresh VM2 container, tree `d2a5ddf`): suite 725
   passed + 50 subtests, demo 174/174, conformance 86/86, KAT 7 families, six
-  mutation batteries all caught, red-team battery 26/26 sound
-  (`evidence/cleanroom-public-20261215.txt`).
+  mutation batteries all caught, WAF red-team battery 26/26 sound
+  (`evidence/cleanroom-public-20261215.txt`); PKI red-team battery 46/46 sound
+  (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
+  unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
 - 42 single-point mutants across 15 modules, each killed by a named test:
   42/42 on a liboqs host, 41 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
-  path, so it is classified unproven, never a pass). The PKI layer adds
+  path, so it is classified unproven, never a pass; killed on the liboqs host,
+  `evidence/cleanroom-liboqs-20261215.txt`). The PKI layer adds
   36 mutants (36/36 killed) via `tools/pki_mutation_check.py`; the
-  merge-gate battery 47 mutants (47/47 killed); CRL fetch 6 (6/6 killed).
+  merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 6 (6/6),
+  root custody 6 (6/6), composite authority 14 (14/14).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
   725 passed, 50 subtests.
 - Merge-authority hardening (2026-12-14, after the seventh independent review):

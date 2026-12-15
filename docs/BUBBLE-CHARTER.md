@@ -63,12 +63,12 @@ tree. Nothing is typed from memory.
 | test suite | 725 passed, 50 subtests | live run, `tests/` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 36 PKI mutants (36/36 killed), 47 merge-gate mutants (47/47 killed) and 6 CRL-fetch mutants (6/6 killed) | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py` |
+| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 36 PKI mutants (36/36 killed), 47 merge-gate mutants (47/47 killed), 6 CRL-fetch (6/6), 6 CRL (6/6), 6 root-custody (6/6) and 14 composite-authority (14/14) mutants | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |
 | cross-chain binding | 13340/13340 foreign opens refused (116 x 115 matrix) | same |
-| security validation | 2026-12-15 fresh-container gate: 725 tests + 50 subtests, six mutation batteries all caught, red-team battery 26/26 sound | `evidence/cleanroom-public-20261215.txt`, `docs/SECURITY-VALIDATION.md` |
+| security validation | 2026-12-15 fresh-container gate: 725 tests + 50 subtests, six mutation batteries all caught, WAF red-team 26/26 sound; PKI red-team 46/46 sound; fault injection 0 allowed / 0 unexpected; liboqs-host FALCON01 killed (42/42) | `evidence/cleanroom-public-20261215.txt`, `evidence/pki-redteam-20261215.txt`, `evidence/pki-sidechannel-fault-20261215.txt`, `evidence/cleanroom-liboqs-20261215.txt`, `docs/SECURITY-VALIDATION.md` |
 
 ## 3. Boundary
 
