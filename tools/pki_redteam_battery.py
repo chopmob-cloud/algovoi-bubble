@@ -93,7 +93,7 @@ EXPECTED_REASON = {
     "KEM-02-bad-public-key": "1184 bytes",
     "KEM-03-bad-ciphertext": "1088 bytes",
     "KEM-04-bad-seed": "64 bytes",
-    "KEM-05-bad-private-key-type": "mlkem768privatekey",
+    "KEM-05-bad-private-key-type": "private_key must be",
 }
 
 
