@@ -293,11 +293,12 @@ def _default_cavp_dir() -> str:
     """The shipped fixtures live at <repo>/kat/cavp, not beside the module."""
     here = os.path.dirname(os.path.abspath(__file__))
     repo_root = os.path.dirname(here)
-    for cand in (os.path.join(repo_root, "kat", "cavp"),
-                 os.path.join(here, "cavp")):
+    candidates = [os.path.join(repo_root, "kat", "cavp"),
+                  os.path.join(here, "cavp")]
+    for cand in dict.fromkeys(candidates):  # de-dupe when this file is in kat/
         if os.path.isdir(cand):
             return cand
-    return os.path.join(repo_root, "kat", "cavp")
+    return candidates[0]
 
 
 def main(argv=None):

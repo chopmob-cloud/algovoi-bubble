@@ -279,6 +279,14 @@ class TestKATEncapDecapFailureClassification(unittest.TestCase):
         self.assertEqual(r["unreachable"], r["total"])
         self.assertIs(BK._gate_ok(results), True)
 
+    def test_main_returns_1_when_val_decap_fails(self):
+        """KAT-README: failed > 0 makes the CLI exit 1 (not just the helper)."""
+        import bubble_kat as BK
+        with mock.patch.object(BK, "_oqs", _FakeWrongDecapOQS()):
+            rc = main(["bubble_kat", CAVP_DIR])
+        self.assertEqual(rc, 1,
+                         "a failed ML-KEM VAL decap must make the KAT CLI exit 1")
+
 
 class GateShapeTests(unittest.TestCase):
     """M1: a family with zero vectors must fail the gate, never pass it."""
