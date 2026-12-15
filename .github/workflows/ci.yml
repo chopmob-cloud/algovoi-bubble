@@ -39,12 +39,15 @@ jobs:
           python tools/pki_mutation_check.py
           python tools/pki_redteam_battery.py
           python tools/pki_sidechannel_fault_check.py
-          python tools/merge_gate_mutation_check.py
           python tools/crl_mutation_check.py
           python tools/crl_fetch_mutation_check.py
           python tools/root_custody_mutation_check.py
           python tools/authority_mutation_check.py
           python conformance/kem_mutation_check.py
+      # The foreign-owned staging_root test (MG20) needs root to chown; the
+      # GitHub runner is non-root, so this battery runs under sudo like the VM2 gate.
+      - name: mutation (merge gate)
+        run: sudo "$(command -v python)" tools/merge_gate_mutation_check.py
       - name: secret scan
         uses: gitleaks/gitleaks-action@v2
         env:
