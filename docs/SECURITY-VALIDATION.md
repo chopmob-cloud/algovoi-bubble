@@ -2,9 +2,9 @@
 
 ## Audit-remediation validation record (2026-12-15)
 
-Run in a fresh VM2 clean-room container (`bubble-cleanroom-b0e77ae`, `python:3.12-slim`,
+Run in a fresh VM2 clean-room container (`bubble-cleanroom-592eb9c`, `python:3.12-slim`,
 Python 3.12.16, `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0) against tree
-`6cda08ebb346733c21b710df6c22ff1deede595e` (commit `b0e77ae662e7a4717ecdd6fd0befa5cff666d473`).
+`dd0ff418fe4503710ead72a02ec2005289454bfb` (commit `592eb9ccabb9b57e789b32d1ac8b83f02c90cdaf`).
 Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-remediation-20261215.txt).
 
 | measure | result |
