@@ -149,6 +149,9 @@ public issue for a security report.
 Apache License 2.0; the canonical text is in [`LICENSE`](LICENSE) and the attribution
 in [`NOTICE`](NOTICE). Copyright 2026 Chris Hopley.
 
+Cite the software with [`CITATION.cff`](CITATION.cff). For the protocol text,
+cite Internet-Draft [`draft-av-bubble-pqc-00`](https://datatracker.ietf.org/doc/draft-av-bubble-pqc/).
+
 Bubble is free and open. If it is useful to you, support the work on
 [GitHub Sponsors](https://github.com/sponsors/chopmob-cloud) or at
 [www.algovoi.co.uk](https://www.algovoi.co.uk).
