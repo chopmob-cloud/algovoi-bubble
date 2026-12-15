@@ -1,0 +1,14 @@
+# KAT fixture provenance
+# External authority: usnistgov/ACVP-Server, branch master
+# Commit: c719d09ba78c58c8a2083f0967c23fafb2e088bc (2026-12-01T19:56:53Z)
+# Per-file sha256 of the NIST CAVP fixtures in kat/cavp/.
+# These are the exact bytes bubble_kat.py reproduces verdicts from.
+
+ML-DSA-keyGen-FIPS204_expectedResults.json  2de20e48f07d0e3895b84197917f564504670f17c368a36eae1eed4bc20dbf85
+ML-DSA-keyGen-FIPS204_prompt.json  e452891e6849605ece0dedaf0d4cd216cda283abd950d7503921e7b46a3f7953
+ML-DSA-sigVer-FIPS204_expectedResults.json  09404115e6ae01df4d7da39d26923f5e7d0f4f4aa8337968e06151ec322e4013
+ML-DSA-sigVer-FIPS204_prompt.json  c079f98addbde09bb8a577fa37683fa592a32e82ea116f1de21c91eda8c8c9bb
+ML-KEM-encapDecap-FIPS203_expectedResults.json  47709884b4d8b462f5fa7de8b5f88a06b9a774e223c55f32c004351c65fcf122
+ML-KEM-encapDecap-FIPS203_prompt.json  ace9bd00814c71c9b1043438533c28c81f57b880d795ff1ab0d0b5a5edc2f29d
+ML-KEM-keyGen-FIPS203_expectedResults.json  f88e02c023e01202529f4701fcfd81426ba6a074c0d2a64df044fbadf01e170f
+ML-KEM-keyGen-FIPS203_prompt.json  41fba17a98bd1f1964b0aadc5ea0c719a25c2a147a953a8671e55a5008363fec

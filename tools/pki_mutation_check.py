@@ -21,6 +21,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / "src" / "bubble_pki.py"
 TESTFILE = "tests/test_bubble_pki.py"
+# G3 entries cover tests/test_crypto_agility.py (a NEW file; test_bubble_pki.py
+# is never edited for this item). Each mutation entry may override the
+# default testfile via an optional "testfile" key.
+AGILITY_TESTFILE = "tests/test_crypto_agility.py"
 PY = sys.executable
 ENV = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
 
@@ -176,6 +180,76 @@ MUTATIONS = [
         "new": b'        prev = self._registry.get(subject_id)  # MUT-F15\n        if False:\n            raise BubCertError(\n                f"duplicate issuance: {subject_id!r} already issued for era {era_start}"\n            )',
         "test": "F15DuplicateIssuanceTests::test_second_issue_same_era_refused",
     },
+    {
+        "id": "F16-non-ca-issuer",
+        "old": b'        if not issuer_cert._is_ca:  # noqa: SLF001\n            raise BubCertError(\n                f"non-CA cert cannot sign another certificate: {issuer_cert.subject_id!r}"\n            )',
+        "new": b'        if False:  # MUT-F16\n            raise BubCertError(\n                f"non-CA cert cannot sign another certificate: {issuer_cert.subject_id!r}"\n            )',
+        "test": "F16BasicConstraintsTests::test_non_ca_as_issuer_refused",
+    },
+    {
+        "id": "F16-pathlen",
+        "old": b'        if issuer_cert._path_len is not None and (i - 1) > issuer_cert._path_len:  # noqa: SLF001\n            raise BubCertError(\n                f"pathLen exceeded: {issuer_cert.subject_id!r} allows at most "\n                f"{issuer_cert._path_len} intermediate CA(s) below it"  # noqa: SLF001\n            )',
+        "new": b'        if False:  # MUT-F16B\n            raise BubCertError(\n                f"pathLen exceeded: {issuer_cert.subject_id!r} allows at most "\n                f"{issuer_cert._path_len} intermediate CA(s) below it"  # noqa: SLF001\n            )',
+        "test": "F16BasicConstraintsTests::test_pathlen_exceeded_refused",
+    },
+    {
+        "id": "F17-key-usage",
+        "old": b'        if not self._own_cert.is_ca:\n            raise BubCertError(\n                "CA\'s own certificate is not a CA cert; refusing to sign (F17 key usage)"\n            )',
+        "new": b'        if False:  # MUT-F17\n            raise BubCertError(\n                "CA\'s own certificate is not a CA cert; refusing to sign (F17 key usage)"\n            )',
+        "test": "F17KeyUsageTests::test_non_ca_cert_cannot_issue",
+    },
+    {
+        "id": "F18-suite-registered",
+        "old": b'    suite = _ALG_SUITE_MAP.get(alg)\n    if suite is None:\n        raise BubCertError(f"no signature suite registered for algorithm: {alg!r}")',
+        "new": b'    suite = _ALG_SUITE_MAP.get(alg)\n    if False:  # MUT-F18\n        raise BubCertError(f"no signature suite registered for algorithm: {alg!r}")',
+        "test": "F18SuiteConsistencyTests::test_unregistered_alg_suite_refused",
+    },
+    {
+        "id": "F20-crl-issuer-not-found",
+        "old": b'        if issuer_for_crl is None:\n            raise BubCertError(\n                "CRL issuer does not match any CA cert in the chain (F20)"\n            )',
+        "new": b'        if False:  # MUT-F20\n            raise BubCertError(\n                "CRL issuer does not match any CA cert in the chain (F20)"\n            )',
+        "test": "F20RevocationTests::test_crl_from_unrelated_issuer_refused",
+    },
+    {
+        "id": "F20-revoked-cert-refused",
+        "old": b'        for c in chain:\n            if crl.is_revoked(c.cert_digest()):\n                raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")',
+        "new": b'        for c in chain:\n            if False:  # MUT-F20B\n                raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")',
+        "test": "F20RevocationTests::test_revoked_leaf_refused",
+    },
+    {
+        "id": "F21-max-era-span",
+        "old": b'        span = era_end - era_start\n        if span > max_era_span:\n            raise BubCertError(\n                f"era span {span} exceeds max_era_span {max_era_span} (F21 short-lived cert policy)"\n            )',
+        "new": b'        span = era_end - era_start\n        if False:  # MUT-F21\n            raise BubCertError(\n                f"era span {span} exceeds max_era_span {max_era_span} (F21 short-lived cert policy)"\n            )',
+        "test": "F21ShortLivedTests::test_era_span_exceeded_refused_at_issue",
+    },
+    {
+        "id": "G3-shredded-suite-refused",
+        "old": b'    suite = registry.negotiate(era_start)\n    if suite.status == "shredded":\n        raise ResurrectionRefused(\n            f"suite {suite.suite_id!r} was shredded and cannot be used to issue (F22)"\n        )',
+        "new": b'    suite = registry.negotiate(era_start)\n    if False:  # MUT-G3-shred\n        raise ResurrectionRefused(\n            f"suite {suite.suite_id!r} was shredded and cannot be used to issue (F22)"\n        )',
+        "test": "F22ShreddedSuiteGuardTests::test_issue_under_shredded_suite_refused",
+        "testfile": AGILITY_TESTFILE,
+    },
+    {
+        "id": "G3-no-silent-fallback-on-negotiation-failure",
+        "old": b'        if suite_registry is None:\n            alg = ALG\n        else:\n            shape = _negotiate_suite(suite_registry, era_start)\n            _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)\n            alg = shape[0]',
+        "new": b'        if suite_registry is None:\n            alg = ALG\n        else:\n            try:  # MUT-G3-fallback\n                shape = _negotiate_suite(suite_registry, era_start)\n                _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)\n                alg = shape[0]\n            except Exception:\n                alg = ALG',
+        "test": "RegistryWiredIssuanceTests::test_negotiation_failure_refuses_does_not_fall_back_to_default",
+        "testfile": AGILITY_TESTFILE,
+    },
+    {
+        "id": "G3-resolved-alg-not-hardcoded",
+        "old": b'            shape = _negotiate_suite(suite_registry, era_start)\n            _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)\n            alg = shape[0]',
+        "new": b'            shape = _negotiate_suite(suite_registry, era_start)\n            _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)\n            alg = ALG  # MUT-G3-ignore-resolved',
+        "test": "RegistryWiredIssuanceTests::test_resolved_alg_genuinely_propagates_not_hardcoded",
+        "testfile": AGILITY_TESTFILE,
+    },
+    {
+        "id": "G3-key-shape-validated",
+        "old": b'            shape = _negotiate_suite(suite_registry, era_start)\n            _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)\n            alg = shape[0]\n        issuer_digest = self._own_cert.cert_digest()',
+        "new": b'            shape = _negotiate_suite(suite_registry, era_start)\n            pass  # MUT-G3-shape-check-disabled\n            alg = shape[0]\n        issuer_digest = self._own_cert.cert_digest()',
+        "test": "RegistryWiredIssuanceTests::test_check_against_shape_mismatch_refused",
+        "testfile": AGILITY_TESTFILE,
+    },
 ]
 
 
@@ -188,9 +262,9 @@ def purge_pycache():
                 pass
 
 
-def run_pytest(node):
+def run_pytest(node, testfile=TESTFILE):
     purge_pycache()
-    target = TESTFILE if not node else f"{TESTFILE}::{node}"
+    target = testfile if not node else f"{testfile}::{node}"
     r = subprocess.run(
         [PY, "-m", "pytest", target, "-q"],
         cwd=str(ROOT), env=ENV, capture_output=True, text=True,
@@ -203,12 +277,16 @@ def main():
     orig = SRC.read_bytes()
     results = []
 
-    # Control: the unmutated file must be fully green, else nothing below means anything.
+    # Control: the unmutated files must be fully green, else nothing below means anything.
     rc, out = run_pytest("")
     control_green = rc == 0 and "failed" not in out.lower()
     print(f"[control] unmutated PKI suite rc={rc} green={control_green}")
-    if not control_green:
+    rc_a, out_a = run_pytest("", AGILITY_TESTFILE)
+    control_agility_green = rc_a == 0 and "failed" not in out_a.lower()
+    print(f"[control] unmutated crypto-agility suite rc={rc_a} green={control_agility_green}")
+    if not (control_green and control_agility_green):
         print(out[-2000:])
+        print(out_a[-2000:])
         print("CONTROL FAILED — abort")
         return 2
 
@@ -222,7 +300,7 @@ def main():
         mutated = orig.replace(m["old"], m["new"])
         SRC.write_bytes(mutated)
         try:
-            rc, out = run_pytest(m["test"])
+            rc, out = run_pytest(m["test"], m.get("testfile", TESTFILE))
         finally:
             SRC.write_bytes(orig)
         caught = rc != 0 and "failed" in out.lower()
@@ -236,7 +314,10 @@ def main():
     restored = SRC.read_bytes() == orig
     rc, out = run_pytest("")
     restored_green = rc == 0 and "failed" not in out.lower()
-    print(f"[restore] byte-identical={restored} green={restored_green}")
+    rc_a, out_a = run_pytest("", AGILITY_TESTFILE)
+    restored_agility_green = rc_a == 0 and "failed" not in out_a.lower()
+    print(f"[restore] byte-identical={restored} green={restored_green} "
+          f"agility_green={restored_agility_green}")
 
     caught = sum(1 for r in results if r["state"] == "CAUGHT")
     total = len(MUTATIONS)
@@ -244,14 +325,19 @@ def main():
     print(f"\nSUMMARY: {caught}/{total} caught; missed/unapplied={missed}")
 
     log = {
-        "control_green": control_green, "restored_identical": restored,
-        "restored_green": restored_green, "caught": caught, "total": total,
+        "control_green": control_green,
+        "control_agility_green": control_agility_green,
+        "restored_identical": restored,
+        "restored_green": restored_green,
+        "restored_agility_green": restored_agility_green,
+        "caught": caught, "total": total,
         "missed": missed, "results": results,
     }
     out_path = ROOT / "pki-mutation-result.json"
     out_path.write_text(json.dumps(log, indent=2))
 
-    ok = caught == total and restored and restored_green and control_green
+    ok = (caught == total and restored and restored_green
+          and restored_agility_green and control_green and control_agility_green)
     return 0 if ok else 1
 
 

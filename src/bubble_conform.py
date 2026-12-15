@@ -419,6 +419,52 @@ def replay_migration_window(case):
     return True, ""
 
 
+def _merge_authority(a_dir: str, b_dir: str, case_id: str, out_dir: str):
+    """Present a valid k-of-n approval for one merge vector.
+
+    The corpus predates the authority gate and stays byte-frozen, so the
+    harness supplies the approval a conforming merge must accept: two
+    lineages sign the canonical merge challenge under a nonce derived from
+    the vector id, in a fixed authentic era.  Returns
+    (authority, proofs, nonce), or (None, (), None) when the hybrid toolchain
+    is absent — the gate's primitive check fails the run before replay ever
+    matters, and an ungated merge() refuses for want of approval.
+    """
+    try:
+        from cryptography.hazmat.primitives.asymmetric import mldsa
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey)
+    except ImportError:
+        return None, (), None
+    from bubble_pki import FixedEpochSource
+    from composite_authority import (AUTHORITY_SUITE, AuthorityProof,
+                                     CompositeAuthority, Lineage)
+    import sign_binding
+    era = 7
+    nonce = f"conform:{case_id}".encode("utf-8")
+    names = ("conform-a", "conform-b")
+    keys = [(Ed25519PrivateKey.generate(), mldsa.MLDSA65PrivateKey.generate())
+            for _ in names]
+    lineages = [Lineage(lineage_id=n,
+                        classical_pk=ed.public_key().public_bytes_raw(),
+                        pqc_pk=ml.public_key().public_bytes_raw())
+                for n, (ed, ml) in zip(names, keys)]
+    auth = CompositeAuthority(lineages=lineages, threshold=2,
+                              epoch_source=FixedEpochSource(era))
+    challenge = BM.merge_challenge(a_dir, b_dir, nonce, out_dir=out_dir)
+    proofs = []
+    for n, (ed, ml) in zip(names, keys):
+        bundle = sign_binding.bundle_for(classical_key=ed, pqc_key=ml,
+                                         suite_id=AUTHORITY_SUITE, era=era,
+                                         payload=challenge)
+        assert bundle.classical_sig is not None and bundle.pqc_sig is not None, \
+            "bundle_for always produces both halves of the hybrid signature"
+        proofs.append(AuthorityProof(lineage_id=n,
+                                     classical_sig=bundle.classical_sig,
+                                     pqc_sig=bundle.pqc_sig))
+    return auth, proofs, nonce
+
+
 def replay_bubble_merge(case):
     i, e = case["in"], case["expect"]
     tmp = tempfile.mkdtemp(prefix="bm-")
@@ -445,7 +491,16 @@ def replay_bubble_merge(case):
         return BM.clash(dirs["a"], dirs["b"])
 
     def do_merge():
-        return BM.merge(dirs["a"], dirs["b"], out_dir)
+        rel = BM.clash(dirs["a"], dirs["b"])
+        if not rel["related"]:
+            # The refusal must come from merge() itself, ungated.
+            return BM.merge(dirs["a"], dirs["b"], out_dir)
+        auth, proofs, nonce = _merge_authority(dirs["a"], dirs["b"],
+                                               case.get("id", "vector"), out_dir)
+        if auth is None:
+            return BM.merge(dirs["a"], dirs["b"], out_dir)
+        return BM.merge(dirs["a"], dirs["b"], out_dir, authority=auth,
+                        proofs=proofs, nonce=nonce)
 
     try:
         if i["op"] == "clash":

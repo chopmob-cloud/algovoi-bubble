@@ -11,7 +11,7 @@ ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
 rather than per key. A seal can be made to expire, to require several independent
 devices, and to die permanently when its era is shredded.
 
-This repository publishes the **composition-and-test half** of Bubble with its proof: 20
+This repository publishes the **composition-and-test half** of Bubble with its proof: 25
 modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
 evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter. The operational
 core (sealing, custody, ledger, envelope, rotation, pack verification) is private and not shipped;
@@ -30,9 +30,13 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.3.0/algovoi_bubble-0.3.0-py3-none-any.whl
+pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.4.1/algovoi_bubble-0.4.1-py3-none-any.whl
 bubble-demo
 ```
+
+The v0.4.1 wheel (2026-12-15) carries the 2026-12-14 security fixes: the Bubble
+PKI enforcement guards F16–F22 and G3. From a clone of this repository,
+`pip install .` builds the fixed tree.
 
 Python 3.12 or later, `cryptography` 50 or later. From a clone, `pip install .` or
 `python examples/four_testnet_demos.py`.
@@ -63,18 +67,18 @@ the suite and mutation counts re-derived on the current tree as marked below.
 
 | check | result |
 |---|---|
-| test suite | **533 / 533** (current tree) |
+| test suite | **725 / 725** (current tree; 50 subtests also pass) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **42 / 42 killed on a liboqs host; 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there); the PKI layer adds **25 / 25 killed** via `tools/pki_mutation_check.py` |
+| mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), and CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
 
-CI runs the same suite, demo, conformance and KAT on every push
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
+suite, demo, conformance, KAT and mutation checks on every push to `main`.
 
 ## What this is not
 
@@ -106,8 +110,8 @@ CI runs the same suite, demo, conformance and KAT on every push
 
 | path | contents |
 |---|---|
-| `src/` | 20 modules: the reference implementation, the SCITT binding, the PKI layer, and the demo |
-| `tests/` | 31 modules, 533 tests |
+| `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, and the demo |
+| `tests/` | 37 modules, 725 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
@@ -118,7 +122,7 @@ CI runs the same suite, demo, conformance and KAT on every push
 | `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED, SURVIVED, or UNPROVEN (covering test skipped / backend absent) with a green-control gate |
 | `SECURITY.md` | security policy: what is in scope and how to report |
 | `LICENSE`, `NOTICE`, `.gitleaks.toml` | licence, attribution and the scope of this edition, and the secret-scan config |
-| `.github/` | the CI workflow (`workflows/ci.yml`) and the funding config (`FUNDING.yml`) |
+| `.github/` | the standalone-checkout CI workflow (`workflows/ci.yml`) and the funding config (`FUNDING.yml`) |
 | `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff` | release history, how to contribute, the community standard, and how to cite the software |
 
 ## Security

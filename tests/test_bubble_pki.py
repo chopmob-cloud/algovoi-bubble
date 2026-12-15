@@ -1,6 +1,6 @@
 """test_bubble_pki.py — security tests for the PQC PKI layer.
 
-One class per security finding (F1–F12, F15).  Each test constructs the threat
+One class per security finding (F1–F12, F15–F18).  Each test constructs the threat
 the finding closes and asserts the layer refuses it, plus positive round-trip
 tests proving the honest path works.  Every guard here has a matching mutation
 proof in tools/pki_mutation_check.py — except F10, whose guarantee is structural
@@ -22,6 +22,7 @@ from bubble_pki import (
     ALG, BubCert, BubCertError, BubbleCA, FixedEpochSource,
     ScittTransparencyBackend, SEBBI_PRO_URL, verify_chain,
 )
+from bubble_crl import BubCRL
 
 HAB_A = chain_context.ALGORAND_MAINNET_HABITAT
 HAB_B = chain_context.VOI_MAINNET_HABITAT
@@ -69,7 +70,7 @@ def _three_tier(epoch=10):
     root_ca, root_cert = _new_root("root", HAB_A, (0, 1000))
     inter_ed, inter_ml, inter_ml_pub, inter_ed_pub = _keys()
     inter_cert = root_ca.issue(
-        "inter", inter_ml_pub, inter_ed_pub, (0, 200),
+        "inter", inter_ml_pub, inter_ed_pub, (0, 200), is_ca=True,
     )
     inter_ca = BubbleCA(
         "inter", inter_ml, inter_ed, HAB_A, own_cert=inter_cert, sandbox=True,
@@ -79,7 +80,7 @@ def _three_tier(epoch=10):
                                ml_kem_pk=_kem_pk())
     return {
         "root": root_cert, "inter": inter_cert, "leaf": leaf_cert,
-        "epoch": epoch,
+        "epoch": epoch, "root_ca": root_ca, "inter_ca": inter_ca,
     }
 
 
@@ -430,6 +431,186 @@ class F15DuplicateIssuanceTests(unittest.TestCase):
         ca.issue("agent-1", ml_pub, ed_pub, (0, 10))
         with self.assertRaisesRegex(BubCertError, "duplicate issuance"):
             ca.issue("agent-1", ml_pub, ed_pub, (0, 10))
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class F16BasicConstraintsTests(unittest.TestCase):
+    def test_non_ca_as_issuer_refused(self):
+        root_ca, root_cert = _new_root()
+        leaf_ed, leaf_ml, leaf_ml_pub, leaf_ed_pub = _keys()
+        # Attacker is issued an ordinary (non-CA) cert by the real root, and
+        # holds the private keys behind it.
+        attacker_cert = root_ca.issue("attacker", leaf_ml_pub, leaf_ed_pub, (0, 200))
+        self.assertFalse(attacker_cert.is_ca)
+        # Attacker crafts a new cert by hand (not via BubbleCA.issue(), which
+        # F17 would refuse since attacker_cert is not a CA), claiming
+        # attacker_cert as its issuer, and signs it with keys they genuinely
+        # hold.  The signature is valid; basicConstraints must refuse anyway.
+        forged_ed, forged_ml, forged_ml_pub, forged_ed_pub = _keys()
+        tbs_map = PKI._tbs_map(
+            version=1, alg=ALG, subject_id="forged",
+            dsa_pk=forged_ml_pub, kem_pk=None, ed_pk=forged_ed_pub,
+            era_start=0, era_end=50, signed_at=0,
+            habitat=HAB_A, issuer_id="attacker",
+            issuer_digest=attacker_cert.cert_digest(),
+            is_ca=False, path_len=None,
+        )
+        tbs = cbor2.dumps(tbs_map, canonical=True)
+        import sign_binding
+        bundle = sign_binding.bundle_for(
+            classical_key=leaf_ed, pqc_key=leaf_ml,
+            suite_id=PKI.SIG_SUITE, era=0, payload=tbs,
+        )
+        forged = BubCert(
+            version=1, alg=ALG, subject_id="forged",
+            dsa_pk=forged_ml_pub, kem_pk=None, ed_pk=forged_ed_pub,
+            era_start=0, era_end=50, signed_at=0,
+            habitat=HAB_A, issuer_id="attacker",
+            issuer_digest=attacker_cert.cert_digest(),
+            is_ca=False, path_len=None,
+            ed_sig=bundle.classical_sig, ml_sig=bundle.pqc_sig,
+        )
+        with self.assertRaisesRegex(BubCertError, "non-CA cert cannot sign"):
+            verify_chain([forged, attacker_cert, root_cert],
+                         epoch_source=FixedEpochSource(10),
+                         trust_anchors=[root_cert])
+
+    def test_pathlen_exceeded_refused(self):
+        root_ca, root_cert = _new_root()
+        inter1_ed, inter1_ml, inter1_ml_pub, inter1_ed_pub = _keys()
+        inter1_cert = root_ca.issue("inter1", inter1_ml_pub, inter1_ed_pub, (0, 300),
+                                    is_ca=True, path_len=0)
+        inter1_ca = BubbleCA("inter1", inter1_ml, inter1_ed, HAB_A,
+                             own_cert=inter1_cert, sandbox=True)
+        inter2_ed, inter2_ml, inter2_ml_pub, inter2_ed_pub = _keys()
+        inter2_cert = inter1_ca.issue("inter2", inter2_ml_pub, inter2_ed_pub, (0, 200),
+                                      is_ca=True)
+        inter2_ca = BubbleCA("inter2", inter2_ml, inter2_ed, HAB_A,
+                             own_cert=inter2_cert, sandbox=True)
+        _, _, leaf_ml_pub, leaf_ed_pub = _keys()
+        leaf_cert = inter2_ca.issue("leaf", leaf_ml_pub, leaf_ed_pub, (5, 50))
+        with self.assertRaisesRegex(BubCertError, "pathLen exceeded"):
+            verify_chain([leaf_cert, inter2_cert, inter1_cert, root_cert],
+                         epoch_source=FixedEpochSource(10),
+                         trust_anchors=[root_cert])
+
+    def test_root_always_implicitly_ca(self):
+        _, root_cert = _new_root()
+        self.assertTrue(root_cert.is_ca)
+        self.assertIsNone(root_cert.path_len)
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class F17KeyUsageTests(unittest.TestCase):
+    def test_non_ca_cert_cannot_issue(self):
+        root_ca, root_cert = _new_root()
+        leaf_ed, leaf_ml, leaf_ml_pub, leaf_ed_pub = _keys()
+        leaf_cert = root_ca.issue("leaf-signer", leaf_ml_pub, leaf_ed_pub, (0, 100))
+        self.assertFalse(leaf_cert.is_ca)
+        leaf_ca = BubbleCA("leaf-signer", leaf_ml, leaf_ed, HAB_A,
+                           own_cert=leaf_cert, sandbox=True)
+        _, _, x_pub, y_pub = _keys()
+        with self.assertRaisesRegex(BubCertError, "key usage"):
+            leaf_ca.issue("x", x_pub, y_pub, (0, 10))
+
+    def test_ca_cert_can_issue(self):
+        root_ca, root_cert = _new_root()
+        inter_ed, inter_ml, inter_ml_pub, inter_ed_pub = _keys()
+        inter_cert = root_ca.issue("inter", inter_ml_pub, inter_ed_pub, (0, 200),
+                                   is_ca=True)
+        inter_ca = BubbleCA("inter", inter_ml, inter_ed, HAB_A,
+                            own_cert=inter_cert, sandbox=True)
+        _, _, x_pub, y_pub = _keys()
+        leaf = inter_ca.issue("x", x_pub, y_pub, (0, 10))
+        self.assertEqual(leaf.issuer_id, "inter")
+
+
+class F18SuiteConsistencyTests(unittest.TestCase):
+    def test_unregistered_alg_suite_refused(self):
+        with self.assertRaisesRegex(BubCertError, "no signature suite registered"):
+            PKI._suite_for_alg("bogus-alg-v1")
+
+    def test_known_alg_resolves_to_pinned_suite(self):
+        self.assertEqual(PKI._suite_for_alg(ALG), PKI.SIG_SUITE)
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class F20RevocationTests(unittest.TestCase):
+    def test_absent_crl_behaves_as_before(self):
+        t = _three_tier()
+        res = verify_chain([t["leaf"], t["inter"], t["root"]],
+                           epoch_source=FixedEpochSource(t["epoch"]),
+                           trust_anchors=[t["root"]])
+        self.assertEqual(res["subject_id"], "leaf")
+
+    def test_revoked_leaf_refused(self):
+        t = _three_tier()
+        crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=0,  # noqa: SLF001
+                            revoked=[t["leaf"].cert_digest()])
+        with self.assertRaisesRegex(BubCertError, "revoked"):
+            verify_chain([t["leaf"], t["inter"], t["root"]],
+                         epoch_source=FixedEpochSource(t["epoch"]),
+                         trust_anchors=[t["root"]], crl=crl)
+
+    def test_revoked_intermediate_refused(self):
+        t = _three_tier()
+        crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=0,  # noqa: SLF001
+                            revoked=[t["inter"].cert_digest()])
+        with self.assertRaisesRegex(BubCertError, "revoked"):
+            verify_chain([t["leaf"], t["inter"], t["root"]],
+                         epoch_source=FixedEpochSource(t["epoch"]),
+                         trust_anchors=[t["root"]], crl=crl)
+
+    def test_crl_from_unrelated_issuer_refused(self):
+        t = _three_tier()
+        other_ca, other_cert = _new_root("other", HAB_A, (0, 1000))
+        crl = BubCRL.issue(issuer_cert=other_cert, ml_dsa_private_key=other_ca._ml,  # noqa: SLF001
+                            ed25519_private_key=other_ca._ed, era=0, revoked=[])  # noqa: SLF001
+        with self.assertRaisesRegex(BubCertError, "does not match any CA"):
+            verify_chain([t["leaf"], t["inter"], t["root"]],
+                         epoch_source=FixedEpochSource(t["epoch"]),
+                         trust_anchors=[t["root"]], crl=crl)
+
+    def test_tampered_crl_fails_closed(self):
+        t = _three_tier()
+        crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=0, revoked=[])  # noqa: SLF001
+        d = cbor2.loads(crl.encode())
+        d["era"] = 99
+        tampered = BubCRL.decode(cbor2.dumps(d, canonical=True))
+        with self.assertRaisesRegex(BubCertError, "CRL validation failed"):
+            verify_chain([t["leaf"], t["inter"], t["root"]],
+                         epoch_source=FixedEpochSource(t["epoch"]),
+                         trust_anchors=[t["root"]], crl=tampered)
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class F21ShortLivedTests(unittest.TestCase):
+    def test_era_span_exceeded_refused_at_issue(self):
+        ca, _ = _new_root()
+        _, _, ml_pub, ed_pub = _keys()
+        with self.assertRaisesRegex(BubCertError, "exceeds max_era_span"):
+            ca.issue("x", ml_pub, ed_pub, (0, 100), max_era_span=50)
+
+    def test_era_span_within_cap_allowed(self):
+        ca, _ = _new_root()
+        _, _, ml_pub, ed_pub = _keys()
+        cert = ca.issue("x", ml_pub, ed_pub, (0, 50), max_era_span=50)
+        self.assertEqual(cert.era, (0, 50))
+
+    def test_self_sign_era_span_exceeded_refused(self):
+        ed, ml, _, _ = _keys()
+        ca = BubbleCA("root", ml, ed, HAB_A, sandbox=True)
+        with self.assertRaisesRegex(BubCertError, "exceeds max_era_span"):
+            ca.self_sign((0, 2000), max_era_span=1000)
+
+    def test_no_cap_is_unlimited(self):
+        ca, _ = _new_root()
+        _, _, ml_pub, ed_pub = _keys()
+        cert = ca.issue("x", ml_pub, ed_pub, (0, 100_000))
+        self.assertEqual(cert.era, (0, 100_000))
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")

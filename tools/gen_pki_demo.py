@@ -33,7 +33,8 @@ def main() -> int:
 
     # Intermediate CA, issued by the root.
     inter_ed, inter_ml, inter_ml_pub, inter_ed_pub = _keys()
-    inter_cert = root_ca.issue("demo-inter", inter_ml_pub, inter_ed_pub, (0, 200))
+    inter_cert = root_ca.issue("demo-inter", inter_ml_pub, inter_ed_pub, (0, 200),
+                               is_ca=True)
     inter_ca = BubbleCA("demo-inter", inter_ml, inter_ed, hab,
                         own_cert=inter_cert, sandbox=True)
 

@@ -57,11 +57,18 @@ an era that both parents held is recorded as requiring both lineages' keys: brea
 reads nothing that is shared. The union of defences, the intersection of lifetimes.
 
 * Enforced: `bubble_merge.merge` writes `requires[era] = [parent-a fingerprint, parent-b fingerprint]`
-  for shared eras, and `single_parent` for eras only one side held.
-* Checked: `StrengthTests::test_a_shared_era_needs_both_parents`, `ProvenanceTests::test_a_one_sided_era_is_named_as_such`.
+  for shared eras (one fingerprint only when both parents carry the same full lineage path: it is
+  the same key, so a shared leaf spelling between distinct lineages keeps both), and `single_parent`
+  for eras only one side held (keyed by path end; a same-lineage merge combines both sides' eras
+  under that key, and two distinct lineages that share a leaf spelling are keyed by their
+  JSON-encoded full paths so neither side is overwritten).
+* Checked: `StrengthTests::test_a_shared_era_needs_both_parents`, `ProvenanceTests::test_a_one_sided_era_is_named_as_such`,
+  `MergeBindingAuthorityTests::test_same_lineage_summary_keeps_both_sides_and_one_fingerprint`,
+  `::test_distinct_lineages_sharing_a_leaf_name_stay_two_parents`.
 
 A merge therefore takes the union of the two destroyed sets, attributes each tombstone to the parent
-that destroyed it, and records both fingerprints against every shared era. A bubble with a different
+that destroyed it, and records both fingerprints against every shared era (one only when both parents
+carry the same full lineage path). A bubble with a different
 root is refused with `different roots: … — these bubbles descend from different keys and cannot merge`,
 and the refusal creates no output directory and does not touch its inputs.
 

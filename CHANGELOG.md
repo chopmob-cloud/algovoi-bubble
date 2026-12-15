@@ -4,17 +4,15 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-15
 
 ### Added
-- `mutation_harness.py`: five new mutants pinning the guards the 2026-12-06
-  red team exposed (EK01 negative era, EK03 era ceiling, EK05 empty habitat
-  digest, EK06 empty ML-KEM ct digest, CHAINCTX03 EIP-155 u64 bound), closing
-  the RT-1 coverage gap; `test_chain_context.py` gains
-  `test_make_habitat_digest_evm_u64_bound_refused`, pinning both directions
-  (refusal above 2**64, acceptance at the boundary). The harness now covers
-  42 mutants: 42/42 killed on a liboqs host (100.0%); the clean room kills 41
-  and reports FALCON01 unproven (liboqs absent). Suite: 533 tests.
+- `bubble_pki.py`: the Bubble PKI module — a `BubbleCA` that issues `BubCert`
+  certificates over the ML-KEM + ML-DSA hybrid, with enforcement guards
+  F16–F22 and G3: CA constraints (`is_ca`, `pathLen`), key-usage separation,
+  certificate-chain verification, CRL revocation, crypto-agility registry-driven
+  issuance, and a shredded-suite guard. These are the 2026-12-14 security fixes;
+  the published v0.4.0 wheel predates them.
 - `docs/BUBBLE-CHARTER.md`, `docs/BUBBLE-ANNEX.md` and
   `docs/BUBBLE-THREAT-MODEL.md` (Phase C publication): the framework charter,
   the claim-to-check map, and the threat model, scoped to the

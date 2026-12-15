@@ -43,6 +43,27 @@ Security properties enforced, each with a covering test. The load-bearing guard 
       surrounding whitespace; control characters are refused in subject_id
       and issuer_id.
   F15 A second issuance for the same subject and era is refused.
+  F16 basicConstraints: a cert is CA or not (is_ca) and may carry a pathLen
+      cap.  A non-CA cert cannot occupy a non-leaf chain position, and a
+      pathLen violation is refused.  The root is always implicitly a CA.
+  F17 Key-usage separation: a BubbleCA whose own certificate is not a CA
+      cert refuses to sign anything via issue() (reuses F16's is_ca field,
+      no new wire data).
+  F18 Suite/algorithm pairing: the suite used to sign or verify is looked
+      up from the cert's committed alg, never assumed to be the module's
+      bare SIG_SUITE constant, so a future second suite cannot be silently
+      mismatched against the wrong alg.
+  F20 CRL consultation is an explicit, caller-supplied opt-in to verify_chain
+      (absent CRL behaves exactly as before — no silent default).  A CRL
+      presented but itself invalid (wrong issuer, wrong habitat, bad
+      signature — see bubble_crl.py's C1-C5) fails the WHOLE chain closed,
+      never silently treated as "no CRL".  A cert whose digest is listed is
+      refused regardless of its own signature validity.
+  F21 A caller-configured max_era_span policy cap refuses issuing (issue()
+      or self_sign()) a cert whose era window is wider than the cap; no cap
+      (None) means no restriction.  The primary mitigation for compromised
+      keys is short-lived certs (this), not revocation (F20) — see
+      PKI-THREAT-MODEL.md Section 4.
 
 Sandbox reference model only.  No live wiring, no hardware custody, no
 destructive capability.  Stage 4 (live issuance) remains HOLD.
@@ -74,6 +95,8 @@ except (ImportError, AttributeError):  # pragma: no cover - toolchain guard
 
 import sign_binding
 import scitt_binding
+from bubble_crl import BubCRL, BubCRLError
+from suite_registry import Registry, ResurrectionRefused
 
 __all__ = [
     "ALG",
@@ -99,11 +122,35 @@ SIG_SUITE = "bubble-pki-v1"
 
 _KNOWN_ALGS = frozenset({ALG})
 
+# F18: the suite that produced a cert's signature is looked up from its alg,
+# never assumed to be the bare SIG_SUITE constant.  Today this is a singleton
+# pairing; it is the hook a second suite (crypto agility) attaches to later.
+_ALG_SUITE_MAP = {ALG: SIG_SUITE}
+
 # Public-key byte lengths for the primitives bound by ALG (F7).
 _MLDSA65_PK_LEN = 1952
 _MLKEM768_PK_LEN = 1184
 _ED25519_PK_LEN = 32
 _HABITAT_LEN = 32
+
+# G3 (crypto-agility wiring): a second suite id over the SAME ML-DSA-65 +
+# Ed25519 primitive family -- wire-format agility, not a new primitive.
+# Falcon (and any other liboqs-only family) stays excluded; _KNOWN_ALGS is
+# untouched by this suite, since it resolves to the one alg this edition
+# can produce.
+SIG_SUITE_V2 = "bubble-pki-v2"
+
+# G3: suite_id -> (alg, dsa_pk_len, kem_pk_len, ed_pk_len) -- the REVERSE of
+# _ALG_SUITE_MAP (which maps alg -> suite_id, for verification). Issuance
+# needs this reverse direction plus the primitive shape a suite implies;
+# this is a new, small lookup, not a reuse of _ALG_SUITE_MAP as-is (design
+# note docs/ROOT-KEY-CUSTODY-DESIGN.md section 1). Every entry here resolves
+# to the one alg this edition can produce: both suites are the same
+# primitive family, so _KNOWN_ALGS gains nothing from this table existing.
+_SUITE_SHAPE = {
+    SIG_SUITE: (ALG, _MLDSA65_PK_LEN, _MLKEM768_PK_LEN, _ED25519_PK_LEN),
+    SIG_SUITE_V2: (ALG, _MLDSA65_PK_LEN, _MLKEM768_PK_LEN, _ED25519_PK_LEN),
+}
 
 # Bumped only when the wire schema changes incompatibly.
 _SCHEMA_VERSION = 1
@@ -115,6 +162,70 @@ _DEFAULT_MAX_CHAIN_DEPTH = 8
 
 class BubCertError(Exception):
     """Raised for any certificate construction, decode or verification failure."""
+
+
+def _suite_for_alg(alg: str) -> str:
+    """F18: the signature suite pinned to `alg`, refusing an unregistered one.
+
+    A cert's committed alg must resolve to the exact suite that signed it;
+    this is the single lookup both signing and verification go through, so
+    alg and suite can never silently drift apart once a second suite exists.
+    """
+    suite = _ALG_SUITE_MAP.get(alg)
+    if suite is None:
+        raise BubCertError(f"no signature suite registered for algorithm: {alg!r}")
+    return suite
+
+
+def _resolve_suite_shape(suite_id: str) -> tuple[str, int, int, int]:
+    """G3: reverse of _suite_for_alg -- suite_id -> (alg, dsa_pk_len,
+    kem_pk_len, ed_pk_len). Refuses an unregistered suite_id rather than
+    guessing a shape for it.
+    """
+    shape = _SUITE_SHAPE.get(suite_id)
+    if shape is None:
+        raise BubCertError(f"no primitive shape registered for suite: {suite_id!r}")
+    return shape
+
+
+def _negotiate_suite(registry, era_start: int) -> tuple[str, int, int, int]:
+    """G3 issuance-side suite selection.
+
+    Negotiates the in-service suite for `era_start` and resolves it to its
+    (alg, dsa_pk_len, kem_pk_len, ed_pk_len) shape. Exceptions raised by
+    `registry.negotiate` (e.g. NoSuiteForEra) propagate verbatim: a registry
+    that is wired in and fails to negotiate is a refusal, never a silent
+    fall-back to the default alg.
+
+    F22: Registry.shred() is permanent, so a suite reported as shredded must
+    never be used to issue, even if something handed it to us as "the
+    negotiated suite" -- checked explicitly rather than trusted implicitly.
+    """
+    suite = registry.negotiate(era_start)
+    if suite.status == "shredded":
+        raise ResurrectionRefused(
+            f"suite {suite.suite_id!r} was shredded and cannot be used to issue (F22)"
+        )
+    return _resolve_suite_shape(suite.suite_id)
+
+
+def _check_against_shape(dsa_pk: bytes, ed_pk: bytes, kem_pk: Optional[bytes],
+                          shape: tuple[str, int, int, int]) -> None:
+    """G3: the key material about to be used must match the negotiated
+    suite's declared shape, not just this edition's hardcoded constants."""
+    _alg, dsa_len, kem_len, ed_len = shape
+    if len(dsa_pk) != dsa_len:
+        raise BubCertError(
+            f"ML-DSA-65 key is {len(dsa_pk)} bytes; negotiated suite expects {dsa_len}"
+        )
+    if len(ed_pk) != ed_len:
+        raise BubCertError(
+            f"Ed25519 key is {len(ed_pk)} bytes; negotiated suite expects {ed_len}"
+        )
+    if kem_pk is not None and len(kem_pk) != kem_len:
+        raise BubCertError(
+            f"ml_kem_pk is {len(kem_pk)} bytes; negotiated suite expects {kem_len}"
+        )
 
 
 # --- freshness source (F1) -------------------------------------------------
@@ -239,6 +350,8 @@ def _tbs_map(
     habitat: bytes,
     issuer_id: str,
     issuer_digest: Optional[bytes],
+    is_ca: bool,
+    path_len: Optional[int],
 ) -> dict:
     """The exact map that gets signed.  Every committed field is present;
     a field omitted here is not committed by the signature."""
@@ -254,6 +367,8 @@ def _tbs_map(
         "hab": habitat,
         "iid": issuer_id,
         "isd": issuer_digest,      # digest of issuer cert, or None for a root
+        "ca": is_ca,               # F16: basicConstraints CA flag
+        "pl": path_len,            # F16: basicConstraints pathLen cap, or None
     }
 
 
@@ -271,8 +386,10 @@ def _validate_common(
     habitat: bytes,
     issuer_id: str,
     issuer_digest: Optional[bytes],
+    is_ca: bool,
+    path_len: Optional[int],
 ) -> None:
-    """Validate types, sizes and coherence before any key operation (F3/F6/F7)."""
+    """Validate types, sizes and coherence before any key operation (F3/F6/F7/F16)."""
     if version != _SCHEMA_VERSION:
         raise BubCertError(f"unsupported schema version: {version}")
     if alg not in _KNOWN_ALGS:
@@ -322,6 +439,13 @@ def _validate_common(
     if issuer_digest is not None:
         if not isinstance(issuer_digest, (bytes, bytearray)) or len(issuer_digest) != 32:
             raise BubCertError("issuer_digest must be 32 bytes or None")
+    if not isinstance(is_ca, bool):
+        raise BubCertError("is_ca must be a bool")
+    if path_len is not None:
+        if isinstance(path_len, bool) or not isinstance(path_len, int) or path_len < 0:
+            raise BubCertError("path_len must be a non-negative int or None")
+        if not is_ca:
+            raise BubCertError("path_len requires is_ca=True")
 
 
 class BubCert:
@@ -337,6 +461,7 @@ class BubCert:
     __slots__ = (
         "_v", "_alg", "_sid", "_dsa_pk", "_kem_pk", "_ed_pk",
         "_era_start", "_era_end", "_sat", "_hab", "_iid", "_isd",
+        "_is_ca", "_path_len",
         "_ed_sig", "_ml_sig",
     )
 
@@ -355,6 +480,8 @@ class BubCert:
         habitat: bytes,
         issuer_id: str,
         issuer_digest: Optional[bytes],
+        is_ca: bool,
+        path_len: Optional[int],
         ed_sig: bytes,
         ml_sig: bytes,
     ) -> None:
@@ -364,7 +491,7 @@ class BubCert:
             version=version, alg=alg, subject_id=subject_id, dsa_pk=dsa_pk,
             kem_pk=kem_pk, ed_pk=ed_pk, era_start=era_start, era_end=era_end,
             signed_at=signed_at, habitat=habitat, issuer_id=issuer_id,
-            issuer_digest=issuer_digest,
+            issuer_digest=issuer_digest, is_ca=is_ca, path_len=path_len,
         )
         if not isinstance(ed_sig, (bytes, bytearray)) or not ed_sig:
             raise BubCertError("ed_sig must be non-empty bytes")
@@ -382,6 +509,8 @@ class BubCert:
         self._hab = bytes(habitat)
         self._iid = issuer_id
         self._isd = bytes(issuer_digest) if issuer_digest is not None else None
+        self._is_ca = is_ca
+        self._path_len = path_len
         self._ed_sig = bytes(ed_sig)
         self._ml_sig = bytes(ml_sig)
 
@@ -439,6 +568,17 @@ class BubCert:
     def is_self_signed(self) -> bool:
         return self._isd is None
 
+    @property
+    def is_ca(self) -> bool:
+        """F16: whether this cert may sign other certs (basicConstraints)."""
+        return self._is_ca
+
+    @property
+    def path_len(self) -> Optional[int]:
+        """F16: max number of intermediate CAs this cert may have below it
+        before the leaf, or None for no cap."""
+        return self._path_len
+
     # --- serialisation -----------------------------------------------------
 
     def tbs(self) -> bytes:
@@ -449,6 +589,7 @@ class BubCert:
             dsa_pk=self._dsa_pk, kem_pk=self._kem_pk, ed_pk=self._ed_pk,
             era_start=self._era_start, era_end=self._era_end, signed_at=self._sat,
             habitat=self._hab, issuer_id=self._iid, issuer_digest=self._isd,
+            is_ca=self._is_ca, path_len=self._path_len,
         )
         return cbor2.dumps(d, canonical=True)
 
@@ -459,6 +600,7 @@ class BubCert:
             dsa_pk=self._dsa_pk, kem_pk=self._kem_pk, ed_pk=self._ed_pk,
             era_start=self._era_start, era_end=self._era_end, signed_at=self._sat,
             habitat=self._hab, issuer_id=self._iid, issuer_digest=self._isd,
+            is_ca=self._is_ca, path_len=self._path_len,
         )
         d["ed_sig"] = self._ed_sig
         d["ml_sig"] = self._ml_sig
@@ -507,6 +649,8 @@ class BubCert:
             habitat=need("hab"),
             issuer_id=need("iid"),
             issuer_digest=bytes(isd) if isd is not None else None,
+            is_ca=need("ca"),
+            path_len=d.get("pl", None),
             ed_sig=need("ed_sig"),
             ml_sig=need("ml_sig"),
         )
@@ -604,22 +748,44 @@ class BubbleCA:
 
     # --- signing -----------------------------------------------------------
 
-    def self_sign(self, era: tuple[int, int], *, ml_kem_pk: Optional[bytes] = None) -> BubCert:
-        """Produce a self-signed root certificate (signed_at = 0)."""
+    def self_sign(self, era: tuple[int, int], *, ml_kem_pk: Optional[bytes] = None,
+                  max_era_span: Optional[int] = None,
+                  suite_registry: Optional[Registry] = None) -> BubCert:
+        """Produce a self-signed root certificate (signed_at = 0).
+
+        F16: a root is always implicitly a CA; this cannot be overridden by
+        a caller, since a root with no further chain is meaningless.
+        F21: max_era_span is an optional caller-configured cap on the era
+        window's width.
+        G3: suite_registry is an optional crypto-agility hook. Absent (the
+        default), behaviour is byte-identical to before this existed: alg
+        is the bare ALG constant. When given, the in-service suite for
+        era_start is negotiated and resolved (F22: refuses a shredded one)
+        and ITS alg and key shapes are used instead.
+        """
         era_start, era_end = self._coerce_era(era)
+        self._enforce_max_era_span(era_start, era_end, max_era_span)
+        if suite_registry is None:
+            alg = ALG
+        else:
+            shape = _negotiate_suite(suite_registry, era_start)
+            _check_against_shape(self._dsa_pub(), self._ed_pub(), ml_kem_pk, shape)
+            alg = shape[0]
         tbs_map = _tbs_map(
-            version=_SCHEMA_VERSION, alg=ALG, subject_id=self._id,
+            version=_SCHEMA_VERSION, alg=alg, subject_id=self._id,
             dsa_pk=self._dsa_pub(), kem_pk=ml_kem_pk, ed_pk=self._ed_pub(),
             era_start=era_start, era_end=era_end, signed_at=0,
             habitat=self._hab, issuer_id=self._id, issuer_digest=None,
+            is_ca=True, path_len=None,
         )
         tbs = cbor2.dumps(tbs_map, canonical=True)
-        ed_sig, ml_sig = self._sign(tbs, signed_at=0)
+        ed_sig, ml_sig = self._sign(tbs, signed_at=0, alg=alg)
         cert = BubCert(
-            version=_SCHEMA_VERSION, alg=ALG, subject_id=self._id,
+            version=_SCHEMA_VERSION, alg=alg, subject_id=self._id,
             dsa_pk=self._dsa_pub(), kem_pk=ml_kem_pk, ed_pk=self._ed_pub(),
             era_start=era_start, era_end=era_end, signed_at=0,
             habitat=self._hab, issuer_id=self._id, issuer_digest=None,
+            is_ca=True, path_len=None,
             ed_sig=ed_sig, ml_sig=ml_sig,
         )
         self._own_cert = cert
@@ -633,39 +799,69 @@ class BubbleCA:
         era: tuple[int, int],
         *,
         ml_kem_pk: Optional[bytes] = None,
+        is_ca: bool = False,
+        path_len: Optional[int] = None,
+        max_era_span: Optional[int] = None,
+        suite_registry: Optional[Registry] = None,
     ) -> BubCert:
         """Issue a certificate for `subject_id` under this CA.
 
         Binds the subject to its ML-DSA-65 key (and optional ML-KEM-768 key),
         in this CA's habitat, over the given era.  Records the issuance to the
         transparency backend (production) and the in-memory misissuance registry.
+
+        `is_ca`/`path_len` are basicConstraints for the issued cert (F16); a
+        subject intended to issue further certs must be issued with
+        is_ca=True.  F17: this CA itself must be a CA cert to perform any
+        signing operation at all, regardless of what it is about to issue.
+        F21: max_era_span is an optional caller-configured cap on the era
+        window's width — the primary revocation mitigation (short-lived
+        certs); no cap means no restriction.
+        G3: suite_registry is an optional crypto-agility hook. Absent (the
+        default), behaviour is byte-identical to before this existed: alg
+        is the bare ALG constant. When given, the in-service suite for
+        era_start is negotiated and resolved (F22: refuses a shredded one)
+        and ITS alg and key shapes are used instead.
         """
         subject_id = _norm_id(subject_id)
         if self._own_cert is None:
             raise BubCertError(
                 "CA has no certificate; call self_sign() (root) or pass own_cert"
             )
+        if not self._own_cert.is_ca:
+            raise BubCertError(
+                "CA's own certificate is not a CA cert; refusing to sign (F17 key usage)"
+            )
         era_start, era_end = self._coerce_era(era)
+        self._enforce_max_era_span(era_start, era_end, max_era_span)
         # F15: refuse a second issuance for the same subject in the same era.
         prev = self._registry.get(subject_id)
         if prev is not None and prev == era_start:
             raise BubCertError(
                 f"duplicate issuance: {subject_id!r} already issued for era {era_start}"
             )
+        if suite_registry is None:
+            alg = ALG
+        else:
+            shape = _negotiate_suite(suite_registry, era_start)
+            _check_against_shape(ml_dsa_pk, ed_pk, ml_kem_pk, shape)
+            alg = shape[0]
         issuer_digest = self._own_cert.cert_digest()
         tbs_map = _tbs_map(
-            version=_SCHEMA_VERSION, alg=ALG, subject_id=subject_id,
+            version=_SCHEMA_VERSION, alg=alg, subject_id=subject_id,
             dsa_pk=ml_dsa_pk, kem_pk=ml_kem_pk, ed_pk=ed_pk,
             era_start=era_start, era_end=era_end, signed_at=era_start,
             habitat=self._hab, issuer_id=self._id, issuer_digest=issuer_digest,
+            is_ca=is_ca, path_len=path_len,
         )
         tbs = cbor2.dumps(tbs_map, canonical=True)
-        ed_sig, ml_sig = self._sign(tbs, signed_at=era_start)
+        ed_sig, ml_sig = self._sign(tbs, signed_at=era_start, alg=alg)
         cert = BubCert(
-            version=_SCHEMA_VERSION, alg=ALG, subject_id=subject_id,
+            version=_SCHEMA_VERSION, alg=alg, subject_id=subject_id,
             dsa_pk=ml_dsa_pk, kem_pk=ml_kem_pk, ed_pk=ed_pk,
             era_start=era_start, era_end=era_end, signed_at=era_start,
             habitat=self._hab, issuer_id=self._id, issuer_digest=issuer_digest,
+            is_ca=is_ca, path_len=path_len,
             ed_sig=ed_sig, ml_sig=ml_sig,
         )
         # F11: a production CA records every issuance before returning it.
@@ -676,12 +872,37 @@ class BubbleCA:
 
     # --- internals ---------------------------------------------------------
 
-    def _sign(self, tbs: bytes, *, signed_at: int) -> tuple[bytes, bytes]:
+    def _sign(self, tbs: bytes, *, signed_at: int, alg: str = ALG) -> tuple[bytes, bytes]:
         bundle = sign_binding.bundle_for(
             classical_key=self._ed, pqc_key=self._ml,
-            suite_id=SIG_SUITE, era=signed_at, payload=tbs,
+            suite_id=_suite_for_alg(alg), era=signed_at, payload=tbs,
         )
         return bundle.classical_sig, bundle.pqc_sig
+
+    @staticmethod
+    def _enforce_max_era_span(era_start: int, era_end: int,
+                               max_era_span: Optional[int]) -> None:
+        """F21: refuse an era window wider than the caller's configured cap.
+
+        No cap (None, the default) means no restriction — this is a caller
+        opt-in policy knob, not a hardcoded value: no concrete certificate
+        rotation cadence for the three integrations was found in
+        chain_context.py or migration_window.py (read as part of this item;
+        neither module models a time/rotation cadence), so a library-wide
+        default would be invented, not derived.  Short-lived certs (a tight
+        max_era_span here) are the PRIMARY revocation mitigation; CRL
+        (F19/F20) is secondary/defence-in-depth — see PKI-THREAT-MODEL.md
+        Section 4.
+        """
+        if max_era_span is None:
+            return
+        if isinstance(max_era_span, bool) or not isinstance(max_era_span, int) or max_era_span < 0:
+            raise BubCertError("max_era_span must be a non-negative int or None")
+        span = era_end - era_start
+        if span > max_era_span:
+            raise BubCertError(
+                f"era span {span} exceeds max_era_span {max_era_span} (F21 short-lived cert policy)"
+            )
 
     @staticmethod
     def _coerce_era(era) -> tuple[int, int]:
@@ -709,7 +930,7 @@ def _verify_cert_signature(cert: BubCert, issuer: BubCert) -> None:
     ok = bundle.verify(
         classical_public_key=ed_pub,
         pqc_public_key=ml_pub,
-        suite_id=SIG_SUITE,
+        suite_id=_suite_for_alg(cert.alg),
         era=cert.signed_at,
         payload=cert.tbs(),
     )
@@ -725,6 +946,7 @@ def verify_chain(
     epoch_source: EpochSource,
     trust_anchors: Sequence[BubCert],
     max_chain_depth: int = _DEFAULT_MAX_CHAIN_DEPTH,
+    crl: Optional[BubCRL] = None,
 ) -> dict:
     """Verify a leaf-to-root certificate chain.
 
@@ -739,10 +961,16 @@ def verify_chain(
       * every cert shares the leaf's habitat (F5);
       * the chain is contiguous: chain[i].issuer_digest == chain[i+1].cert_digest();
       * the root is self-signed (F2);
+      * every non-leaf position is a CA cert, within any pathLen cap (F16);
       * the leaf's era covers the current epoch (F1);
       * the root matches a trust anchor byte-for-byte, and its era covers the
         current epoch (F2);
-      * every cert's hybrid signature verifies against its issuer (root: itself).
+      * every cert's hybrid signature verifies against its issuer (root: itself);
+      * F20: if `crl` is supplied (explicit caller opt-in; default is no
+        check at all, same as before this existed), it must validate against
+        a CA cert actually present in the chain — fail-closed: an invalid or
+        mismatched CRL refuses the WHOLE chain, never silently skipped — and
+        no cert's digest may appear in it.
     """
     if not isinstance(epoch_source, EpochSource):
         raise BubCertError("epoch_source must implement EpochSource")
@@ -796,6 +1024,20 @@ def verify_chain(
     if not root.is_self_signed:
         raise BubCertError("chain does not terminate at a self-signed root")
 
+    # F16: basicConstraints — every non-leaf position must be a CA cert, and
+    # a CA's pathLen (if set) bounds the intermediate CAs allowed below it.
+    for i in range(1, len(chain)):
+        issuer_cert = chain[i]
+        if not issuer_cert._is_ca:  # noqa: SLF001
+            raise BubCertError(
+                f"non-CA cert cannot sign another certificate: {issuer_cert.subject_id!r}"
+            )
+        if issuer_cert._path_len is not None and (i - 1) > issuer_cert._path_len:  # noqa: SLF001
+            raise BubCertError(
+                f"pathLen exceeded: {issuer_cert.subject_id!r} allows at most "
+                f"{issuer_cert._path_len} intermediate CA(s) below it"  # noqa: SLF001
+            )
+
     # F1: leaf era freshness (epoch must fall within the presented leaf's era).
     if not (leaf._era_start <= epoch <= leaf._era_end):  # noqa: SLF001
         raise BubCertError(
@@ -817,6 +1059,28 @@ def verify_chain(
     for i, c in enumerate(chain):
         issuer = chain[i + 1] if i + 1 < len(chain) else c
         _verify_cert_signature(c, issuer)
+
+    # F20: CRL consultation — explicit caller opt-in only; crl=None (the
+    # default) behaves exactly as if this block did not exist.
+    if crl is not None:
+        issuer_for_crl = None
+        for c in chain:
+            if c._is_ca and c.subject_id == crl.issuer_id:  # noqa: SLF001
+                issuer_for_crl = c
+                break
+        if issuer_for_crl is None:
+            raise BubCertError(
+                "CRL issuer does not match any CA cert in the chain (F20)"
+            )
+        try:
+            crl.verify_issuer(issuer_for_crl)
+        except BubCRLError as exc:
+            # Fail-closed: an invalid CRL refuses the whole chain, never
+            # silently treated as "no CRL".
+            raise BubCertError(f"CRL validation failed (fail-closed): {exc}") from exc
+        for c in chain:
+            if crl.is_revoked(c.cert_digest()):
+                raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")
 
     return {
         "subject_id": leaf.subject_id,
