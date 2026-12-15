@@ -34,6 +34,9 @@ regexes = [
     '''^@(?:[A-Z_]+|[a-z_]+)@$''',
     '''^/Users/(?i)[a-z0-9]+/[\w .-/]+$''',
     '''^/(?:bin|etc|home|opt|tmp|usr|var)/[\w ./-]+$''',
+    # Bubble docs: the type name in a docstring is not a secret
+    # (src/kem_binding.py: "private_key: MLKEM768PrivateKey object.").
+    '''^MLKEM768PrivateKey$''',
 ]
 paths = [
     '''gitleaks\.toml''',
