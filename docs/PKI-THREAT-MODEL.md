@@ -322,7 +322,7 @@ position rather than an oversight.
 ### v0.4.1 measurements (2026-12-15)
 
 `tools/pki_sidechannel_fault_check.py` (added after the `eab4d0a` gate; run on
-the unchanged `src/` tree `d2a5ddf`) records two smoke checks; log
+the `d2a5ddf` source tree) records two smoke checks; log
 `evidence/pki-sidechannel-fault-20261215.txt`:
 
 - Honest controls first (`verify_chain`, `crl.verify_issuer`,

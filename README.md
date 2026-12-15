@@ -65,14 +65,15 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
 Re-verified in a fresh VM2 clean-room container on 2026-12-15 against tree `d2a5ddf`
-(commit `eab4d0a`; later `v0.4.1` commits are docs, evidence, tools and CI only and
-`src/` is unchanged since `eab4d0a`); the suite, mutation and WAF red-team counts are
-from that run, logged at [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
+(commit `eab4d0a`); the mutation and WAF red-team counts are from that run, logged at
+[`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
+Later `v0.4.1` commits add docs, evidence, tools, CI and one post-gate hardening
+change in `src/composite_authority.py`, which adds one test: suite 726.
 An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
 
 | check | result |
 |---|---|
-| test suite | **725 / 725** (current tree; 50 subtests also pass) |
+| test suite | **726 / 726** (current tree; 50 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
@@ -81,7 +82,7 @@ An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
-| wheel built and run installed | yes, inside the container ([`evidence/cleanroom-wheel-20261215.txt`](evidence/cleanroom-wheel-20261215.txt): 125,554 B, sha256 `5dbfe0a7…288c0c`, `bubble-demo` 174/174, 10 modules import) |
+| wheel built and run installed | yes, inside the container ([`evidence/cleanroom-wheel-20261215.txt`](evidence/cleanroom-wheel-20261215.txt): `bubble-demo` 174/174, 10 modules import; size and sha256 are recorded in the evidence log) |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks on every push to `main`.
@@ -127,7 +128,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, and the demo |
-| `tests/` | 37 modules, 725 tests |
+| `tests/` | 37 modules, 726 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

@@ -31,6 +31,11 @@ All notable changes to this project are recorded here. The format follows
   "Signature1" context literal so a wrong context fails a test, not just a grep.
 
 ### Fixed
+- `composite_authority.py` `_verify`: the refusal catch is narrowed to
+  `ValueError`/`TypeError` (malformed key or signature), so an unexpected crash
+  propagates instead of being scored as an invalid proof; new test
+  `test_unexpected_verifier_crash_is_not_a_refusal` (fails on the pre-fix
+  source, passes after; suite 726 passed, 50 subtests).
 - `docs/BUBBLE-INVARIANTS.md`: the scope note listed `exposure` as unshipped;
   corrected to name `exposure_report.py` as shipped (the private `exposure`
   module is not) and to cite `exposure_report.make_report` as I2's enforcement.

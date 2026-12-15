@@ -16,6 +16,7 @@ Sandbox reference model only; keys are generated in-memory for the test.
 
 import unittest
 from typing import cast
+from unittest import mock
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric import mldsa
@@ -207,6 +208,18 @@ class AuthorizeTests(unittest.TestCase):
         bad = AuthorityProof("a", b"\x00" * 64, good.pqc_sig)  # tampered half
         with self.assertRaises(AuthorityError):
             auth.authorize(challenge, [bad, _proof("b", *keys["b"], challenge, era=7)])
+
+    def test_unexpected_verifier_crash_is_not_a_refusal(self):
+        # A crash inside verification must surface, not read as "invalid proof":
+        # only ValueError/TypeError from malformed input are refusals.
+        auth, keys = _two_of_three(epoch=7)
+        challenge = b"act"
+        proofs = [_proof("a", *keys["a"], challenge, era=7),
+                  _proof("b", *keys["b"], challenge, era=7)]
+        with mock.patch.object(sign_binding.SignatureBundle, "verify",
+                               side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                auth.authorize(challenge, proofs)
 
     def test_classical_only_proof_refused(self):
         # AND-verification: a proof missing its PQC half is not a hybrid proof.

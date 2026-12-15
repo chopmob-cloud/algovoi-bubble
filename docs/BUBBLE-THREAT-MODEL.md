@@ -164,7 +164,7 @@ The guards above are not asserted; they are exercised:
   merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 6 (6/6),
   root custody 6 (6/6), composite authority 14 (14/14).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
-  725 passed, 50 subtests.
+  726 passed, 50 subtests.
 - Merge-authority hardening (2026-12-14, after the seventh independent review):
   the authority challenge binds every alive era's content digest and the
   destination path, is re-derived after `authorize()` and must match, and

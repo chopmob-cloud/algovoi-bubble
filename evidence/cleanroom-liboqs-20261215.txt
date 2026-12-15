@@ -1,6 +1,6 @@
 Bubble v0.4.1 liboqs-host mutation record, 2026-12-15
 Container: bubble-v041-falcon (python:3.12-slim, Python 3.12.16), cryptography 51.0.1, liboqs 0.18.0-dev built from source, oqs-python 0.17.0
-Gated tree: d2a5ddfa89a8819de516e446334cea787a531075 (commit eab4d0a; the v0.4.1 tag has since moved to later docs/validation commits, src/ unchanged)
+Gated tree: d2a5ddfa89a8819de516e446334cea787a531075 (commit eab4d0a; the v0.4.1 tag has since moved to later commits)
 
 === oqs ===
 liboqs-python faulthandler is disabled

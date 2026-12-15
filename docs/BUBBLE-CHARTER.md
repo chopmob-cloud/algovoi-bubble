@@ -60,7 +60,7 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 725 passed, 50 subtests | live run, `tests/` |
+| test suite | 726 passed, 50 subtests | live run, `tests/` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
 | mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 36 PKI mutants (36/36 killed), 47 merge-gate mutants (47/47 killed), 6 CRL-fetch (6/6), 6 CRL (6/6), 6 root-custody (6/6) and 14 composite-authority (14/14) mutants | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py` |

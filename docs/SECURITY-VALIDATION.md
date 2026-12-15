@@ -5,7 +5,8 @@
 Run in a fresh VM2 clean-room container (`bubble-v041-fresh`, `python:3.12-slim`,
 Python 3.12.16, `cryptography` 51.0.1, pytest 9.2.0) against the committed tree
 `d2a5ddf` (the tree of commit `eab4d0a`; later `v0.4.1` commits are docs, evidence,
-tools and CI only, `src/` is unchanged since `eab4d0a`). Raw log:
+tools, CI and one post-gate hardening change in `src/composite_authority.py`, which
+adds one test: suite 726). Raw log:
 [`evidence/cleanroom-public-20261215.txt`](../evidence/cleanroom-public-20261215.txt).
 
 | measure | result |
@@ -51,11 +52,19 @@ Additional v0.4.1 checks:
   0 unexpected. Timing medians (us, n=120, interleaved per iteration):
   verify_chain valid 1118.99 vs tampered 409.02; decapsulate valid 40.91 vs
   random 43.06. Log: `evidence/pki-sidechannel-fault-20261215.txt`.
+- **Post-gate authority hardening (2026-12-15).** In a fresh container
+  `bubble-authority-fix` (same pins) the tree plus a narrowed
+  `CompositeAuthority._verify` (catches only `ValueError`/`TypeError`) and the
+  new test `test_unexpected_verifier_crash_is_not_a_refusal`: the new test fails
+  on the pre-fix source (`AuthorityError`) and passes after; suite 726 passed +
+  50 subtests; six mutation batteries 36/36, 6/6, 6/6, 6/6, 14/14, 47/47;
+  `mutation_harness.py` 41 killed + 1 unproven (97.6%); PKI red-team 46/46;
+  fault gate PASS (controls PASS).
 
 Coverage and limits:
 
 - The two tools listed above were added in commits after `eab4d0a` and run
-  against the unchanged `src/` tree (`d2a5ddf`).
+  against the `d2a5ddf` source tree.
 - The WAF red-team battery exercises the WAF PQC enforcement core (`algovoi_waf`
   `pqc_decision`, `payment`, `behaviour`, `pqc_payment`); the PKI layer's own
   battery is listed above.

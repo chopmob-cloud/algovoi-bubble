@@ -257,8 +257,10 @@ class CompositeAuthority:
                 challenge: bytes, era: int) -> bool:
         """Verify one proof against its lineage's current keys in the current era.
 
-        Fail closed: any exception from the underlying verify (InvalidSignature,
-        wrongly typed key, missing half) is a refusal, never a pass.
+        Fail closed on malformed input: a ValueError/TypeError from key parsing
+        or argument typing is a refusal, never a pass. Any other exception (an
+        unexpected crash) propagates instead of being scored as an invalid proof,
+        so a broken verifier is distinguishable from a rejected signature.
         """
         if _MLDSA65_PK is None:
             return False
@@ -275,5 +277,5 @@ class CompositeAuthority:
                 era=era,
                 payload=challenge,
             ) is True
-        except Exception:
+        except (ValueError, TypeError):
             return False
