@@ -2,15 +2,15 @@
 
 ## Audit-remediation validation record (2026-12-15)
 
-Run in a fresh VM2 clean-room container (`bubble-cleanroom-5024b1a`, `python:3.12-slim`,
+Run in a fresh VM2 clean-room container (`bubble-cleanroom-b0e77ae`, `python:3.12-slim`,
 Python 3.12.16, `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0) against tree
-`d83c76477987b71aae207f03af4c99844e16d3e2` (commit `5024b1a620b0ee701d89984279569b04fe771a60`).
+`6cda08ebb346733c21b710df6c22ff1deede595e` (commit `b0e77ae662e7a4717ecdd6fd0befa5cff666d473`).
 Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-remediation-20261215.txt).
 
 | measure | result |
 |---|---|
 | test suite | 770 passed, 53 subtests passed |
-| unittest | Ran 709 tests, OK |
+| unittest | Ran 710 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
 | NIST CAVP KAT | 7 PASS lanes (ML-KEM encapDecap 0/55 matched, 55 unreachable, 0 failed without liboqs; 10/55 matched, 45 unreachable, 0 failed on a liboqs host) |

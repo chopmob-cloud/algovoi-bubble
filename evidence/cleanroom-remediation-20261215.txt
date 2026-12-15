@@ -1,14 +1,14 @@
 Bubble audit-remediation fresh-container gate, 2026-12-15
-Container: bubble-cleanroom-5024b1a (python:3.12-slim, Python 3.12.16), cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0
-Gated tree: d83c76477987b71aae207f03af4c99844e16d3e2 (commit 5024b1a620b0ee701d89984279569b04fe771a60)
+Container: bubble-cleanroom-b0e77ae (python:3.12-slim, Python 3.12.16), cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0
+Gated tree: 6cda08ebb346733c21b710df6c22ff1deede595e (commit b0e77ae662e7a4717ecdd6fd0befa5cff666d473)
 
 === compileall ===
 compileall rc=0
 === pytest (tests + test_sats.py) ===
-769 passed, 53 subtests passed in 3.50s
+770 passed, 53 subtests passed in 3.51s
 pytest rc=0
 === unittest ===
-Ran 709 tests in 2.829s
+Ran 710 tests in 2.836s
 OK
 === demo (module) ===
 RESULT: 174/174 checks passed
