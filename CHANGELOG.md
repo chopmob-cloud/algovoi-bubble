@@ -4,6 +4,31 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- The `v0.1.0` tag and release were withdrawn on 2026-12-15 because v0.1.0
+  published an early private-core `sats/` tree. `main` carries no files under
+  `sats/`; `v0.2.0` and later are unaffected.
+
+### Changed
+- `README.md`: the primitive list now names only what `src/` implements
+  (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA,
+  SHA-256) and states that X448 and the Shamir threshold split are private-estate
+  and not shipped in this edition.
+- `README.md`: replaced the clean-room citation to the absent tree `7eb37354`
+  with the committed `evidence/cleanroom-public-20261215.txt` (tree `d2a5ddf`,
+  commit `eab4d0a`); the 2026-12-07 log is labelled historical.
+- `README.md`: the wheel contains the 25 modules and dist-info only; the
+  conformance and KAT gates require a repository clone for `vectors/` and
+  `kat/cavp`.
+- `docs/ROOT-KEY-CUSTODY-DESIGN.md`: status updated to say the sandbox
+  root-custody module and tests ship (6/6 mutation battery) and the
+  crypto-agility wiring ships with F22, while live custody/HSM/Shamir remain
+  private and unshipped.
+- `docs/PKI-THREAT-MODEL.md`: corrected the Shamir grep note to match the
+  rewritten README (no Shamir code in `src/`).
+
 ## [0.4.1] - 2026-12-15
 
 ### Added

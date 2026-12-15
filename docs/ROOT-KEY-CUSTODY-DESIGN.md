@@ -1,37 +1,35 @@
 # Root-Key Custody + Crypto-Agility Wiring — Design Note
 
-Status: **design only**. No code, no stub, no key material, no wiring
-changes this session. This is item 10 of the overnight plan, descoped to
-its own documented fallback ("ship the design section alone... do NOT ship
-a half-wired `root_custody.py`"). Nothing in this note is implemented;
-every reference to a function below is a proposed name, not existing code.
+Status: **sandbox implementation shipped; live custody unshipped.** This note
+began as item 10 of the overnight plan, descoped to its own documented fallback
+("ship the design section alone... do NOT ship a half-wired `root_custody.py`").
+The sandbox reference model now ships: `src/root_custody.py` implements
+`propose_rotation`/`approve_rotation` and `tests/test_root_custody.py` covers it
+(root-custody mutation battery 6/6, `tools/root_custody_mutation_check.py`).
+Part A's crypto-agility wiring also ships in `src/bubble_pki.py` with the F22
+shredded-suite guard. Live custody, HSM-backed key handling and the private
+Shamir threshold split remain private and unshipped; no live key material or
+live wiring is included.
 
 ## 0. Correcting the brief's "Shamir" framing — now with full context
 
-Confirmed again this session (`grep -rli shamir bubble/`): no Shamir
-secret-sharing code exists anywhere in `bubble/src/`. There are exactly two
-hits in the whole `bubble/` tree, and both explain the discrepancy:
-
-- `bubble/README.md:10` — the product description says Bubble composes "an
-  HKDF era ratchet, AES-256-GCM, ML-KEM-768, ML-DSA-65, X448 **and a Shamir
-  threshold split**", but the same README states plainly: "This repository
-  publishes the **composition-and-test half** of Bubble... The **operational
-  core (sealing, custody, ledger, envelope, rotation, pack verification) is
-  private and not shipped**."
-- `docs/VIDEO-TRANSCRIPT.md:86` — "Shamir split" appears in a product demo
-  transcript describing that same private core.
+Verified in this tree: no Shamir secret-sharing code exists in `src/`
+(`grep -rnE "X448|Shamir" src` returns no hits). The README now names only the
+primitives the shipped source implements and states that X448 and the Shamir
+threshold split belong to the private estate and are not shipped in this
+edition; `docs/VIDEO-TRANSCRIPT.md:86` is a verbatim product-demo transcript
+describing that private core.
 
 So the brief's "existing Shamir scheme" is real, but it lives in the
-**private, unshipped custody module**, not in this public repository. Any
-design written here must stand on what is actually present in
-`bubble/src/` today — it must not assume, import, or depend on that private
-module. This is why the design below is built entirely on
+**private, unshipped custody module**, not in this public repository. The
+design below stands on what is present in `src/` today — it does not assume,
+import, or depend on that private module. This is why it is built entirely on
 `composite_authority.py` and `shred_intent.py`, both of which ARE in this
 repo and already mutation-proven.
 
 ## 1. Part A — crypto-agility wiring: `suite_registry.Registry` → `bubble_pki`
 
-### Current state (as of this session, after F18)
+### State when this note was written (after F18)
 
 - `bubble_pki.py` commits each cert's `alg` into the signed TBS (`_tbs_map`'s
   `"alg"` field) — the wire format already supports more than one algorithm
@@ -46,39 +44,29 @@ repo and already mutation-proven.
 - `suite_registry.py`'s `Registry.negotiate(era) -> Suite` already models
   the missing half: *which* suite is in service for a given era, with
   `adopt()`/`shred()` lifecycle and `ResurrectionRefused` (a shredded suite
-  can never come back). It has no notion of `bubble_pki.BubCert` at all
-  today — the two modules do not import each other.
+  can never come back). It has no notion of `bubble_pki.BubCert`; at the time
+  of writing the two modules did not import each other (since G3,
+  `bubble_pki.py` imports `suite_registry`, as described below).
 
-### What is still missing (not implemented, described only)
+### Implemented since this note was written (G3, 2026-12-14)
 
-1. **Issuance-side suite selection.** `BubbleCA.issue()`/`self_sign()`
-   hardcode `alg=ALG`. A wired version would accept an optional
-   `suite_registry: Optional[suite_registry.Registry]` and, when given,
-   call `registry.negotiate(era_start)` to obtain the in-service `Suite`,
-   then resolve `Suite.suite_id` to the concrete `(alg, dsa_pk_len,
-   kem_pk_len, ed_pk_len)` tuple that suite implies. This resolution table
-   does not exist yet — `_ALG_SUITE_MAP` today maps `alg -> suite_id` for
-   verification; issuance needs the *reverse* direction plus the primitive
-   shape, which is a new, small lookup, not a reuse of `_ALG_SUITE_MAP` as-is.
-2. **A second real suite to resolve to.** No second suite is defined
-   anywhere in this repo today. `falcon_agility.py`'s
-   `bubble-agility-falcon-v1` is explicitly demoted and isolated from the
-   gated mutation matrix per this plan's item 9 — it must NOT be the second
-   suite this wiring reaches for without the founder revisiting that
-   isolation decision first. A hypothetical second suite for this design
-   would have to be a second ML-DSA-65-compatible pairing (e.g. a future
-   suite id over the same primitive family), not Falcon.
-3. **Suite-shredded-but-still-issuing guard.** `Registry.shred()` is
-   permanent, but nothing today stops `BubbleCA.issue()` from continuing to
-   mint certs under a suite an operator shredded by mistake, once (1) and
-   (2) exist. This would be a new guard (tentatively "F22") in a future
-   item — not scoped here.
+1. **Issuance-side suite selection is wired.** `BubbleCA.issue()` and
+   `self_sign()` accept an optional `suite_registry: Optional[Registry]`;
+   when supplied they negotiate the in-service suite for `era_start`, resolve
+   its declared shape via `_resolve_suite_shape`, and validate key lengths
+   with `_check_against_shape` (`src/bubble_pki.py`). The no-registry default
+   path is byte-identical to the old hardcoded-alg path.
+2. **A second suite id exists within the same primitive family.**
+   `SIG_SUITE_V2 = "bubble-pki-v2"` resolves to the same ML-DSA-65 + Ed25519
+   shape as `bubble-pki-v1`; `_SUITE_SHAPE` maps both. Falcon-512 stays
+   excluded from `_KNOWN_ALGS` and demoted per the plan's item 9.
+3. **The shredded-suite issuance guard (F22) is shipped.** `_negotiate_suite`
+   refuses a suite whose status is `"shredded"` with `ResurrectionRefused`;
+   `tests/test_crypto_agility.py` covers the refusal and the real-registry
+   shred-then-issue path.
 
-### Why this is safe to leave undone tonight
-
-Every guard shipped this session (F16-F21) works today with exactly one
-suite, and F18's lookup already carries the seam for a second suite without
-needing to be touched again. Wiring (1)-(3) is additive, not corrective.
+The original sequencing remains accurate: F16-F18's single lookup was the
+seam, and wiring (1)-(3) was additive rather than corrective.
 
 ## 2. Part B — root-key custody on `composite_authority.py` + `shred_intent.py`
 
@@ -99,7 +87,7 @@ co-sign, using `composite_authority.CompositeAuthority` **by direct delegation**
 not reimplementation.
 
 - `propose_rotation(old_root_cert, new_classical_pk, new_pqc_pk, *, nonce)`
-  (proposed name, not implemented) would build a challenge binding
+  (implemented in `src/root_custody.py`) builds a challenge binding
   `old_root_cert.cert_digest()`, the two new public keys, and a
   caller-supplied nonce. The nonce is not optional: `composite_authority.py`'s
   own docstring states the replay bound is the challenge itself ("a caller
@@ -107,15 +95,15 @@ not reimplementation.
   that era"), so a rotation-proposal helper that forgot the nonce would be
   building an unaudited weakness on top of an audited primitive.
 - `approve_rotation(authority: CompositeAuthority, challenge: bytes,
-  proofs: Iterable[AuthorityProof])` (proposed name) would do nothing but
-  call `authority.authorize(challenge, proofs)` and propagate its result or
-  its `AuthorityError` verbatim. **Zero cryptographic logic of its own** —
-  threshold counting, era-binding, distinct-lineage dedup, and hybrid
-  signature verification are 100% `CompositeAuthority`'s job, already
-  mutation-proven by `tools/authority_mutation_check.py` (14/14 this
-  session). A future `root_custody.py` built this way inherits that proof
-  by composition — its own test would demonstrate the call-through, not
-  re-derive the guarantee.
+  proofs: Iterable[AuthorityProof])` (implemented in `src/root_custody.py`)
+  does nothing but call `authority.authorize(challenge, proofs)` and
+  propagate its result or its `AuthorityError` verbatim. **Zero cryptographic
+  logic of its own** — threshold counting, era-binding, distinct-lineage dedup,
+  and hybrid signature verification are 100% `CompositeAuthority`'s job,
+  already mutation-proven by `tools/authority_mutation_check.py` (14/14).
+  `src/root_custody.py` inherits that proof by composition; its test
+  `tests/test_root_custody.py` demonstrates the call-through, and
+  `tools/root_custody_mutation_check.py` reports 6/6.
 - Each stakeholder required to co-sign a rotation (e.g. one `Lineage` per
   integration officer or custody device) registers exactly as
   `CompositeAuthority.__init__` already requires: a classical + PQC key
@@ -144,18 +132,18 @@ exactly this domain (authority acts) — `shred_intent.py`'s own functions
 (`evaluate`, `sign_signal`, the verifier registry) are **not** called by
 this design; its domain is era destruction, not key rotation. It is cited
 here as the precedent that makes "distinct keys, not distinct labels" an
-established, intentional, twice-audited principle in this codebase, so a
-future `root_custody.py` has a second independent confirmation that this is
+established, intentional, twice-audited principle in this codebase, so
+`root_custody.py` has a second independent confirmation that this is
 the right rule, not a novel one invented for root custody alone.
 
 ### No new crypto surface
 
-`propose_rotation`/`approve_rotation` would do no signing or verification of
-their own; they shape a challenge and hand it to `CompositeAuthority`, which
-uses only `sign_binding` (already audited, already KAT-covered). A future
-implementation's own acceptance check is a grep for any new import of a
-signature primitive outside `sign_binding` in `root_custody.py` — this note
-predicts that grep returns nothing, because the design has nothing to import.
+`propose_rotation`/`approve_rotation` do no signing or verification of their
+own; they shape a challenge and hand it to `CompositeAuthority`, which uses
+only `sign_binding` (already audited, already KAT-covered). Apart from
+`from __future__ import annotations`, the module imports only `hashlib`,
+`typing` and `composite_authority`; it imports no signature primitive, so a
+grep for one outside `sign_binding` in `root_custody.py` returns nothing.
 
 ### Explicitly out of scope for this design
 
@@ -168,14 +156,17 @@ predicts that grep returns nothing, because the design has nothing to import.
 - **Hardware/HSM custody of the lineage keys themselves.** Out of scope per
   the sandbox-reference-model boundary (Stage 4 HOLD), same as everywhere
   else in this repo.
-- **The private Shamir-based custody module** referenced in the README/demo
-  transcript. This design does not assume its existence, its API, or its
-  availability, and does not attempt to reconcile with it.
+- **The private Shamir-based custody module** named in the README as
+  private-estate and in the demo transcript. This design does not assume its
+  existence, its API, or its availability, and does not attempt to reconcile
+  with it.
 
-## 3. What this note explicitly does NOT do
+## 3. Implementation status
 
-No file under `bubble/src/` was created or modified for this item. No
-`root_custody.py`, no `test_root_custody.py`. Per the plan's own fallback:
-an absent stub is safer than a half-wired one that imports
-`composite_authority` but doesn't call through correctly. This note is the
-full deliverable for item 10 this session.
+This note scoped item 10 as design-only when first written. The sandbox
+implementation followed: `src/root_custody.py` and `tests/test_root_custody.py`
+ship (root-custody mutation battery 6/6), and the crypto-agility wiring ships
+in `src/bubble_pki.py` with the F22 shredded-suite guard
+(`tests/test_crypto_agility.py`). Live custody, HSM-backed key handling and the
+private Shamir threshold split remain private and unshipped; no live key
+material or live wiring is included.

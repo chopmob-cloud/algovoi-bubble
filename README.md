@@ -6,10 +6,11 @@
 
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
-Bubble composes standard primitives (an HKDF era ratchet, AES-256-GCM, ML-KEM-768,
-ML-DSA-65, X448 and a Shamir threshold split) so that risk is carried per *era*
-rather than per key. A seal can be made to expire, to require several independent
-devices, and to die permanently when its era is shredded.
+Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
+ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is carried
+per *era* rather than per key. A seal can be made to expire, to require several
+independent devices, and to die permanently when its era is shredded. X448 and the
+Shamir threshold split belong to the private estate and are not shipped in this edition.
 
 This repository publishes the **composition-and-test half** of Bubble with its proof: 25
 modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded clean-room
@@ -40,6 +41,18 @@ CRLs and CRL fetch, root-key custody, composite authority, and KEM binding, with
 enforcement guards F16–F22 and G3. From a clone of this repository, `pip install .`
 builds the fixed tree.
 
+The wheel contains only the 25 Python modules and their dist-info; `vectors/` and
+`kat/` are not shipped in it. The conformance and KAT gates must therefore be run
+from a repository clone:
+
+```bash
+python -m bubble_conform --corpus vectors/bubble_vectors_v3.json
+python -m bubble_kat kat/cavp
+```
+
+From an installed wheel alone both gates refuse with exit 2 (`corpus not found` and
+`GATE REFUSED: KAT fixture missing`).
+
 Python 3.12 or later, `cryptography` 50 or later. From a clone, `pip install .` or
 `python examples/four_testnet_demos.py`.
 
@@ -55,37 +68,40 @@ The 92-second explainer is at
 
 ## What is proven
 
-Measured in a clean room on VM2 (`python:3.12-slim`, Python 3.12.16, `cryptography`
-50.0.1) against tree `7eb37354`; the log is
-[`evidence/cleanroom-public-20261207.txt`](evidence/cleanroom-public-20261207.txt).
+Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-15 against tree `d2a5ddf`
+(commit `eab4d0a`); the log is
+[`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
+The mutation and WAF red-team counts are from that run. Later `v0.4.1` commits add
+docs, evidence, tools, CI and one post-gate hardening change in
+`src/composite_authority.py`, which adds one test: suite 726.
 
 Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) on
 2026-12-08 against tree `ac091f1`; the benchmark evidence is
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-verified in a fresh VM2 clean-room container on 2026-12-15 against tree `d2a5ddf`
-(commit `eab4d0a`); the mutation and WAF red-team counts are from that run, logged at
-[`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
-Later `v0.4.1` commits add docs, evidence, tools, CI and one post-gate hardening
-change in `src/composite_authority.py`, which adds one test: suite 726.
-An earlier gate ran on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
+An earlier clean-room log, [`evidence/cleanroom-public-20261207.txt`](evidence/cleanroom-public-20261207.txt),
+is retained as history; the tree hash recorded in its header (`7eb37354`) is not an
+object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
+(tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
 
 | check | result |
 |---|---|
 | test suite | **726 / 726** (current tree; 50 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
-| conformance vectors | **86 / 86**, 11 families |
-| NIST CAVP KAT | **7 families**, documented unreachable cases |
+| conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
+| NIST CAVP KAT | **7 families**, documented unreachable cases (run from a repository clone; `kat/cavp` is not in the wheel) |
 | mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host, [`evidence/cleanroom-liboqs-20261215.txt`](evidence/cleanroom-liboqs-20261215.txt)). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), CRL **6 / 6** (`tools/crl_mutation_check.py`), CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), and composite authority **14 / 14** (`tools/authority_mutation_check.py`) |
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
-| wheel built and run installed | yes, inside the container ([`evidence/cleanroom-wheel-20261215.txt`](evidence/cleanroom-wheel-20261215.txt): `bubble-demo` 174/174, 10 modules import; size and sha256 are recorded in the evidence log) |
+| wheel built and run installed | yes, inside the container ([`evidence/cleanroom-wheel-20261215.txt`](evidence/cleanroom-wheel-20261215.txt): `bubble-demo` 174/174, 10 modules import; size and sha256 are recorded in the evidence log). The wheel carries only the 25 modules and dist-info, so the conformance and KAT gates require a repository clone |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
-suite, demo, conformance, KAT and mutation checks on every push to `main`.
+suite, demo, conformance, KAT and mutation checks from a repository checkout on
+every push to `main`.
 
 ## IETF Internet-Draft
 

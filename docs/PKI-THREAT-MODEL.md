@@ -117,10 +117,10 @@ is supplied by an integration owner.
   (mutation-proven, 14/14), with a mandatory caller nonce and the
   distinct-keys-not-labels shred precedent from `shred_intent.py`. The custody
   battery (`tools/root_custody_mutation_check.py`) is 6/6. The brief's "existing
-  Shamir scheme" was re-confirmed absent from `bubble/src/`
-  (`grep -rli shamir bubble/`, 2 hits, both in `README.md`/`docs/VIDEO-TRANSCRIPT.md`
-  describing the **private, unshipped** custody module, not this repo's code) —
-  see the design note Section 0 for the full citation.
+  Shamir scheme" was re-confirmed absent from `src/` (no Shamir code in `src/`;
+  the remaining mentions are in this document, the design note and the demo
+  transcript, describing the **private, unshipped** custody module, not this
+  repo's code) — see the design note Section 0 for the full citation.
 - **No concrete `max_era_span` recommendation** (F21, shipped as an opt-in
   mechanism this session) — the cap is real and enforced, but no specific
   number is recommended anywhere in this repo, since no rotation-cadence
