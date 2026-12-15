@@ -75,8 +75,8 @@ Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16
 The mutation and WAF red-team counts are from that run. Later `v0.4.1` commits add
 docs, evidence, tools, CI and one post-gate hardening change in
 `src/composite_authority.py` (suite 726 at that tree). The 2026-12-15
-audit-remediation tree is re-gated in the same container: **769 passed, 53 subtests
-passed** (Linux clean room; 732 passed with 37 POSIX-only skips on Windows),
+audit-remediation tree is re-gated in the same container: **770 passed, 53 subtests
+passed** (Linux clean room; 733 passed with 37 POSIX-only skips on Windows),
 conformance 86/86, demo 174/174, KAT 7 families with 0 failed, `mutation_harness.py`
 41 killed + 1 unproven (FALCON01, liboqs absent), PKI mutation 39/39, CRL 6/6, CRL
 fetch 7/7, root custody 6/6, composite authority 14/14, KEM binding 18/18, merge gate
@@ -96,7 +96,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **769 / 769** (current tree: 744 tests in `tests/` plus 25 in the root `test_sats.py`; 53 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
+| test suite | **770 / 770** (current tree: 745 tests in `tests/` plus 25 in the root `test_sats.py`; 53 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -152,7 +152,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, and the demo |
-| `tests/` | 37 modules, 744 tests (plus the 25-test root `test_sats.py`: 769 total) |
+| `tests/` | 37 modules, 745 tests (plus the 25-test root `test_sats.py`: 770 total) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

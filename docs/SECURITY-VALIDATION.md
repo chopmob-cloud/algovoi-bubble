@@ -9,7 +9,7 @@ Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-r
 
 | measure | result |
 |---|---|
-| test suite | 769 passed, 53 subtests passed |
+| test suite | 770 passed, 53 subtests passed |
 | unittest | Ran 709 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |

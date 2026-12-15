@@ -233,7 +233,7 @@ digest; `ScrapiTransport` refuses off-origin absolute `Location` values and
 scheme downgrades; `QueuedTransport.flush` re-queues all undelivered statements;
 and `mldsa` is imported inside the I10 guard. `tools/pki_mutation_check.py`
 39/39 caught, `tools/crl_fetch_mutation_check.py` 7/7 caught, clean-room re-gate
-769 passed + 53 subtests (`evidence/cleanroom-remediation-20261215.txt`).
+770 passed + 53 subtests (`evidence/cleanroom-remediation-20261215.txt`).
 
 ## 8. ACVP KAT extension assessment (item 8 determination)
 

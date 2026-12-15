@@ -16,7 +16,8 @@ All notable changes to this project are recorded here. The format follows
   decapsulation that returns the wrong shared secret or raises now increments a
   `failed` counter and fails the KAT gate rather than being counted as
   documented-unreachable. `summarise` prints the failed count and `_gate_ok`
-  refuses any non-zero failed count.
+  refuses any non-zero failed count; a regression test pins the CLI exit code 1
+  when a VAL decap fails, and the default fixture path is de-duplicated.
 - `bubble_pki.py`: `verify_chain` checks every intermediate CA's era window
   against the epoch; a CRL must match the current epoch (F20 freshness binding);
   the `mldsa` import sits inside the I10 guard so a toolchain without ML-DSA
@@ -27,7 +28,7 @@ All notable changes to this project are recorded here. The format follows
   configured origin (including an https-to-http downgrade), so the bearer token
   never leaves that origin; `QueuedTransport.flush` re-queues every undelivered
   statement in order after a transport failure.
-- CI: the suite step runs `pytest -q tests test_sats.py` (769 tests, including
+- CI: the suite step runs `pytest -q tests test_sats.py` (770 tests, including
   the 35 plain-class KEM-binding tests and the 25 root SATS tests that
   `unittest discover` did not collect); `compileall` includes the root SATS
   files; the mutation step now runs the merge-gate, CRL, CRL-fetch, root-custody,
