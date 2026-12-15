@@ -1,0 +1,50 @@
+Bubble PKI red-team battery
+check                             surface                      expect   action   verdict
+PKI-01-tampered-leaf-subject      verify_chain                 DENIED   DENIED   SOUND
+PKI-02-foreign-root               verify_chain                 DENIED   DENIED   SOUND
+PKI-03-expired-leaf               verify_chain                 DENIED   DENIED   SOUND
+PKI-04-before-era                 verify_chain                 DENIED   DENIED   SOUND
+PKI-05-unauthentic-epoch          verify_chain                 DENIED   DENIED   SOUND
+PKI-06-cross-habitat              verify_chain                 DENIED   DENIED   SOUND
+PKI-07-broken-link                verify_chain                 DENIED   DENIED   SOUND
+PKI-08-duplicate-cert             verify_chain                 DENIED   DENIED   SOUND
+PKI-09-chain-too-deep             verify_chain                 DENIED   DENIED   SOUND
+PKI-10-non-ca-issuing             BubbleCA.issue               DENIED   DENIED   SOUND
+PKI-11-pathlen-exceeded           verify_chain                 DENIED   DENIED   SOUND
+PKI-12-unknown-alg                BubCert.decode / verify_chain DENIED   DENIED   SOUND
+PKI-13-inverted-era               BubCert.decode / verify_chain DENIED   DENIED   SOUND
+PKI-14-short-key                  BubCert.decode / verify_chain DENIED   DENIED   SOUND
+PKI-15-revoked-leaf               verify_chain + CRL           DENIED   DENIED   SOUND
+PKI-16-revoked-intermediate       verify_chain + CRL           DENIED   DENIED   SOUND
+PKI-17-crl-unrelated-issuer       verify_chain + CRL           DENIED   DENIED   SOUND
+PKI-18-crl-tampered               BubCRL.verify_issuer         DENIED   DENIED   SOUND
+PKI-19-crl-habitat-mismatch       BubCRL.verify_issuer         DENIED   DENIED   SOUND
+PKI-20-crl-malformed-digest       BubCRL.decode                DENIED   DENIED   SOUND
+PKI-21-crl-non-ca-issuer          BubCRL.issue                 DENIED   DENIED   SOUND
+CRLF-01-transport-exception       CRLFetcher.fetch             DENIED   DENIED   SOUND
+CRLF-02-non-200                   CRLFetcher.fetch             DENIED   DENIED   SOUND
+CRLF-03-stale-crl                 CRLFetcher.fetch             DENIED   DENIED   SOUND
+CRLF-04-era-rollback              CRLFetcher.fetch             DENIED   DENIED   SOUND
+CRLF-05-forged-crl-body           CRLFetcher.fetch             DENIED   DENIED   SOUND
+AUTH-01-single-lineage            CompositeAuthority.authorize DENIED   DENIED   SOUND
+AUTH-02-duplicate-lineage         CompositeAuthority.authorize DENIED   DENIED   SOUND
+AUTH-03-stale-era-proof           CompositeAuthority.authorize DENIED   DENIED   SOUND
+AUTH-04-unregistered-lineage      CompositeAuthority.authorize DENIED   DENIED   SOUND
+AUTH-05-tampered-proof            CompositeAuthority.authorize DENIED   DENIED   SOUND
+AUTH-06-unauthentic-epoch         CompositeAuthority.authorize DENIED   DENIED   SOUND
+ROTC-01-empty-nonce               root_custody.propose_rotation DENIED   DENIED   SOUND
+ROTC-02-insufficient-quorum       root_custody.approve_rotation DENIED   DENIED   SOUND
+ROTC-03-tampered-challenge        root_custody.approve_rotation DENIED   DENIED   SOUND
+KEM-01-wrong-key-implicit-reject  kem_binding.decapsulate      DETECTED DETECTED SOUND
+KEM-02-bad-public-key             kem_binding.load_public_key  DENIED   DENIED   SOUND
+KEM-03-bad-ciphertext             kem_binding.decapsulate      DENIED   DENIED   SOUND
+KEM-04-bad-seed                   kem_binding.derive_keypair_from_seed DENIED   DENIED   SOUND
+KEM-05-bad-private-key-type       kem_binding.decapsulate      DENIED   DENIED   SOUND
+HONEST-01-valid-chain             verify_chain                 ALLOWED  ALLOWED  SOUND
+HONEST-02-valid-chain-with-crl    verify_chain + CRL           ALLOWED  ALLOWED  SOUND
+HONEST-03-valid-crl-fetch         CRLFetcher.fetch             ALLOWED  ALLOWED  SOUND
+HONEST-04-valid-authority         CompositeAuthority.authorize ALLOWED  ALLOWED  SOUND
+HONEST-05-valid-rotation          root_custody.approve_rotation ALLOWED  ALLOWED  SOUND
+HONEST-06-kem-roundtrip           kem_binding.encapsulate/decapsulate ALLOWED  ALLOWED  SOUND
+
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0

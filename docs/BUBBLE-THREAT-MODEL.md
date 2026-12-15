@@ -137,11 +137,13 @@ Explicitly not covered, and not claimed:
   digest, the window and the destination, and a destination that already holds
   a bubble is refused. A deployment that merges into reusable, empty
   destinations should supply single-use nonces from its own authority.
-- **FALCON01 unproven in the clean room.** `falcon_agility.py` is optional
-  agility code; its verify guard mutant is proven on a liboqs host but
+- **FALCON01 unproven in the liboqs-less clean room, proven on a liboqs host.**
+  `falcon_agility.py` is optional agility code; its verify guard mutant is
   classified unproven in the pinned clean room, where its covering test skips
-  because liboqs is absent. Treat it as unproven until re-run on a liboqs host
-  at the shipping commit; the other 41 single-point mutants are killed there.
+  because liboqs is absent. On a liboqs host (2026-12-15, liboqs 0.18.0-dev +
+  oqs-python 0.17.0) it is killed: 42/42 mutants, score 100.0%
+  (`evidence/cleanroom-liboqs-20261215.txt`); the other 41 single-point
+  mutants are killed in the pinned clean room.
 
 ## 5. Empirical validation
 

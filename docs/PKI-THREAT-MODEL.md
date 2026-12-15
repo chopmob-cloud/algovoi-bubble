@@ -318,3 +318,18 @@ position rather than an oversight.
   leakage. No test in this repository demonstrates constant-time
   behaviour, and none is claimed to. The honest statement is delegation
   plus upstream evidence, and that is all this section offers.
+
+### v0.4.1 measurements (2026-12-15)
+
+`tools/pki_sidechannel_fault_check.py` records two smoke checks against tree
+`d2a5ddf` (log `evidence/pki-sidechannel-fault-20261215.txt`):
+
+- Fault injection: single-bit flips refuse closed, with 0 allowed and 0
+  unexpected exceptions (certificate 100/100, CRL 60/60, authority proof 40/40,
+  KEM ciphertext 50/50 by ML-KEM implicit rejection).
+- Timing (Python-level, n=120, informational): `verify_chain` median
+  1116.82 us valid vs 399.61 us tampered (the difference is the failure path's
+  early raise, not a secret-dependent branch); ML-KEM decapsulation median
+  36.75 us valid ciphertext vs 36.70 us random ciphertext.
+
+These measurements do not prove constant-time behaviour and are not claimed to.

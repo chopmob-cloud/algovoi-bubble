@@ -28,16 +28,40 @@ Each mutation battery restored its mutated source byte-identically after the run
 
 What this run does not prove:
 
-- The red-team battery exercises the WAF PQC enforcement core (`algovoi_waf`
-  `pqc_decision`, `payment`, `behaviour`, `pqc_payment`). The v0.4.1 PKI layer
-  (`bubble_pki`, `bubble_crl`, `crl_fetch`, `root_custody`,
-  `composite_authority`, `kem_binding`) is covered by its unit tests and the six
-  mutation batteries, not by a dedicated red-team battery.
-- FALCON01 is unproven in this toolchain: its covering test skips because liboqs
-  is absent, so it is classified unproven, never a pass.
-- No cryptographic break, side-channel, timing or fault-injection analysis was
+- The WAF red-team battery exercises the WAF PQC enforcement core (`algovoi_waf`
+  `pqc_decision`, `payment`, `behaviour`, `pqc_payment`). The v0.4.1 PKI layer has
+  its own deterministic red-team battery, `tools/pki_redteam_battery.py`
+  (46 checks: 39 refusal attacks, 1 implicit-rejection detection, 6 honest
+  controls; 46/46 SOUND; log `evidence/pki-redteam-20261215.txt`).
+- Fault injection and timing were checked by `tools/pki_sidechannel_fault_check.py`:
+  single-bit flips all fail closed (certificate 100/100, CRL 60/60, authority
+  proof 40/40, KEM ciphertext 50/50 implicit reject; 0 allowed, 0 unexpected),
+  and a timing smoke measurement is recorded (log
+  `evidence/pki-sidechannel-fault-20261215.txt`). Python-level timing is not a
+  constant-time proof.
+- No cryptographic break or side-channel analysis of `cryptography` itself was
   attempted; hardness is inherited from `cryptography` and its ML-KEM / ML-DSA
   implementations. No live wiring was exercised.
+
+Additional v0.4.1 checks:
+
+- **liboqs-host mutation record (2026-12-15, `bubble-v041-falcon`).** liboqs
+  0.18.0-dev built from source with oqs-python 0.17.0 (293 enabled signature
+  schemes, Falcon-512 present): `mutation_harness.py` **42/42 killed**, 0
+  unproven, score 100.0% (`FALCON01-verify-fail-open KILLED`);
+  `tests/test_falcon_agility.py` 6 passed; full suite 725 passed + 50 subtests.
+  Log: `evidence/cleanroom-liboqs-20261215.txt`. In the liboqs-less pinned
+  clean room FALCON01 is still classified unproven, never a pass.
+- **PKI red-team battery (2026-12-15).** `tools/pki_redteam_battery.py`: 46/46
+  SOUND (checks=46 sound=46 bypass=0 error=0 fail=0), covering certificate
+  chain, CRL, CRL fetch, composite authority, root custody and KEM binding.
+  Log: `evidence/pki-redteam-20261215.txt`.
+- **Fault injection and timing smoke check (2026-12-15).**
+  `tools/pki_sidechannel_fault_check.py`: flips refused certificate 100/100,
+  CRL 60/60, authority proof 40/40, KEM ciphertext 50/50 (implicit rejection);
+  0 allowed, 0 unexpected. Timing medians (us, n=120): verify_chain valid
+  1116.82 vs tampered 399.61; decapsulate valid 36.75 vs random 36.70. Log:
+  `evidence/pki-sidechannel-fault-20261215.txt`.
 
 ---
 
