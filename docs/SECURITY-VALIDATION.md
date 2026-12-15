@@ -9,8 +9,8 @@ Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-r
 
 | measure | result |
 |---|---|
-| test suite | 770 passed, 53 subtests passed |
-| unittest | Ran 710 tests, OK |
+| test suite | 771 passed, 54 subtests passed |
+| unittest | Ran 711 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
 | NIST CAVP KAT | 7 PASS lanes (ML-KEM encapDecap 0/55 matched, 55 unreachable, 0 failed without liboqs; 10/55 matched, 45 unreachable, 0 failed on a liboqs host) |

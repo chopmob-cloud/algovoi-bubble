@@ -189,10 +189,22 @@ class TestScrapiLocationOrigin(unittest.TestCase):
         self.assertEqual(http.calls[1][1], loc)
         self.assertEqual(http.calls[1][2]["Authorization"], "Bearer secret-token")
 
+    def test_same_origin_protocol_relative_location_is_followed(self):
+        loc = "//ts.example/entries/e1"  # inherits the https base scheme
+        http = ScriptedHttp([
+            (202, {"location": loc}, b""),
+            (200, {}, b"receipt-bytes"),
+        ])
+        t = ScrapiTransport("https://ts.example", http,
+                            token="secret-token", poll_interval=0)
+        self.assertEqual(t.submit(b"stmt"), b"receipt-bytes")
+        self.assertEqual(http.calls[1][1], "https://ts.example/entries/e1")
+
     def test_bearer_token_never_reaches_non_base_origin(self):
         for loc in ("https://evil.example/r",
                     "https://ts.example.evil.example/r",
-                    "https://ts.example:8443/r"):
+                    "https://ts.example:8443/r",
+                    "//evil.example/r"):
             with self.subTest(location=loc):
                 http = ScriptedHttp([
                     (202, {"location": loc}, b""),

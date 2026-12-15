@@ -807,6 +807,11 @@ class ScrapiTransport:
 
     def _resolve(self, loc):
         parsed = urlsplit(loc)
+        if parsed.netloc and not parsed.scheme:
+            # Network-path reference ("//host/path") inherits the base scheme;
+            # resolve it before the same-origin comparison.
+            loc = f"{urlsplit(self._base).scheme}:{loc}"
+            parsed = urlsplit(loc)
         if parsed.scheme or parsed.netloc:
             # Only follow a Location back to the configured origin (scheme,
             # host and normalised port); anything else could exfiltrate the

@@ -82,6 +82,13 @@ class CRLFetcher:
     ``freshness_policy`` is a mandatory caller-supplied callable
     ``(era: int) -> bool``. It is evaluated fresh on every call to
     :meth:`fetch`, including cache hits (T1).
+
+    ``bubble_pki.verify_chain`` binds a CRL to the epoch being verified
+    (``crl.era == epoch``), so a floor or sliding-window policy is suited
+    only to fetching/caching: when the fetched CRL is handed to
+    ``verify_chain`` at a different epoch the verifier refuses it
+    fail-closed.  Use an equality policy against the live epoch for that
+    pairing.
     """
 
     def __init__(self, http: Callable, *, freshness_policy: Callable[[int], bool],

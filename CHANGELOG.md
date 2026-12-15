@@ -21,18 +21,25 @@ All notable changes to this project are recorded here. The format follows
 - `bubble_pki.py`: `verify_chain` checks every intermediate CA's era window
   against the epoch; a CRL must match the current epoch (F20 freshness binding);
   the `mldsa` import sits inside the I10 guard so a toolchain without ML-DSA
-  reaches the gate refusal instead of an ImportError.
+  reaches the gate refusal instead of an ImportError. `CRLFetcher`'s docstring
+  now records that a floor or sliding-window freshness policy is fetch/cache-only
+  because `verify_chain` refuses a CRL from another epoch fail-closed.
 - `crl_fetch.py`: the CRL cache is keyed by issuer certificate digest rather
   than `subject_id`, so two CAs sharing a name cannot cross-serve CRLs.
-- `scitt_binding.py`: `ScrapiTransport` refuses an absolute `Location` off the
-  configured origin (including an https-to-http downgrade), so the bearer token
-  never leaves that origin; `QueuedTransport.flush` re-queues every undelivered
-  statement in order after a transport failure.
-- CI: the suite step runs `pytest -q tests test_sats.py` (770 tests, including
+- `scitt_binding.py`: `ScrapiTransport` refuses any `Location` off the
+  configured origin (absolute or protocol-relative, including an https-to-http
+  downgrade), so the bearer token never leaves that origin; a same-origin
+  protocol-relative `Location` inherits the base scheme and is followed;
+  `QueuedTransport.flush` re-queues every undelivered statement in order after
+  a transport failure.
+- CI: the suite step runs `pytest -q tests test_sats.py` (771 tests, including
   the 35 plain-class KEM-binding tests and the 25 root SATS tests that
   `unittest discover` did not collect); `compileall` includes the root SATS
   files; the mutation step now runs the merge-gate, CRL, CRL-fetch, root-custody,
-  composite-authority and KEM-binding batteries as well as the existing four.
+  composite-authority and KEM-binding batteries as well as the existing four
+  (the merge-gate battery runs under `sudo` for the root-only foreign-owner
+  test, and checkout fetches full history so the pull_request secret-scan range
+  resolves).
 
 ### Changed
 - `README.md`: the primitive list now names only what `src/` implements
