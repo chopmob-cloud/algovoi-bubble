@@ -34,9 +34,11 @@ pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0
 bubble-demo
 ```
 
-The v0.4.1 wheel (2026-12-15) carries the 2026-12-14 security fixes: the Bubble
-PKI enforcement guards F16–F22 and G3. From a clone of this repository,
-`pip install .` builds the fixed tree.
+The v0.4.1 wheel (2026-12-15) carries the 2026-12-14 security fixes and the Bubble
+PKI layer: `BubbleCA`/`BubCert` issuance and chain verification, hybrid-signed
+CRLs and CRL fetch, root-key custody, composite authority, and KEM binding, with
+enforcement guards F16–F22 and G3. From a clone of this repository, `pip install .`
+builds the fixed tree.
 
 Python 3.12 or later, `cryptography` 50 or later. From a clone, `pip install .` or
 `python examples/four_testnet_demos.py`.
@@ -62,8 +64,9 @@ Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) o
 [`evidence/bench-era-vs-key-20261208.json`](evidence/bench-era-vs-key-20261208.json),
 validated by seven can-fail controls (see [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md)).
 
-Re-proven on 2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`); the table records that gate, with
-the suite and mutation counts re-derived on the current tree as marked below.
+Re-verified in the VM2 clean room on 2026-12-15 against tree `0a38487` (v0.4.1);
+the suite and mutation counts are from that run. An earlier gate ran on
+2026-12-10 at commit `602f93f` (tree `f1e7c41a69f01156bea6740edd6abe34c66de3a7`).
 
 | check | result |
 |---|---|
@@ -72,13 +75,20 @@ the suite and mutation counts re-derived on the current tree as marked below.
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families |
 | NIST CAVP KAT | **7 families**, documented unreachable cases |
-| mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), and CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`) |
+| mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), CRL **6 / 6** (`tools/crl_mutation_check.py`), CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), and composite authority **14 / 14** (`tools/authority_mutation_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
 | wheel built and run installed | yes, inside the container |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks on every push to `main`.
+
+## IETF Internet-Draft
+
+The composition rules and object lifecycle are published as Internet-Draft
+[`draft-av-bubble-pqc-00`](https://datatracker.ietf.org/doc/draft-av-bubble-pqc/),
+*Bubble PQC: Object Lifecycle and Composition Rules over Post-Quantum Primitives*
+(Informational; Independent Submission; posted 2026-12-15; expires 2027-06-18).
 
 ## What this is not
 
@@ -98,6 +108,9 @@ suite, demo, conformance, KAT and mutation checks on every push to `main`.
 | [`docs/BUBBLE-CHARTER.md`](docs/BUBBLE-CHARTER.md) | the framework charter: the sentence, scope, assumptions, invariants, measured state |
 | [`docs/BUBBLE-ANNEX.md`](docs/BUBBLE-ANNEX.md) | the claim-to-check map: each claim, its verdict, and the evidence behind it |
 | [`docs/BUBBLE-THREAT-MODEL.md`](docs/BUBBLE-THREAT-MODEL.md) | the adversary model, non-goals, and the attack-to-guard map |
+| [`docs/PKI-THREAT-MODEL.md`](docs/PKI-THREAT-MODEL.md) | the PKI threat model annex: assets, adversary, and the attack-to-guard map for the PKI layer |
+| [`docs/ROOT-KEY-CUSTODY-DESIGN.md`](docs/ROOT-KEY-CUSTODY-DESIGN.md) | the root-key custody and crypto-agility design note |
+| [`docs/PRIVATE-CORE-INTERFACE.md`](docs/PRIVATE-CORE-INTERFACE.md) | the contract between the published half and the private operational core |
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
@@ -110,13 +123,13 @@ suite, demo, conformance, KAT and mutation checks on every push to `main`.
 
 | path | contents |
 |---|---|
-| `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, and the demo |
+| `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, and the demo |
 | `tests/` | 37 modules, 725 tests |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |
-| `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, and the era-vs-keys benchmark (`--check` validates committed evidence) |
+| `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, the era-vs-keys benchmark (`--check` validates committed evidence), and the six mutation batteries |
 | `docs/` | claims, invariants, coverage, benchmarks, validation, SCITT interop |
 | `evidence/` | machine-readable results and the raw logs |
 | `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED, SURVIVED, or UNPROVEN (covering test skipped / backend absent) with a green-control gate |
