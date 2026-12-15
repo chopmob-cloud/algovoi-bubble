@@ -1,9 +1,10 @@
 Bubble v0.4.1 released-wheel install record, 2026-12-15
-Container: bubble-v041-fresh (python:3.12-slim, Python 3.12.16)
-Gated tree of the wheel: d2a5ddfa89a8819de516e446334cea787a531075 (commit eab4d0a)
-wheel: 125554 bytes sha256 5dbfe0a727d72a76bf1072e4fe90f84f7a0ca073d4b61930d69e08f2ec288c0c
+Container: bubble-authority-fix (python:3.12-slim, Python 3.12.16)
+Wheel built from commit f9ba8ff (tree includes the src/composite_authority.py post-gate hardening)
+wheel: 125978 bytes sha256 e414ee92a53e9f9f333caf8d2e99b266f5323cff44865c67c87d2a63658977be
 
-=== pip show (venv /tmp/wc) ===
+[notice] To update, run: python3 -m pip install --upgrade pip
+=== pip show (venv /tmp/wc2) ===
 Name: algovoi-bubble
 Version: 0.4.1
 License-Expression: Apache-2.0
@@ -13,3 +14,5 @@ RESULT: 174/174 checks passed
 PASS: every seal opened on its own chain, and every wrong chain and wrong era was refused — four testnets, five mainnet chains and all 116 bound habitats.
 === imports ===
 imports ok (10 modules)
+=== narrowed except present in installed composite_authority ===
+narrowed: True

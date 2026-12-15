@@ -23,7 +23,7 @@ adds one test: suite 726). Raw log:
 | root custody mutation battery | 6 / 6 caught |
 | composite authority mutation battery | 14 / 14 caught |
 | merge gate mutation battery | 47 / 47 caught |
-| wheel installed in a clean venv | 125,554 B, sha256 `5dbfe0a7…288c0c`; `bubble-demo` 174/174; 10 modules import — `evidence/cleanroom-wheel-20261215.txt` |
+| wheel installed in a clean venv | 125,978 B, sha256 `e414ee92…8977be`; `bubble-demo` 174/174; 10 modules import; installed `composite_authority` carries the narrowed except — `evidence/cleanroom-wheel-20261215.txt` |
 | red-team battery (WAF `redteam/battery.py`, 26 attacks) | 26 / 26 SOUND, 0 bypass, 0 error, 0 fail; honest baselines SOUND |
 
 Each mutation battery restored its mutated source byte-identically after the run.
