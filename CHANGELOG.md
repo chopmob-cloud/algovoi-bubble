@@ -11,6 +11,28 @@ All notable changes to this project are recorded here. The format follows
   published an early private-core `sats/` tree. `main` carries no files under
   `sats/`; `v0.2.0` and later are unaffected.
 
+### Fixed
+- `bubble_kat.py` / `kat/bubble_kat.py`: an attempted ML-KEM-768 VAL
+  decapsulation that returns the wrong shared secret or raises now increments a
+  `failed` counter and fails the KAT gate rather than being counted as
+  documented-unreachable. `summarise` prints the failed count and `_gate_ok`
+  refuses any non-zero failed count.
+- `bubble_pki.py`: `verify_chain` checks every intermediate CA's era window
+  against the epoch; a CRL must match the current epoch (F20 freshness binding);
+  the `mldsa` import sits inside the I10 guard so a toolchain without ML-DSA
+  reaches the gate refusal instead of an ImportError.
+- `crl_fetch.py`: the CRL cache is keyed by issuer certificate digest rather
+  than `subject_id`, so two CAs sharing a name cannot cross-serve CRLs.
+- `scitt_binding.py`: `ScrapiTransport` refuses an absolute `Location` off the
+  configured origin (including an https-to-http downgrade), so the bearer token
+  never leaves that origin; `QueuedTransport.flush` re-queues every undelivered
+  statement in order after a transport failure.
+- CI: the suite step runs `pytest -q tests test_sats.py` (769 tests, including
+  the 35 plain-class KEM-binding tests and the 25 root SATS tests that
+  `unittest discover` did not collect); `compileall` includes the root SATS
+  files; the mutation step now runs the merge-gate, CRL, CRL-fetch, root-custody,
+  composite-authority and KEM-binding batteries as well as the existing four.
+
 ### Changed
 - `README.md`: the primitive list now names only what `src/` implements
   (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA,

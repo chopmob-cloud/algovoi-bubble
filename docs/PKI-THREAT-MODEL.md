@@ -226,6 +226,15 @@ byte-identical and green; `tests/test_bubble_merge.py` 90 passed.
 The 7/7 and 661 figures above are the dated record of the earlier pass, not
 the merge-gate state today.
 
+Update 2026-12-15 (audit remediation): `verify_chain` checks every intermediate
+CA's era window against the epoch and requires the CRL era to equal the current
+epoch (F20 freshness binding); `CRLFetcher` keys its cache by issuer certificate
+digest; `ScrapiTransport` refuses off-origin absolute `Location` values and
+scheme downgrades; `QueuedTransport.flush` re-queues all undelivered statements;
+and `mldsa` is imported inside the I10 guard. `tools/pki_mutation_check.py`
+39/39 caught, `tools/crl_fetch_mutation_check.py` 7/7 caught, clean-room re-gate
+769 passed + 53 subtests (`evidence/cleanroom-remediation-20261215.txt`).
+
 ## 8. ACVP KAT extension assessment (item 8 determination)
 
 Items 2–4 (F16 basicConstraints/pathLen, F17 key-usage separation, F18

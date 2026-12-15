@@ -60,10 +60,10 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 726 passed, 50 subtests | live run, `tests/` |
+| test suite | 769 passed, 53 subtests (Linux clean room; 732 passed + 37 POSIX-only skips on Windows) | live run, `tests/` + `test_sats.py` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 36 PKI mutants (36/36 killed), 47 merge-gate mutants (47/47 killed), 6 CRL-fetch (6/6), 6 CRL (6/6), 6 root-custody (6/6) and 14 composite-authority (14/14) mutants | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py` |
+| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 39 PKI mutants (39/39 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 6 CRL (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |

@@ -74,7 +74,15 @@ Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16
 [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt).
 The mutation and WAF red-team counts are from that run. Later `v0.4.1` commits add
 docs, evidence, tools, CI and one post-gate hardening change in
-`src/composite_authority.py`, which adds one test: suite 726.
+`src/composite_authority.py` (suite 726 at that tree). The 2026-12-15
+audit-remediation tree is re-gated in the same container: **769 passed, 53 subtests
+passed** (Linux clean room; 732 passed with 37 POSIX-only skips on Windows),
+conformance 86/86, demo 174/174, KAT 7 families with 0 failed, `mutation_harness.py`
+41 killed + 1 unproven (FALCON01, liboqs absent), PKI mutation 39/39, CRL 6/6, CRL
+fetch 7/7, root custody 6/6, composite authority 14/14, KEM binding 18/18, merge gate
+47/47, PKI red-team 46/46, fault injection 200 refusals + 50 implicit rejections with
+0 allowed and 0 unexpected; the run log is
+[`evidence/cleanroom-remediation-20261215.txt`](evidence/cleanroom-remediation-20261215.txt).
 
 Re-proven on the alignment lane (VM 101, Python 3.12.3, `cryptography` 51.0.1) on
 2026-12-08 against tree `ac091f1`; the benchmark evidence is
@@ -88,12 +96,12 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **726 / 726** (current tree; 50 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
+| test suite | **769 / 769** (current tree: 744 tests in `tests/` plus 25 in the root `test_sats.py`; 53 subtests also pass; 725 at the 2026-12-15 gate tree `d2a5ddf`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
-| NIST CAVP KAT | **7 families**, documented unreachable cases (run from a repository clone; `kat/cavp` is not in the wheel) |
-| mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host, [`evidence/cleanroom-liboqs-20261215.txt`](evidence/cleanroom-liboqs-20261215.txt)). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **36 / 36** (`tools/pki_mutation_check.py`), CRL **6 / 6** (`tools/crl_mutation_check.py`), CRL fetch **6 / 6** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), and composite authority **14 / 14** (`tools/authority_mutation_check.py`) |
+| NIST CAVP KAT | **7 families**, documented unreachable cases (attempted ML-KEM-768 VAL decapsulation mismatches count as failures, never as unreachable; 10/55 matched with liboqs and 0/55 without, where the backend is absent; run from a repository clone because `kat/cavp` is not in the wheel) |
+| mutation | **42 single-point mutants: 41 killed + 1 unproven** in the pinned clean room (FALCON01 needs liboqs, so its covering test early-returns on the refusal path there; 42/42 on a liboqs host, [`evidence/cleanroom-liboqs-20261215.txt`](evidence/cleanroom-liboqs-20261215.txt)). The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **39 / 39** (`tools/pki_mutation_check.py`), CRL **6 / 6** (`tools/crl_mutation_check.py`), CRL fetch **7 / 7** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), composite authority **14 / 14** (`tools/authority_mutation_check.py`) and KEM binding **18 / 18** (`conformance/kem_mutation_check.py`); all of these run in CI |
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings, planted control fires **1** |
@@ -144,12 +152,12 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 25 modules: the reference implementation, the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, and the demo |
-| `tests/` | 37 modules, 726 tests |
+| `tests/` | 37 modules, 744 tests (plus the 25-test root `test_sats.py`: 769 total) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
 | `kat/` | NIST CAVP fixtures and their cross-validation |
-| `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, the era-vs-keys benchmark (`--check` validates committed evidence), and the six mutation batteries |
+| `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, the era-vs-keys benchmark (`--check` validates committed evidence), and the mutation batteries (including the KEM conformance battery under `conformance/`) |
 | `docs/` | claims, invariants, coverage, benchmarks, validation, SCITT interop |
 | `evidence/` | machine-readable results and the raw logs |
 | `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED, SURVIVED, or UNPROVEN (covering test skipped / backend absent) with a green-control gate |

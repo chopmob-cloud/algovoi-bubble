@@ -160,11 +160,11 @@ The guards above are not asserted; they are exercised:
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
   path, so it is classified unproven, never a pass; killed on the liboqs host,
   `evidence/cleanroom-liboqs-20261215.txt`). The PKI layer adds
-  36 mutants (36/36 killed) via `tools/pki_mutation_check.py`; the
-  merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 6 (6/6),
-  root custody 6 (6/6), composite authority 14 (14/14).
+  39 mutants (39/39 killed) via `tools/pki_mutation_check.py`; the
+  merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 7 (7/7),
+  root custody 6 (6/6), composite authority 14 (14/14), KEM binding 18 (18/18).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
-  726 passed, 50 subtests.
+  769 passed, 53 subtests in the 2026-12-15 audit-remediation clean room.
 - Merge-authority hardening (2026-12-14, after the seventh independent review):
   the authority challenge binds every alive era's content digest and the
   destination path, is re-derived after `authorize()` and must match, and
