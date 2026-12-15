@@ -194,6 +194,12 @@ MUTATIONS = [
         "test": "F16BasicConstraintsTests::test_pathlen_exceeded_refused",
     },
     {
+        "id": "F1-intermediate-era",
+        "old": b'        if not (inter_cert._era_start <= epoch <= inter_cert._era_end):  # noqa: SLF001',
+        "new": b'        if False:  # MUT-F1-intermediate-era',
+        "test": "F16BasicConstraintsTests::test_intermediate_era_excluded_refused",
+    },
+    {
         "id": "F17-key-usage",
         "old": b'        if not self._own_cert.is_ca:\n            raise BubCertError(\n                "CA\'s own certificate is not a CA cert; refusing to sign (F17 key usage)"\n            )',
         "new": b'        if False:  # MUT-F17\n            raise BubCertError(\n                "CA\'s own certificate is not a CA cert; refusing to sign (F17 key usage)"\n            )',
@@ -216,6 +222,18 @@ MUTATIONS = [
         "old": b'        for c in chain:\n            if crl.is_revoked(c.cert_digest()):\n                raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")',
         "new": b'        for c in chain:\n            if False:  # MUT-F20B\n                raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")',
         "test": "F20RevocationTests::test_revoked_leaf_refused",
+    },
+    {
+        "id": "F20-crl-era-binding",
+        "old": b'        if crl.era != epoch:\n            raise BubCertError(\n                f"CRL era {crl.era} does not match current epoch {epoch} (F20)"\n            )',
+        "new": b'        if False:  # MUT-F20-era\n            raise BubCertError(\n                f"CRL era {crl.era} does not match current epoch {epoch} (F20)"\n            )',
+        "test": "F20RevocationTests::test_stale_crl_era_refused",
+    },
+    {
+        "id": "M6-i10-import-guard",
+        "old": b'try:  # I10: a toolchain without ML-DSA-65 must refuse, never degrade.\n    from cryptography.hazmat.primitives.asymmetric.mldsa import (\n        MLDSA65PrivateKey,\n        MLDSA65PublicKey,\n    )\n    HYBRID_PQC_AVAILABLE = True\nexcept (ImportError, AttributeError):  # pragma: no cover - toolchain guard\n    MLDSA65PrivateKey = None  # type: ignore[assignment]\n    MLDSA65PublicKey = None  # type: ignore[assignment]\n    HYBRID_PQC_AVAILABLE = False',
+        "new": b'from cryptography.hazmat.primitives.asymmetric import mldsa  # MUT-M6\nfrom cryptography.hazmat.primitives.asymmetric.mldsa import (\n    MLDSA65PrivateKey,\n    MLDSA65PublicKey,\n)\nHYBRID_PQC_AVAILABLE = True',
+        "test": "I10ImportGuardTests::test_bubble_pki_imports_without_mldsa_and_reports_unavailable",
     },
     {
         "id": "F21-max-era-span",

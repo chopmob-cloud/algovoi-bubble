@@ -33,6 +33,7 @@ before any live registration (open question for the SCITT ecosystem).
 """
 import hashlib
 import time
+from urllib.parse import urlsplit
 
 import cbor2
 from cryptography.exceptions import InvalidSignature
@@ -697,12 +698,13 @@ class QueuedTransport:
             return 0
         delivered = 0
         pending, self.queue = self.queue, []
-        for wire in pending:
+        for i, wire in enumerate(pending):
             try:
                 self._inner.submit(wire)
                 delivered += 1
             except TransportUnavailable:
-                self.queue.insert(0, wire)
+                # Keep the failing wire and every statement after it, in order.
+                self.queue = pending[i:]
                 break
         return delivered
 
@@ -718,6 +720,22 @@ def register(priv, stmt, key_id, transport):
 
 class RegistrationRejected(ScittError):
     """The Transparency Service refused a statement (auth or policy)."""
+
+
+def _normalise_origin(url):
+    """Return (scheme, host, port) with default ports normalised, or None."""
+    try:
+        parsed = urlsplit(url)
+        port = parsed.port
+    except ValueError:
+        return None
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if scheme not in ("http", "https") or not host:
+        return None
+    if port is None:
+        port = 443 if scheme == "https" else 80
+    return (scheme, host, port)
 
 
 class ScrapiTransport:
@@ -756,6 +774,9 @@ class ScrapiTransport:
         if max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
         self._base = base_url.rstrip("/")
+        self._base_origin = _normalise_origin(self._base)
+        if self._base_origin is None:
+            raise ValueError("base_url must be an absolute http(s) URL")
         self._http = http
         self._token = token
         self._poll_interval = poll_interval
@@ -785,7 +806,15 @@ class ScrapiTransport:
         return headers
 
     def _resolve(self, loc):
-        if loc.startswith(("http://", "https://")):
+        parsed = urlsplit(loc)
+        if parsed.scheme or parsed.netloc:
+            # Only follow a Location back to the configured origin (scheme,
+            # host and normalised port); anything else could exfiltrate the
+            # bearer token to a foreign host or downgrade to plaintext HTTP.
+            if _normalise_origin(loc) != self._base_origin:
+                raise ScittVerificationError(
+                    f"refusing Location off the configured origin: {loc!r}"
+                )
             return loc
         return f"{self._base}/{loc.lstrip('/')}"
 

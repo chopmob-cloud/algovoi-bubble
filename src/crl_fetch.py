@@ -93,11 +93,13 @@ class CRLFetcher:
         self._http = http
         self._freshness_policy = freshness_policy
         self._timeout = timeout
-        # Cache keyed by issuer+era (the CRL's own era field); a pointer per
-        # issuer tracks which era is the latest accepted one, since era is
-        # only known once a CRL has actually been fetched.
-        self._cache: Dict[Tuple[str, int], BubCRL] = {}
-        self._latest_era: Dict[str, int] = {}
+        # Cache keyed by issuer certificate digest + era (the CRL's own era
+        # field); keying by the digest, not subject_id, stops two CAs that
+        # share a name from cross-serving each other's CRLs.  A pointer per
+        # issuer digest tracks which era is the latest accepted one, since
+        # era is only known once a CRL has actually been fetched.
+        self._cache: Dict[Tuple[bytes, int], BubCRL] = {}
+        self._latest_era: Dict[bytes, int] = {}
 
     def fetch(self, issuer_cert, distribution_point: str) -> BubCRL:
         """Return a CRL for ``issuer_cert``, verified and fresh.
@@ -109,10 +111,11 @@ class CRLFetcher:
         verification failure (T2) — never fails open (T4).
         """
         issuer_id = issuer_cert.subject_id
+        issuer_key = issuer_cert.cert_digest()
 
-        latest_era = self._latest_era.get(issuer_id)
+        latest_era = self._latest_era.get(issuer_key)
         if latest_era is not None and self._freshness_policy(latest_era):
-            return self._cache[(issuer_id, latest_era)]
+            return self._cache[(issuer_key, latest_era)]
         # T1: either no cache yet, or the cached entry has gone stale since
         # it was fetched — either way, fall through and fetch/refetch below
         # rather than keep serving a cached CRL the policy no longer trusts.
@@ -138,12 +141,12 @@ class CRLFetcher:
         # T5: a fetched CRL may never roll the cache back to an older era.
         # Anything below the latest accepted era for this issuer is refused
         # before it is cached; the newer entry stays the one served.
-        previous = self._latest_era.get(issuer_id)
+        previous = self._latest_era.get(issuer_key)
         if previous is not None and crl.era < previous:
             raise CRLFetchError(
                 f"fetched CRL era {crl.era} is older than the latest accepted "
                 f"era {previous} for issuer {issuer_id!r}; refusing a rollback")
 
-        self._cache[(issuer_id, crl.era)] = crl
-        self._latest_era[issuer_id] = crl.era
+        self._cache[(issuer_key, crl.era)] = crl
+        self._latest_era[issuer_key] = crl.era
         return crl

@@ -59,11 +59,19 @@ MUTATIONS = [
         "test": "T4TransportFailureTests::test_transport_non_200_does_not_fail_open",
     },
     {
+        # 2026-12-15 audit finding M3: cache keyed by issuer subject_id let
+        # two same-named CAs cross-serve CRLs.
+        "id": "M7-cache-key-subject-id",
+        "old": b'        issuer_key = issuer_cert.cert_digest()',
+        "new": b'        issuer_key = issuer_cert.subject_id  # MUT-M7 (cache keyed by subject_id)',
+        "test": "T6CacheKeyTests::test_two_cas_sharing_subject_id_do_not_cross_serve_crls",
+    },
+    {
         # Claude full review 2026-12-14 finding 6: a refetch that returned a
         # lower era rolled the cache back and un-revoked a certificate.
         "id": "M6-era-rollback-accepted",
-        "old": b'        previous = self._latest_era.get(issuer_id)\n        if previous is not None and crl.era < previous:\n',
-        "new": b'        previous = self._latest_era.get(issuer_id)\n        if False:  # MUT-M6 (era rollback accepted)\n',
+        "old": b'        previous = self._latest_era.get(issuer_key)\n        if previous is not None and crl.era < previous:\n',
+        "new": b'        previous = self._latest_era.get(issuer_key)\n        if False:  # MUT-M6 (era rollback accepted)\n',
         "test": "T5RollbackTests::test_a_lower_era_refetch_cannot_roll_the_cache_back",
     },
 ]

@@ -393,6 +393,26 @@ class Transport(unittest.TestCase):
         self.assertEqual(qt.flush(), 0)
         self.assertEqual(len(qt.queue), 1)
 
+    def test_flush_requeues_remaining_in_order_after_outage(self):
+        # M5: when the second pending statement hits an outage, the failing
+        # statement and every statement after it must stay queued, in order.
+        class _FailsOnOne:
+            def __init__(self):
+                self.seen = []
+
+            def submit(self, wire):
+                if wire == b"1":
+                    raise sb.TransportUnavailable("outage at index 1")
+                self.seen.append(wire)
+                return b"ok"
+
+        inner = _FailsOnOne()
+        qt = sb.QueuedTransport(inner=inner)
+        qt.queue = [b"0", b"1", b"2", b"3"]
+        self.assertEqual(qt.flush(), 1)
+        self.assertEqual(inner.seen, [b"0"])
+        self.assertEqual(qt.queue, [b"1", b"2", b"3"])
+
 
 # --- statement-to-ledger binding -------------------------------------------
 

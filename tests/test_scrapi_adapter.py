@@ -146,5 +146,68 @@ class TestScrapiTransport(unittest.TestCase):
         self.assertEqual(body[0], 0xD2)  # CBOR tag 18 = COSE_Sign1
 
 
+class TestScrapiLocationOrigin(unittest.TestCase):
+    """M4: receipt Location headers must stay on the configured base origin,
+    and the bearer token must never be sent anywhere else."""
+
+    def test_cross_origin_absolute_location_refused_without_get(self):
+        http = ScriptedHttp([
+            (202, {"location": "https://evil.example/steal"}, b""),
+            (200, {}, b"leaked"),
+        ])
+        t = ScrapiTransport("https://ts.example", http,
+                            token="secret-token", poll_interval=0)
+        with self.assertRaises(ScittVerificationError):
+            t.submit(b"stmt")
+        self.assertEqual(len(http.calls), 1)
+        self.assertEqual(http.calls[0][0], "POST")
+        self.assertEqual(http.calls[0][1], "https://ts.example/entries")
+        self.assertTrue(all("evil.example" not in c[1] for c in http.calls))
+
+    def test_https_base_rejects_http_downgrade_location(self):
+        http = ScriptedHttp([
+            (202, {"location": "http://ts.example/entries/e1"}, b""),
+            (200, {}, b"leaked"),
+        ])
+        t = ScrapiTransport("https://ts.example", http,
+                            token="secret-token", poll_interval=0)
+        with self.assertRaises(ScittVerificationError):
+            t.submit(b"stmt")
+        self.assertEqual(len(http.calls), 1)
+        self.assertEqual(http.calls[0][1], "https://ts.example/entries")
+
+    def test_same_origin_absolute_location_is_followed(self):
+        loc = "https://ts.example:443/entries/e1"  # default port normalised
+        http = ScriptedHttp([
+            (202, {"location": loc}, b""),
+            (200, {}, b"receipt-bytes"),
+        ])
+        t = ScrapiTransport("https://ts.example", http,
+                            token="secret-token", poll_interval=0)
+        self.assertEqual(t.submit(b"stmt"), b"receipt-bytes")
+        self.assertEqual([c[0] for c in http.calls], ["POST", "GET"])
+        self.assertEqual(http.calls[1][1], loc)
+        self.assertEqual(http.calls[1][2]["Authorization"], "Bearer secret-token")
+
+    def test_bearer_token_never_reaches_non_base_origin(self):
+        for loc in ("https://evil.example/r",
+                    "https://ts.example.evil.example/r",
+                    "https://ts.example:8443/r"):
+            with self.subTest(location=loc):
+                http = ScriptedHttp([
+                    (202, {"location": loc}, b""),
+                    (200, {}, b"leaked"),
+                ])
+                t = ScrapiTransport("https://ts.example", http,
+                                    token="secret-token", poll_interval=0)
+                with self.assertRaises(ScittVerificationError):
+                    t.submit(b"stmt")
+                self.assertEqual(len(http.calls), 1)
+                method, url, headers, _body, _timeout = http.calls[0]
+                self.assertEqual(method, "POST")
+                self.assertEqual(url, "https://ts.example/entries")
+                self.assertEqual(headers["Authorization"], "Bearer secret-token")
+
+
 if __name__ == "__main__":
     unittest.main()

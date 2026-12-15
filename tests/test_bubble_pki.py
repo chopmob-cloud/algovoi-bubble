@@ -11,6 +11,10 @@ Sandbox reference model only; keys are generated in-memory for the test.
 """
 
 import hashlib
+import os
+import pathlib
+import subprocess
+import sys
 import unittest
 
 import cbor2
@@ -500,6 +504,33 @@ class F16BasicConstraintsTests(unittest.TestCase):
         self.assertTrue(root_cert.is_ca)
         self.assertIsNone(root_cert.path_len)
 
+    def test_intermediate_era_excluded_refused(self):
+        # M1: leaf (5..50) and root (0..1000) both cover epoch 10, but the
+        # intermediate CA's era (60..200) does not.  Its signature and CA
+        # constraints are valid; the intermediate era check must refuse.
+        root_ca, root_cert = _new_root("root", HAB_A, (0, 1000))
+        inter_ed, inter_ml, inter_ml_pub, inter_ed_pub = _keys()
+        inter_cert = root_ca.issue("inter", inter_ml_pub, inter_ed_pub,
+                                   (60, 200), is_ca=True)
+        inter_ca = BubbleCA("inter", inter_ml, inter_ed, HAB_A,
+                            own_cert=inter_cert, sandbox=True)
+        _, _, leaf_ml_pub, leaf_ed_pub = _keys()
+        leaf_cert = inter_ca.issue("leaf", leaf_ml_pub, leaf_ed_pub, (5, 50),
+                                   ml_kem_pk=_kem_pk())
+        with self.assertRaisesRegex(BubCertError, "outside intermediate CA era"):
+            verify_chain([leaf_cert, inter_cert, root_cert],
+                         epoch_source=FixedEpochSource(10),
+                         trust_anchors=[root_cert])
+
+    def test_intermediate_era_included_allowed(self):
+        # Control: epoch 10 is inside leaf (5..50), intermediate (0..200)
+        # and root (0..1000), so the same three-cert chain verifies.
+        t = _three_tier(epoch=10)
+        res = verify_chain([t["leaf"], t["inter"], t["root"]],
+                           epoch_source=FixedEpochSource(t["epoch"]),
+                           trust_anchors=[t["root"]])
+        self.assertEqual(res["subject_id"], "leaf")
+
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
 class F17KeyUsageTests(unittest.TestCase):
@@ -547,7 +578,7 @@ class F20RevocationTests(unittest.TestCase):
     def test_revoked_leaf_refused(self):
         t = _three_tier()
         crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
-                            ed25519_private_key=t["root_ca"]._ed, era=0,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=t["epoch"],  # noqa: SLF001
                             revoked=[t["leaf"].cert_digest()])
         with self.assertRaisesRegex(BubCertError, "revoked"):
             verify_chain([t["leaf"], t["inter"], t["root"]],
@@ -557,7 +588,7 @@ class F20RevocationTests(unittest.TestCase):
     def test_revoked_intermediate_refused(self):
         t = _three_tier()
         crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
-                            ed25519_private_key=t["root_ca"]._ed, era=0,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=t["epoch"],  # noqa: SLF001
                             revoked=[t["inter"].cert_digest()])
         with self.assertRaisesRegex(BubCertError, "revoked"):
             verify_chain([t["leaf"], t["inter"], t["root"]],
@@ -568,7 +599,7 @@ class F20RevocationTests(unittest.TestCase):
         t = _three_tier()
         other_ca, other_cert = _new_root("other", HAB_A, (0, 1000))
         crl = BubCRL.issue(issuer_cert=other_cert, ml_dsa_private_key=other_ca._ml,  # noqa: SLF001
-                            ed25519_private_key=other_ca._ed, era=0, revoked=[])  # noqa: SLF001
+                            ed25519_private_key=other_ca._ed, era=t["epoch"], revoked=[])  # noqa: SLF001
         with self.assertRaisesRegex(BubCertError, "does not match any CA"):
             verify_chain([t["leaf"], t["inter"], t["root"]],
                          epoch_source=FixedEpochSource(t["epoch"]),
@@ -577,7 +608,7 @@ class F20RevocationTests(unittest.TestCase):
     def test_tampered_crl_fails_closed(self):
         t = _three_tier()
         crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
-                            ed25519_private_key=t["root_ca"]._ed, era=0, revoked=[])  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=t["epoch"], revoked=[])  # noqa: SLF001
         d = cbor2.loads(crl.encode())
         d["era"] = 99
         tampered = BubCRL.decode(cbor2.dumps(d, canonical=True))
@@ -585,6 +616,27 @@ class F20RevocationTests(unittest.TestCase):
             verify_chain([t["leaf"], t["inter"], t["root"]],
                          epoch_source=FixedEpochSource(t["epoch"]),
                          trust_anchors=[t["root"]], crl=tampered)
+
+    def test_stale_crl_era_refused(self):
+        # M2: a signed CRL whose era is 0 is stale at epoch 10 and must be
+        # refused, even though issuer, habitat and signature all verify.
+        t = _three_tier(epoch=10)
+        crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=0, revoked=[])  # noqa: SLF001
+        with self.assertRaisesRegex(BubCertError, "CRL era"):
+            verify_chain([t["leaf"], t["inter"], t["root"]],
+                         epoch_source=FixedEpochSource(t["epoch"]),
+                         trust_anchors=[t["root"]], crl=crl)
+
+    def test_matching_era_crl_accepted(self):
+        # Control: the same CRL is accepted when its era equals the epoch.
+        t = _three_tier(epoch=10)
+        crl = BubCRL.issue(issuer_cert=t["root"], ml_dsa_private_key=t["root_ca"]._ml,  # noqa: SLF001
+                            ed25519_private_key=t["root_ca"]._ed, era=t["epoch"], revoked=[])  # noqa: SLF001
+        res = verify_chain([t["leaf"], t["inter"], t["root"]],
+                           epoch_source=FixedEpochSource(t["epoch"]),
+                           trust_anchors=[t["root"]], crl=crl)
+        self.assertEqual(res["subject_id"], "leaf")
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
@@ -642,6 +694,54 @@ class RoundTripTests(unittest.TestCase):
                            epoch_source=FixedEpochSource(5),
                            trust_anchors=[root_cert])
         self.assertEqual(res["chain_depth"], 2)
+
+
+_BLOCK_MLDSA = (
+    "import sys\n"
+    "class _Blocker:\n"
+    "    def find_spec(self, fullname, path=None, target=None):\n"
+    "        if (fullname == 'cryptography.hazmat.primitives.asymmetric.mldsa'\n"
+    "                or fullname.startswith(\n"
+    "                    'cryptography.hazmat.primitives.asymmetric.mldsa.')):\n"
+    "            raise ImportError('blocked by test: ' + fullname)\n"
+    "        return None\n"
+    "sys.meta_path.insert(0, _Blocker())\n"
+)
+
+
+class I10ImportGuardTests(unittest.TestCase):
+    """M6: a toolchain without ML-DSA must import bubble_pki cleanly with the
+    I10 flag False, and bubble_conform must reach its gate refusal (exit 2)."""
+
+    def _run_child(self, script):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(root / "src")
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        return subprocess.run(
+            [sys.executable, "-c", script], cwd=str(root), env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+
+    def test_bubble_pki_imports_without_mldsa_and_reports_unavailable(self):
+        script = _BLOCK_MLDSA + (
+            "import bubble_pki\n"
+            "print('HYBRID_PQC_AVAILABLE is', bubble_pki.HYBRID_PQC_AVAILABLE)\n"
+        )
+        r = self._run_child(script)
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        self.assertIn("HYBRID_PQC_AVAILABLE is False", r.stdout)
+
+    def test_bubble_conform_reaches_i10_gate_refusal_without_mldsa(self):
+        script = _BLOCK_MLDSA + (
+            "import sys\n"
+            "import bubble_conform\n"
+            "sys.exit(bubble_conform.main([]))\n"
+        )
+        r = self._run_child(script)
+        self.assertEqual(r.returncode, 2, msg=r.stdout + r.stderr)
+        self.assertIn("I10 GATE: FAIL", r.stdout)
+        self.assertNotIn("Traceback", r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

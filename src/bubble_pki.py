@@ -81,7 +81,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
     Ed25519PublicKey,
 )
-from cryptography.hazmat.primitives.asymmetric import mldsa
 
 try:  # I10: a toolchain without ML-DSA-65 must refuse, never degrade.
     from cryptography.hazmat.primitives.asymmetric.mldsa import (
@@ -1039,6 +1038,16 @@ def verify_chain(
                 f"{issuer_cert._path_len} intermediate CA(s) below it"  # noqa: SLF001
             )
 
+    # F1: every intermediate CA's own era window must also cover the current
+    # epoch (the leaf check below and the root check in F2 do not cover them).
+    for i in range(1, len(chain) - 1):
+        inter_cert = chain[i]
+        if not (inter_cert._era_start <= epoch <= inter_cert._era_end):  # noqa: SLF001
+            raise BubCertError(
+                f"epoch {epoch} outside intermediate CA era "
+                f"{inter_cert._era_start}..{inter_cert._era_end}"  # noqa: SLF001
+            )
+
     # F1: leaf era freshness (epoch must fall within the presented leaf's era).
     if not (leaf._era_start <= epoch <= leaf._era_end):  # noqa: SLF001
         raise BubCertError(
@@ -1079,6 +1088,16 @@ def verify_chain(
             # Fail-closed: an invalid CRL refuses the whole chain, never
             # silently treated as "no CRL".
             raise BubCertError(f"CRL validation failed (fail-closed): {exc}") from exc
+        # F20 freshness binding: a CRL is scoped to one era and its only
+        # freshness field is crl.era (bubble_crl.py signs iid/era/hab/rev;
+        # no not-before/not-after window field exists in the format or docs).
+        # The strictest decidable binding is therefore crl.era == epoch: a
+        # CRL issued for any other era is stale (or not yet valid) and is
+        # refused rather than silently treated as current.
+        if crl.era != epoch:
+            raise BubCertError(
+                f"CRL era {crl.era} does not match current epoch {epoch} (F20)"
+            )
         for c in chain:
             if crl.is_revoked(c.cert_digest()):
                 raise BubCertError(f"certificate revoked: {c.subject_id!r} (F20)")

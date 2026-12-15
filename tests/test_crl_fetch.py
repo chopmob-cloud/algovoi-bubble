@@ -198,6 +198,38 @@ class T4TransportFailureTests(unittest.TestCase):
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class T6CacheKeyTests(unittest.TestCase):
+    def test_two_cas_sharing_subject_id_do_not_cross_serve_crls(self):
+        """M3: two CAs both named 'root' but with different keys/habitats must
+        not share cache or anti-rollback state keyed by subject_id alone."""
+        _, cert_a, ml_a, ed_a = _root_ca(habitat=HAB_A)
+        _, cert_b, ml_b, ed_b = _root_ca(habitat=HAB_B)
+        self.assertEqual(cert_a.subject_id, cert_b.subject_id)
+        digest_a = hashlib.sha256(b"revoked-under-a").digest()
+        digest_b = hashlib.sha256(b"revoked-under-b").digest()
+        body_a = _issue(cert_a, ml_a, ed_a, era=5, revoked=[digest_a])
+        body_b = _issue(cert_b, ml_b, ed_b, era=5, revoked=[digest_b])
+        transport = _FakeTransport(responses=[(200, body_a), (200, body_b)])
+        fetcher = CRLFetcher(transport, freshness_policy=lambda era: era >= 0)
+
+        crl_a = fetcher.fetch(cert_a, "https://a.example/root.crl")
+        crl_b = fetcher.fetch(cert_b, "https://b.example/root.crl")
+        self.assertEqual(len(transport.calls), 2)
+        self.assertEqual(transport.calls[0]["url"], "https://a.example/root.crl")
+        self.assertEqual(transport.calls[1]["url"], "https://b.example/root.crl")
+        self.assertEqual(crl_a.habitat, HAB_A)
+        self.assertEqual(crl_b.habitat, HAB_B)
+        self.assertTrue(crl_b.is_revoked(digest_b))
+        self.assertFalse(crl_b.is_revoked(digest_a))
+
+        # A's cached entry still serves A with no additional fetch.
+        again_a = fetcher.fetch(cert_a, "https://a.example/root.crl")
+        self.assertEqual(len(transport.calls), 2)
+        self.assertTrue(again_a.is_revoked(digest_a))
+        self.assertEqual(again_a.habitat, HAB_A)
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
 class RoundTripTests(unittest.TestCase):
     def test_fresh_fetch_returns_verified_crl_with_revocations(self):
         _, cert, ml, ed = _root_ca()
