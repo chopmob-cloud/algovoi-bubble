@@ -19,6 +19,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import sats_domain as D
 import sats_limits as LIM
@@ -59,10 +60,31 @@ class LimitWiringTests(unittest.TestCase):
         log = os.path.join(self.src, "logs", "plan.log")
         with open(log, "w", encoding="utf-8") as fh:
             fh.write("ok\n")
-        with self.assertRaises(L.SealError) as ctx:
-            L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
-                        gate_cmd="g", gate_rc=0, gate_log_path=log,
-                        model_id="fixture", host="fixture", residual_risk=0.0)
+        real_open = open
+
+        class _NoRead:
+            def __init__(self, fh):
+                self._fh = fh
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                self._fh.close()
+            def fileno(self):
+                return self._fh.fileno()
+            def read(self, *args, **kwargs):
+                raise AssertionError("oversized artefact was read before size refusal")
+
+        def guarded_open(path, *args, **kwargs):
+            fh = real_open(path, *args, **kwargs)
+            if os.path.abspath(str(path)) == os.path.abspath(art):
+                return _NoRead(fh)
+            return fh
+
+        with mock.patch("builtins.open", side_effect=guarded_open):
+            with self.assertRaises(L.SealError) as ctx:
+                L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
+                            gate_cmd="g", gate_rc=0, gate_log_path=log,
+                            model_id="fixture", host="fixture", residual_risk=0.0)
         # wording is the module's business; the behaviour is "refused, and no block written"
         self.assertTrue(str(ctx.exception).strip(), "refused without a reason")
         self.assertFalse(os.path.exists(self.ledger), "an oversized artefact still produced a block")
@@ -83,18 +105,51 @@ class LimitWiringTests(unittest.TestCase):
     def test_oversized_ledger_is_refused_before_parsing(self):
         with open(self.ledger, "wb") as fh:
             fh.truncate(LIM.MAX_LEDGER_BYTES + 1)
-        verdict = L.verify(self.ledger, self.pub)
+        real_open = open
+
+        def forbidden_open(path, *args, **kwargs):
+            if os.path.abspath(str(path)) == os.path.abspath(self.ledger):
+                raise AssertionError("oversized ledger was opened/parsed")
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=forbidden_open):
+            verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"])
         self.assertTrue(any("refused before parsing" in r for r in verdict["reasons"]), verdict["reasons"])
 
     def test_too_many_blocks_are_refused_mid_parse(self):
-        # MAX_BLOCKS+1 minimal lines: refused on the last one, not after building the whole list
+        # MAX_BLOCKS+50 minimal lines: refused at block MAX_BLOCKS+1 without reading the rest.
         with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
-            for i in range(LIM.MAX_BLOCKS + 1):
+            for i in range(LIM.MAX_BLOCKS + 50):
                 fh.write(json.dumps({"index": i}) + "\n")
-        verdict = L.verify(self.ledger, self.pub)
+        real_open = open
+
+        class _Counting:
+            def __init__(self, fh):
+                self._fh = fh
+                self.count = 0
+            def __enter__(self):
+                return self
+            def __exit__(self, *exc):
+                self._fh.close()
+            def __iter__(self):
+                return self
+            def __next__(self):
+                if self.count >= LIM.MAX_BLOCKS + 1:
+                    raise AssertionError("verify read past the block cap instead of refusing mid-parse")
+                self.count += 1
+                return next(self._fh)
+
+        def counting_open(path, *args, **kwargs):
+            fh = real_open(path, *args, **kwargs)
+            if os.path.abspath(str(path)) == os.path.abspath(self.ledger):
+                return _Counting(fh)
+            return fh
+
+        with mock.patch("builtins.open", side_effect=counting_open):
+            verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"])
-        self.assertTrue(any("refused" in r for r in verdict["reasons"]), verdict["reasons"])
+        self.assertTrue(any("refused at line 10001" in r for r in verdict["reasons"]), verdict["reasons"])
 
     # ---- hostile stored paths -----------------------------------------------------------
     def _valid_block_with_path(self, stored_path: str) -> dict:

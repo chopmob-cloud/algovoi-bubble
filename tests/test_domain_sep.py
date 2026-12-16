@@ -115,10 +115,30 @@ class DomainSeparationTests(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertFalse(D.verify(self.pub, "root", b"manifest-payload-2", a))
 
-    def test_signature_is_bytes_and_verifies_with_a_freshly_loaded_key(self):
-        sig = D.sign(self.priv, "nonce", b"device-nonce")
+    def test_signature_verifies_with_a_freshly_loaded_key(self):
+        priv_path = os.path.join(self.tmp, "keys", "key.priv.pem")
+        pub_path = os.path.join(self.tmp, "keys", "key.pub.pem")
+        fresh_priv = L.load_priv(priv_path)
+        fresh_pub = L.load_pub(pub_path)
+        sig = D.sign(fresh_priv, "nonce", b"device-nonce")
         self.assertIsInstance(sig, bytes)
         self.assertGreater(len(sig), 32)
+        self.assertTrue(D.verify(fresh_pub, "nonce", b"device-nonce", sig))
+        self.assertFalse(D.verify(fresh_pub, "root", b"device-nonce", sig))
+
+    def test_framing_length_prefix_prevents_tag_prefix_collisions(self):
+        original = dict(D.TAGS)
+        try:
+            D.TAGS["root"] = "a"
+            D.TAGS["manifest"] = "ab"
+            sig = D.sign(self.priv, "root", b"bX")
+            # Without a length prefix, MAGIC+"a"+"bX" equals MAGIC+"ab"+"X".
+            self.assertFalse(D.verify(self.pub, "manifest", b"X", sig))
+            self.assertNotEqual(D._framed_data("root", b"bX"),
+                                D._framed_data("manifest", b"X"))
+        finally:
+            D.TAGS.clear()
+            D.TAGS.update(original)
 
 
 if __name__ == "__main__":

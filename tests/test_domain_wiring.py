@@ -185,8 +185,17 @@ class DomainWiringTests(unittest.TestCase):
             sig = bytes.fromhex(fh.read().strip())
         self.assertFalse(D.verify(self.pub, "block", manifest_bytes, sig),
                          "a manifest signature verified as a block signature")
+        self.assertTrue(D.verify(self.pub, "manifest", manifest_bytes, sig))
         verdict = B.verify_manifest(bubble, pub_path)
         self.assertTrue(verdict["ok"], verdict.get("reasons"))
+        # An untagged legacy signature is refused by default and accepted only with opt-in.
+        legacy = self.priv.sign(manifest_bytes)
+        with open(os.path.join(bubble, "manifest.sig"), "w", encoding="utf-8") as fh:
+            fh.write(legacy.hex())
+        default = B.verify_manifest(bubble, pub_path)
+        self.assertFalse(default["ok"], "an untagged manifest signature passed by default")
+        opted = B.verify_manifest(bubble, pub_path, allow_legacy=True)
+        self.assertTrue(opted["ok"], opted.get("reasons"))
 
 
 if __name__ == "__main__":

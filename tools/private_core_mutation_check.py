@@ -41,8 +41,8 @@ MUTANTS = [
     (
         "P04-duplicate-repro-host-count",
         "sats_seal.py",
-        "                if repro_host != orig_host and repro_host not in repro_hosts[repro_stage]:",
-        "                if repro_host != orig_host:",
+        "                if (isinstance(orig_host, str) and orig_host.strip()\n                        and repro_host != orig_host and repro_host not in repro_hosts[repro_stage]):",
+        "                if (isinstance(orig_host, str) and orig_host.strip()\n                        and repro_host not in repro_hosts[repro_stage]):",
         ["tests/test_repro.py", "tests/test_seal.py"],
     ),
     (
@@ -293,8 +293,8 @@ MUTANTS = [
     (
         "P40-seal-write-keypair-atomic-replace",
         "sats_seal.py",
-        "        os.replace(tmp_name, str(priv_path))",
-        "        Path(priv_path).write_bytes(Path(tmp_name).read_bytes()); os.unlink(tmp_name)",
+        "    _write_atomic(priv_path, priv_bytes, 0o600, \".key.priv.\")",
+        "    priv_path.write_bytes(priv_bytes)",
         ["tests/test_seal.py"],
     ),
     (

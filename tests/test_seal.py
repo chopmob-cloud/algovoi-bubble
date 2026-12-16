@@ -236,14 +236,20 @@ class SealTests(SealBase):
         self.assertTrue(any("non-canonical" in x.lower() for x in r["reasons"]))
 
     def test_stage_block_missing_subject_sha256_refused_cleanly(self) -> None:
-        # A stage block lacking subject_sha256 must be refused cleanly, not crash
-        # verify() with KeyError: the artifact-hash comparison read the key
-        # directly inside a try that catches only SealError.
+        # A validly signed last stage block lacking subject_sha256 must be refused with the
+        # artifact-hash reason, not KeyError from reading the key inside the signed claim.
         blocks = self.lines()
-        del blocks[0]["subject_sha256"]
+        b = blocks[-1]
+        del b["subject_sha256"]
+        claim = {k: v for k, v in b.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        sig = L.D.sign(self.priv, "block", canonical)
+        b["sig"] = sig.hex()
+        b["block_hash"] = L._sha512_hex(bytes.fromhex(b["prev_hash"]) + canonical + sig)
         self.rewrite(blocks)
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("artifact hash mismatch" in x for x in r["reasons"]), r["reasons"])
 
     def test_non_canonical_signature_hex_refused(self) -> None:
         # The signature hex must be canonical lowercase: bytes.fromhex is
@@ -360,14 +366,70 @@ class HardeningTests(SealBase):
                 residual_risk=0.001,
             )
 
+    def test_a_non_object_ledger_line_is_reported_not_crashed(self) -> None:
+        for line in ("5", "[]", '"text"'):
+            with self.subTest(line=line):
+                with open(self.ledger, "w", encoding="utf-8") as fh:
+                    fh.write(line + "\n")
+                r = L.verify(self.ledger, self.pub)
+                self.assertFalse(r["ok"])
+                self.assertTrue(any(
+                    "not a JSON object" in x or "top level JSON value must be an object" in x
+                    for x in r["reasons"]), r["reasons"])
+
+    def test_store_path_rejects_a_path_verify_would_refuse(self) -> None:
+        with self.assertRaises(L.SealError):
+            L._store_path(os.path.join(self.dir, "bad\nname"), self.ledger)
+
+    def test_add_reproduction_requires_the_complete_stage_sequence(self) -> None:
+        led = os.path.join(self.dir, "partial.jsonl")
+        L.add_stage(led, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
+                    gate_cmd="g", gate_rc=0, gate_log_path=None, model_id="m", host="h",
+                    residual_risk=0.001)
+        log = os.path.join(self.dir, "partial.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("repro\n")
+        digest = __import__("hashlib").sha256(open(log, "rb").read()).hexdigest()
+        with self.assertRaises(ValueError):
+            L.add_reproduction(led, self.priv, stage="plan", host="8020", verdict="PASS",
+                               transcript_sha256=digest, transcript_path=log)
+        self.assertEqual(sum(1 for _ in open(led, encoding="utf-8")), 1)
+
+    @unittest.skipUnless(os.name == "posix", "symlink semantics are POSIX-only")
+    def test_write_keypair_replaces_a_symlinked_public_key_without_touching_target(self) -> None:
+        d = os.path.join(self.dir, "symlink-keys")
+        os.makedirs(d)
+        victim = os.path.join(self.dir, "victim.txt")
+        with open(victim, "w", encoding="utf-8") as fh:
+            fh.write("untouched")
+        os.symlink(victim, os.path.join(d, "key.pub.pem"))
+        _, pub_path = L.write_keypair(d)
+        self.assertEqual(open(victim, encoding="utf-8").read(), "untouched")
+        self.assertFalse(os.path.islink(pub_path))
+        self.assertIsNotNone(L.load_pub(pub_path))
+
+    def test_a_stage_without_a_valid_host_cannot_anchor_a_reproduction(self) -> None:
+        self._resign_last(host="")
+        log = os.path.join(self.dir, "hostless.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("repro\n")
+        digest = __import__("hashlib").sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="bench", host="8020",
+                           verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid host in stage" in x for x in r["reasons"]), r["reasons"])
+        self.assertTrue(any("stage 'bench' has 0 distinct-host" in x for x in r["reasons"]), r["reasons"])
+
     def test_verify_refuses_wrong_typed_block_fields_without_crashing(self) -> None:
         self._resign_last(artifact_path=123)
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
-        r = None
-        self._resign_last(stage=["not", "a", "string"])
+        self.assertTrue(any("artifact_path escapes" in x for x in r["reasons"]), r["reasons"])
+        self._resign_last(artifact_path=self.artifacts["bench"], stage=["not", "a", "string"])
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid stage" in x for x in r["reasons"]), r["reasons"])
         self.assertIsNone(L._resolve_path(123, self.ledger))  # type: ignore[arg-type]
         self.assertIsNone(L._resolve_path(["x"], self.ledger))  # type: ignore[arg-type]
 
@@ -375,9 +437,10 @@ class HardeningTests(SealBase):
         led = os.path.join(self.dir, "scalar-ledger.jsonl")
         with open(led, "w", encoding="utf-8") as fh:
             fh.write("5\n")
+        digest = __import__("hashlib").sha256(open(self.ledger, "rb").read()).hexdigest()
         with self.assertRaises(L.SealError):
             L.add_reproduction(led, self.priv, stage="plan", host="8020",
-                               verdict="PASS", transcript_sha256="a" * 64,
+                               verdict="PASS", transcript_sha256=digest,
                                transcript_path=self.ledger)
 
     def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:

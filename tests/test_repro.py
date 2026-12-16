@@ -102,10 +102,11 @@ class ReproTests(ReproBase):
         blocks = self.lines()
         del blocks[0]["block_hash"]
         self.rewrite(blocks)
+        digest = __import__("hashlib").sha256(open(self.arts["plan"], "rb").read()).hexdigest()
         with self.assertRaises(L.SealError):
             L.add_reproduction(
                 self.ledger, self.priv, stage="plan", host="8020", verdict="PASS",
-                transcript_sha256="0" * 64, transcript_path=self.arts["plan"],
+                transcript_sha256=digest, transcript_path=self.arts["plan"],
             )
 
     def test_missing_reproduction_fails(self) -> None:

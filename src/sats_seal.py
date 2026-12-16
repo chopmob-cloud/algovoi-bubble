@@ -146,8 +146,14 @@ def _store_path(path: str, ledger_path: str) -> str:
     if not (abs_path == root or abs_path.startswith(root + os.sep)):
         raise SealError("path outside ledger root")
     rel = os.path.relpath(abs_path, root)
-    # POSIX separators
-    return Path(rel).as_posix()
+    # Store POSIX separators and enforce the same limits verify applies to stored paths; otherwise a
+    # freshly sealed ledger is immediately unverifiable.
+    stored = Path(rel).as_posix()
+    try:
+        LIM.check_path(stored)
+    except LIM.LimitError as exc:
+        raise SealError(f"invalid stored path: {exc}") from exc
+    return stored
 
 
 def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
@@ -235,22 +241,25 @@ def write_keypair(dirpath: str) -> Tuple[str, str]:
     priv_path = dir_path / "key.priv.pem"
     pub_path = dir_path / "key.pub.pem"
 
-    fd, tmp_name = tempfile.mkstemp(prefix=".key.priv.", suffix=".tmp", dir=str(dir_path))
-    try:
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(priv_bytes)
-            fh.flush()
-            os.fsync(fh.fileno())
-        if os.name == "posix":
-            os.chmod(tmp_name, 0o600)
-        os.replace(tmp_name, str(priv_path))
-    except BaseException:
+    def _write_atomic(dest: Path, data: bytes, mode: Optional[int], prefix: str) -> None:
+        fd, tmp_name = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=str(dir_path))
         try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        raise
-    pub_path.write_bytes(pub_bytes)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+            if mode is not None and os.name == "posix":
+                os.chmod(tmp_name, mode)
+            os.replace(tmp_name, str(dest))
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+
+    _write_atomic(priv_path, priv_bytes, 0o600, ".key.priv.")
+    _write_atomic(pub_path, pub_bytes, 0o644, ".key.pub.")
 
     return str(priv_path), str(pub_path)
 
@@ -454,15 +463,21 @@ def add_reproduction(
                 raise SealError(f"ledger block at line {line_no} is not a JSON object")
             blocks.append(blk)
 
-    # Find the stage block (first occurrence)
+    # Find the stage block (first occurrence) and require the complete ordered stage sequence so a
+    # reproduction cannot be appended into a ledger verify() would refuse as premature.
+    stage_sequence = []
     subject_block_hash: Optional[str] = None
     for blk in blocks:
         kind = blk.get("kind", "stage")
-        if kind == "stage" and blk.get("stage") == stage:
+        if kind == "stage":
+            stage_sequence.append(blk.get("stage"))
+        if kind == "stage" and blk.get("stage") == stage and subject_block_hash is None:
             subject_block_hash = blk.get("block_hash")
             if not isinstance(subject_block_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", subject_block_hash):
                 raise SealError("stage block_hash must be 128 lowercase hex characters")
-            break
+    if stage_sequence != REQUIRED_STAGES:
+        raise ValueError(
+            "cannot add a reproduction before the complete stage sequence is sealed")
     if subject_block_hash is None:
         raise ValueError(f"Stage '{stage}' not found in ledger")
 
@@ -588,6 +603,9 @@ def verify(
                 except C.CanonError as exc:
                     return {"ok": False, "checks": [], "risk": 1.0,
                             "reasons": [f"non-canonical line at line {line_no}: {exc}"]}
+                if not isinstance(blk, dict):
+                    return {"ok": False, "checks": [], "risk": 1.0,
+                            "reasons": [f"ledger line at line {line_no} is not a JSON object"]}
                 raw_blocks.append(blk)
     except SealError:
         raise
@@ -724,6 +742,10 @@ def verify(
 
             # Record stage order and data; stage must be a known string before it is a dict key.
             stage_name = blk.get("stage")
+            stage_host = blk.get("host")
+            if not isinstance(stage_host, str) or not stage_host.strip():
+                block_ok = False
+                block_reasons.append(f"invalid host in stage at index {idx}")
             if not isinstance(stage_name, str) or stage_name not in REQUIRED_STAGES:
                 block_ok = False
                 block_reasons.append(f"invalid stage {stage_name!r} at index {idx}")
@@ -731,7 +753,8 @@ def verify(
             else:
                 stage_order_seen.append(stage_name)
                 stage_blocks[stage_name] = blk
-                stage_hosts[stage_name] = blk.get("host", "")
+                if isinstance(stage_host, str) and stage_host.strip():
+                    stage_hosts[stage_name] = stage_host
             residual = blk.get("residual_risk")
             if not _is_probability(residual):
                 block_ok = False
@@ -813,11 +836,13 @@ def verify(
                         block_ok = False
                         block_reasons.append(str(exc))
 
-            # Count operator-attested PASS reproductions from distinct alternate host labels.
+            # Count operator-attested PASS reproductions from distinct alternate host labels,
+            # only when the original stage host is itself valid and present.
             if (block_ok and isinstance(repro_stage, str) and repro_stage in REQUIRED_STAGES
                     and verdict == "PASS" and isinstance(repro_host, str) and repro_host.strip()):
-                orig_host = stage_hosts.get(repro_stage, "")
-                if repro_host != orig_host and repro_host not in repro_hosts[repro_stage]:
+                orig_host = stage_hosts.get(repro_stage)
+                if (isinstance(orig_host, str) and orig_host.strip()
+                        and repro_host != orig_host and repro_host not in repro_hosts[repro_stage]):
                     repro_hosts[repro_stage].add(repro_host)
                     repro_counts[repro_stage] += 1
 
