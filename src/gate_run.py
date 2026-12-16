@@ -15,6 +15,7 @@ import datetime
 import hashlib
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -36,9 +37,14 @@ def _strip_quotes(token: str) -> str:
 def _split_command(cmd) -> list[str]:
     """Split a command into argv without ever invoking a shell."""
     if isinstance(cmd, str):
-        argv = shlex.split(cmd, posix=(os.name != "nt"))
         if os.name == "nt":
-            argv = [_strip_quotes(t) for t in argv]
+            # Only double quotes group tokens on Windows; shlex still treats a bare apostrophe
+            # as an opening quote and raises ValueError, so preserve it through the split.
+            sentinel = "\ue000"
+            argv = shlex.split(cmd.replace("'", sentinel), posix=False)
+            argv = [_strip_quotes(t.replace(sentinel, "'")) for t in argv]
+        else:
+            argv = shlex.split(cmd, posix=True)
     else:
         argv = [str(x) for x in cmd]
     if not argv:
@@ -48,6 +54,32 @@ def _split_command(cmd) -> list[str]:
     return argv
 
 
+def _kill_process_tree(proc) -> None:
+    """Terminate the child and any descendants it spawned after a timeout."""
+    if os.name == "nt":
+        try:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        except Exception:
+            pass
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+
+
 def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | None = None) -> dict:
     """Execute *cmd* and write a transcript to *log_path*. Returns the record the ledger should seal.
 
@@ -55,19 +87,36 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
     shlex (Windows tokens have outer quotes stripped); shell metacharacters such as ``&`` are passed
     literally and never interpreted, so an untrusted command cannot inject a second command.
     """
-    argv = _split_command(cmd)
+    split_error = None
+    try:
+        argv = _split_command(cmd)
+    except ValueError as exc:
+        if isinstance(cmd, str) and cmd.strip():
+            argv = [cmd]
+            split_error = str(exc)
+        else:
+            raise
     display_cmd = cmd if isinstance(cmd, str) else " ".join(argv)
     workdir = cwd or os.getcwd()
     started = _now()
     timed_out = False
     with tempfile.TemporaryFile() as out_f, tempfile.TemporaryFile() as err_f:
+        if split_error:
+            err_f.write(f"could not split command: {split_error}\n".encode("utf-8", "replace"))
         try:
-            proc = subprocess.run(argv, cwd=workdir, stdout=out_f, stderr=err_f,
-                                  timeout=timeout, shell=False)
-            rc = proc.returncode
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            rc = 124
+            popen_kwargs = {}
+            if os.name == "nt":
+                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            else:
+                popen_kwargs["start_new_session"] = True
+            proc = subprocess.Popen(argv, cwd=workdir, stdout=out_f, stderr=err_f,
+                                    shell=False, **popen_kwargs)
+            try:
+                rc = proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                rc = 124
+                _kill_process_tree(proc)
         except OSError as exc:
             rc = 127
             err_f.write(f"could not execute: {exc}\n".encode("utf-8", "replace"))

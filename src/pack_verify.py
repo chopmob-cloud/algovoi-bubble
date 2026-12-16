@@ -30,7 +30,7 @@ def _safe_join(pack: str, rel: str):
     real_n = os.path.normcase(real)
     if not (real_n == root_n or real_n.startswith(root_n + os.sep)):
         return None
-    return full
+    return real
 
 
 def _sha(path: str) -> str:
@@ -293,8 +293,6 @@ def main(argv) -> int:
             return 2
         key_path = args[i + 1]
         del args[i:i + 2]
-    if args and args[0].endswith(".py"):
-        args = args[1:]
     if len(args) != 1 or not key_path:
         print("usage: pack_verify.py <pack_dir> --key <trusted_pub.pem> [--json]")
         return 2
@@ -320,4 +318,4 @@ def main(argv) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv))
+    raise SystemExit(main(sys.argv[1:]))

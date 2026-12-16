@@ -133,6 +133,27 @@ class SecurityTests(unittest.TestCase):
         G.run_gate(cmd, tmp_log())
         self.assertFalse(os.path.exists(marker), "a shell metacharacter created a file")
 
+    def test_unmatched_apostrophe_is_recorded_not_raised(self) -> None:
+        log = tmp_log()
+        r = G.run_gate("O'Brien", log)
+        self.assertEqual(r["rc"], 127)
+        self.assertTrue(os.path.isfile(log))
+        self.assertIn("# rc: 127", open(log, encoding="utf-8").read())
+
+    def test_timeout_kills_descendants(self) -> None:
+        if os.name != "posix":
+            self.skipTest("process-group kill test runs on POSIX")
+        import time
+        marker = os.path.join(tempfile.mkdtemp(), "grandchild.txt")
+        grand = "import time; time.sleep(1.5); open(%r, 'w').write('x')" % marker
+        code = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', %r]); "
+                "time.sleep(3)") % grand
+        r = G.run_gate([sys.executable, "-c", code], tmp_log(), timeout=0.5)
+        self.assertTrue(r["timed_out"])
+        self.assertEqual(r["rc"], 124)
+        time.sleep(1.8)
+        self.assertFalse(os.path.exists(marker), "a timed-out gate left a descendant running")
+
     def test_timeout_is_recorded_not_raised(self) -> None:
         log = tmp_log()
         r = G.run_gate([sys.executable, "-c", "import time; time.sleep(2)"], log, timeout=0.2)

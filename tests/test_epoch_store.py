@@ -113,6 +113,23 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(ES.StoreError):
             self.store.put(3, bytes(32), vault_key=VAULT)
 
+    def test_partial_deletion_failure_cannot_resurrect_an_era(self) -> None:
+        from unittest import mock
+        real_remove = os.remove
+
+        def flaky(path):
+            if path.endswith(f"{2:012d}"):
+                raise OSError("simulated deletion failure")
+            return real_remove(path)
+
+        with mock.patch("os.remove", side_effect=flaky):
+            with self.assertRaises(ES.StoreError):
+                self.store.prune(10, vault_key=VAULT)
+        reopened = ES.EpochStore(self.tmp, window=3)
+        self.assertNotIn(1, reopened.eras())
+        with self.assertRaises(ES.StoreError):
+            reopened.put(1, bytes([1]) * 32, vault_key=VAULT)
+
     def test_the_destroyed_material_is_gone_from_disk(self) -> None:
         """After a prune the era-3 ciphertext file is gone from disk, not merely hidden by the index."""
         path = os.path.join(self.tmp, f"{3:012d}")

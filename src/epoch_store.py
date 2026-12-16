@@ -23,11 +23,21 @@ def _atomic_write(path: str, data: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
         try:
             os.chmod(tmp, 0o600)
         except OSError:
             pass
         os.replace(tmp, path)
+        try:
+            dir_fd = os.open(root, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except OSError:
+            pass
     except Exception:
         try:
             os.unlink(tmp)
@@ -47,6 +57,8 @@ class EpochStore:
         if os.path.islink(self.root):
             raise StoreError("store root must not be a symlink")
         os.makedirs(self.root, mode=0o700, exist_ok=True)
+        if os.path.islink(self.root):
+            raise StoreError("store root must not be a symlink")
         self._index_path = os.path.join(self.root, "index.json")
         self._load_index()
 
@@ -188,19 +200,27 @@ class EpochStore:
         destroyed_now: List[int] = []
         for era in eras_to_prune:
             path = self._era_path(era)
+            # Persist the destruction record before touching the file, so a crash or a partial
+            # deletion failure cannot leave a deleted era unrecorded and open to resurrection.
+            self._destroyed.add(era)
             try:
-                size = os.path.getsize(path)
-                # Overwrite with zeros before deletion
-                with open(path, "r+b") as f:
-                    f.write(b"\x00" * size)
-                os.remove(path)
+                self._save_index()
+            except StoreError:
+                self._destroyed.discard(era)
+                raise
+            try:
+                if os.path.exists(path):
+                    size = os.path.getsize(path)
+                    # Overwrite with zeros before deletion
+                    with open(path, "r+b") as f:
+                        f.write(b"\x00" * size)
+                        f.flush()
+                        os.fsync(f.fileno())
+                    os.remove(path)
             except FileNotFoundError:
                 pass
             except Exception as exc:
                 raise StoreError("failed to delete era file") from exc
-            self._destroyed.add(era)
             destroyed_now.append(era)
 
-        if destroyed_now:
-            self._save_index()
         return sorted(destroyed_now)

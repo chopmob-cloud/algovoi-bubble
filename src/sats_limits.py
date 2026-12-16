@@ -94,7 +94,10 @@ def check_path(p: str) -> str:
         if seg[-1] in (' ', '.'):
             _raise()
         # UTF‑8 byte length per segment
-        seg_bytes = seg.encode('utf-8')
+        try:
+            seg_bytes = seg.encode("utf-8")
+        except UnicodeEncodeError:
+            _raise()
         if not (1 <= len(seg_bytes) <= MAX_SEGMENT_BYTES):
             _raise()
         # Reserved device name check

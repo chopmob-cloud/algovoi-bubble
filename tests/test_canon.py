@@ -60,6 +60,9 @@ class CanonicalisationTests(unittest.TestCase):
         for bad in ('{"a": NaN}', '{"a": Infinity}', '{"a": -Infinity}'):
             with self.assertRaises(C.CanonError, msg=f"accepted {bad}"):
                 C.loads(bad)
+        for bad in ('{"a": 1e999}', '{"a": -1e999}'):
+            with self.assertRaises(C.CanonError, msg=f"accepted overflow {bad}"):
+                C.loads(bad)
         for value in (float("nan"), float("inf"), float("-inf")):
             with self.assertRaises(C.CanonError, msg=f"dumped {value}"):
                 C.dumps({"a": value})

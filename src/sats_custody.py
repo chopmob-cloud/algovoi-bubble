@@ -7,7 +7,9 @@ CUSTODY_MODE = 0o600
 # A PEM private-key block header, with the optional algorithm prefix. The bare words "PRIVATE KEY"
 # appear in prose, in this file, and in tests, so matching the phrase flags the scanner's own source
 # and makes the check unusable as a precondition.
-_PEM_PRIVATE = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")
+_PEM_PRIVATE = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----", re.IGNORECASE)
+_SCAN_CHUNK = 1 << 20
+_SCAN_OVERLAP = 64
 
 class CustodyError(ValueError):
     """Error raised when custody checks fail."""
@@ -84,12 +86,22 @@ def scan_for_key_material(root: str):
     for dirpath, _, filenames in os.walk(root):
         for fname in filenames:
             fpath = os.path.join(dirpath, fname)
+            hit = False
             try:
                 with open(fpath, "rb") as fh:
-                    data = fh.read()
+                    carry = b""
+                    while True:
+                        chunk = fh.read(_SCAN_CHUNK)
+                        if not chunk:
+                            break
+                        window = carry + chunk
+                        if _PEM_PRIVATE.search(window):
+                            hit = True
+                            break
+                        carry = window[-_SCAN_OVERLAP:]
             except Exception:
                 continue  # unreadable files are ignored
-            if _PEM_PRIVATE.search(data):
+            if hit:
                 rel = os.path.relpath(fpath, root)
                 hits.append(rel)
     return {"ok": not hits, "hits": hits}

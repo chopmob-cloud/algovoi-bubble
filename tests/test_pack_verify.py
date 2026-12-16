@@ -631,3 +631,9 @@ class CliTests(unittest.TestCase):
 
     def test_cli_refuses_a_missing_directory(self) -> None:
         self.assertEqual(_main([os.path.join(tempfile.mkdtemp(), "nope")]), 2)
+
+    def test_pack_directory_named_like_a_script_is_not_swallowed(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        renamed = pack + ".py"
+        os.rename(pack, renamed)
+        self.assertEqual(_main([renamed]), 0)

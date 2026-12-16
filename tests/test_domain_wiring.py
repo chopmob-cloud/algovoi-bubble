@@ -90,12 +90,17 @@ class DomainWiringTests(unittest.TestCase):
     # ---- relabelling is caught ----------------------------------------------------------
     def test_relabelled_domain_is_rejected(self):
         blocks = self._blocks()
-        blocks[0]["sig_domain"] = D.TAGS["manifest"]
+        blk = blocks[0]
+        blk["sig_domain"] = D.TAGS["manifest"]
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+        canonical = _canonical(claim)
+        sig = D.sign(self.priv, "manifest", canonical)
+        blk["sig"] = sig.hex()
+        blk["block_hash"] = L._sha512_hex(bytes.fromhex(claim["prev_hash"]) + canonical + sig)
         self._write_blocks(blocks)
         verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"], "a block relabelled as a manifest was accepted")
-        self.assertTrue(any("sig_domain" in r or "block_hash" in r for r in verdict["reasons"]),
-                        verdict["reasons"])
+        self.assertTrue(any("sig_domain" in r for r in verdict["reasons"]), verdict["reasons"])
 
     # ---- pre-E2 blocks still verify -----------------------------------------------------
     def test_legacy_untagged_block_still_verifies(self):

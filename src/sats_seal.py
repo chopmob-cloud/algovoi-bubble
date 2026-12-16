@@ -66,22 +66,26 @@ def _is_probability(value: Any) -> bool:
 def _read_file_bytes(path: str) -> bytes:
     """Read a file as bytes; raise SealError if unreadable or above the size cap.
 
-    The cap is checked with a stat before the file is opened, so an oversized artefact is refused
-    rather than read into memory and then rejected.
+    The descriptor is checked with fstat before reading, and the read itself is bounded to one
+    byte past the cap, so a file that grows or is swapped after the check still cannot be read
+    into memory without limit.
     """
     try:
-        LIM.check_artefact_size(os.path.getsize(path))
-    except LIM.LimitError as exc:
-        raise SealError(str(exc)) from exc
-    except OSError as exc:
+        with open(path, "rb") as f:
+            try:
+                LIM.check_artefact_size(os.fstat(f.fileno()).st_size)
+            except LIM.LimitError as exc:
+                raise SealError(str(exc)) from exc
+            data = f.read(LIM.MAX_ARTEFACT_BYTES + 1)
+    except SealError:
+        raise
+    except Exception as exc:
         # A missing or unreadable artefact is a failed check, never a traceback: verify() reports
         # reasons and must not raise because a file was moved away after the ledger was written.
         raise SealError(f"Unable to read file '{path}': {exc}") from exc
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except Exception as exc:
-        raise SealError(f"Unable to read file '{path}': {exc}") from exc
+    if len(data) > LIM.MAX_ARTEFACT_BYTES:
+        raise SealError("artefact exceeds the maximum of %d bytes" % LIM.MAX_ARTEFACT_BYTES)
+    return data
 
 
 def _canonical_bytes(claim: Dict[str, Any]) -> bytes:

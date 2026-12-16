@@ -213,6 +213,34 @@ MUTANTS = [
         "    truncated = len(stdout) > MAX_OUTPUT_BYTES or len(stderr) > MAX_OUTPUT_BYTES\n    body = (stdout[:MAX_OUTPUT_BYTES] + stderr[:MAX_OUTPUT_BYTES]).decode(\"utf-8\", \"replace\")",
         ["tests/test_gate_run.py"],
     ),
+    (
+        "P29-custody-pem-case-insensitive",
+        "sats_custody.py",
+        "_PEM_PRIVATE = re.compile(rb\"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\", re.IGNORECASE)",
+        "_PEM_PRIVATE = re.compile(rb\"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\")",
+        ["tests/test_custody.py"],
+    ),
+    (
+        "P30-canon-rejects-overflow-float",
+        "sats_canon.py",
+        "    def parse_float(text):\n        value = float(text)\n        if not math.isfinite(value):\n            raise CanonError(f\"non-finite number: {text}\")\n        return value\n",
+        "    def parse_float(text):\n        return float(text)\n",
+        ["tests/test_canon.py"],
+    ),
+    (
+        "P31-limits-surrogate-encoding",
+        "sats_limits.py",
+        "        try:\n            seg_bytes = seg.encode(\"utf-8\")\n        except UnicodeEncodeError:\n            _raise()",
+        "        seg_bytes = seg.encode(\"utf-8\")",
+        ["tests/test_limits.py"],
+    ),
+    (
+        "P32-gate-timeout-process-group",
+        "gate_run.py",
+        "                popen_kwargs[\"start_new_session\"] = True",
+        "                popen_kwargs[\"start_new_session\"] = False",
+        ["tests/test_gate_run.py"],
+    ),
 ]
 
 

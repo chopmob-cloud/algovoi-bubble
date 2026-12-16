@@ -147,6 +147,11 @@ class PathRuleTests(unittest.TestCase):
                     fn(bad)
 
 
+    def test_lone_surrogate_segment_is_a_limit_error(self):
+        with self.assertRaises(L.LimitError):
+            L.check_path("a/" + chr(0xD800))
+
+
 class GeneratedNameTests(unittest.TestCase):
     """10 000 hostile names refused, 500 legitimate names accepted."""
 

@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+import json
+import math
+
+
 class CanonError(ValueError):
     """Raised when JSON input or output violates strict canonical rules."""
     pass
@@ -60,8 +64,6 @@ def loads(text: str):
     - No lone surrogate code points.
     - Top‑level must be a JSON object.
     """
-    import json
-
     def object_pairs_hook(pairs):
         seen = set()
         for k, _ in pairs:
@@ -74,11 +76,18 @@ def loads(text: str):
         # ``const`` will be one of 'NaN', 'Infinity', '-Infinity'.
         raise CanonError(f"invalid constant: {const}")
 
+    def parse_float(text):
+        value = float(text)
+        if not math.isfinite(value):
+            raise CanonError(f"non-finite number: {text}")
+        return value
+
     try:
         result = json.loads(
             text,
             object_pairs_hook=object_pairs_hook,
             parse_constant=parse_constant,
+            parse_float=parse_float,
         )
     except json.JSONDecodeError as exc:
         raise CanonError(str(exc)) from None

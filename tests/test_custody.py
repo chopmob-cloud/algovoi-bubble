@@ -195,6 +195,24 @@ class ScanTests(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertEqual(res["hits"], [])
 
+    def test_lowercase_pem_header_is_detected(self) -> None:
+        path = os.path.join(self.tmp, "lower.pem")
+        with open(path, "wb") as fh:
+            fh.write(b"-----begin private key-----\nMIIB\n")
+        res = CU.scan_for_key_material(self.tmp)
+        self.assertFalse(res["ok"])
+        self.assertIn("lower.pem", res["hits"])
+        os.remove(path)
+
+    def test_pem_header_straddling_a_scan_chunk_is_detected(self) -> None:
+        path = os.path.join(self.tmp, "straddle.bin")
+        with open(path, "wb") as fh:
+            fh.write(b"x" * ((1 << 20) - 5) + b"-----BEGIN PRIVATE KEY-----\n")
+        res = CU.scan_for_key_material(self.tmp)
+        self.assertFalse(res["ok"])
+        self.assertIn("straddle.bin", res["hits"])
+        os.remove(path)
+
     def test_planted_key_is_found_whatever_the_extension(self):
         for name in ("key.priv.pem", "innocent.txt", "shard.bin", "notes.md"):
             with open(os.path.join(self.tmp, name), "w", encoding="utf-8") as fh:
