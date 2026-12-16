@@ -42,6 +42,14 @@ class RatchetTests(unittest.TestCase):
     def test_the_seed_is_the_first_epoch(self) -> None:
         self.assertEqual(BL.key_at(SEED, 1), SEED)
 
+    def test_a_bytearray_seed_is_not_aliased_by_key_at(self) -> None:
+        mutable = bytearray(SEED)
+        k1 = BL.key_at(mutable, 1)
+        self.assertIsInstance(k1, bytes)
+        mutable[0] ^= 0xFF
+        self.assertEqual(k1, SEED)
+        self.assertEqual(BL.key_at(SEED, 1), SEED)
+
     def test_the_chain_composes(self) -> None:
         k3 = BL.ratchet(BL.ratchet(SEED, 2), 3)
         self.assertEqual(BL.key_at(SEED, 3), k3)

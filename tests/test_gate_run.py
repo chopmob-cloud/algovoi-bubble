@@ -205,6 +205,65 @@ class SecurityTests(unittest.TestCase):
         r = G.run_gate(["definitely-not-a-real-command-xyz"], tmp_log())
         self.assertEqual(r["rc"], 127)
 
+    def test_embedded_nul_command_is_recorded_not_raised(self) -> None:
+        log = tmp_log()
+        r = G.run_gate([sys.executable, "a\0b"], log)
+        self.assertEqual(r["rc"], 127)
+        text = open(log, encoding="utf-8").read()
+        self.assertIn("# rc: 127", text)
+        self.assertIn("could not execute", text)
+
+    def test_empty_list_command_is_recorded_not_raised(self) -> None:
+        log = tmp_log()
+        r = G.run_gate([], log)
+        self.assertEqual(r["rc"], 127)
+        self.assertIn("# rc: 127", open(log, encoding="utf-8").read())
+
+    def test_partial_output_survives_a_stalled_reader(self) -> None:
+        import threading
+        from unittest import mock
+
+        class BlockingStream:
+            def __init__(self, first: bytes) -> None:
+                self.first = first
+                self.sent = False
+                self.closed = False
+                self.release = threading.Event()
+
+            def read(self, n: int = -1) -> bytes:
+                if not self.sent:
+                    self.sent = True
+                    return self.first
+                self.release.wait(5)
+                raise OSError("pipe closed")
+
+            def close(self) -> None:
+                self.closed = True
+                self.release.set()
+
+        class FakeProc:
+            def __init__(self) -> None:
+                self.stdout = BlockingStream(b"PARTIAL-OUT")
+                self.stderr = BlockingStream(b"PARTIAL-ERR")
+                self.pid = 123456
+
+            def wait(self, timeout=None) -> int:
+                return 0
+
+            def kill(self) -> None:
+                pass
+
+        proc = FakeProc()
+        log = tmp_log()
+        with mock.patch.object(G, "READER_JOIN_SECONDS", 0.05), \
+                mock.patch.object(G.subprocess, "Popen", return_value=proc):
+            r = G.run_gate(["fake-gate"], log)
+        text = open(log, encoding="utf-8").read()
+        self.assertIn("PARTIAL-OUT", text)
+        self.assertIn("PARTIAL-ERR", text)
+        self.assertTrue(proc.stdout.closed and proc.stderr.closed)
+        self.assertFalse(r["quiet"])
+
     def test_output_is_capped(self) -> None:
         code = "print('x' * %d)" % (G.MAX_OUTPUT_BYTES + 100)
         r = G.run_gate([sys.executable, "-c", code], tmp_log())

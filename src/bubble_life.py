@@ -26,7 +26,7 @@ class LifeError(ValueError):
     pass
 
 # Ratchet functions
-def _check_key(key: bytes) -> None:
+def _check_key(key: bytes | bytearray) -> None:
     if not isinstance(key, (bytes, bytearray)):
         raise LifeError("Key must be bytes")
     if len(key) != KEY_BYTES:
@@ -56,7 +56,7 @@ def ratchet(dek: bytes, epoch: int) -> bytes:
     )
     return hkdf.derive(dek)
 
-def key_at(seed: bytes, epoch: int) -> bytes:
+def key_at(seed: bytes | bytearray, epoch: int) -> bytes:
     """
     Deterministically compute the key for ``epoch`` by applying the forward-only ratchet to
     ``seed`` (epoch 1). A later epoch key cannot be walked back to an earlier epoch key; an
@@ -67,9 +67,9 @@ def key_at(seed: bytes, epoch: int) -> bytes:
         raise LifeError("epoch must be an integer >= 1 for key_at")
     if epoch > MAX_EPOCH:
         raise LifeError("epoch exceeds the supported maximum")
+    key = bytes(seed)
     if epoch == 1:
-        return seed
-    key = seed
+        return key
     for e in range(2, epoch + 1):
         key = ratchet(key, e)
     return key

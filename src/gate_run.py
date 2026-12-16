@@ -56,8 +56,31 @@ def _split_command(cmd) -> list[str]:
     return argv
 
 
-def _read_capped(stream, limit: int, sink: list) -> None:
-    """Keep at most *limit* bytes from *stream* and drain the rest without storing it."""
+class _Capture:
+    """Thread-safe snapshot of bytes read so far, so partial output survives a stalled reader."""
+
+    def __init__(self) -> None:
+        self._data = bytearray()
+        self._lock = threading.Lock()
+
+    def add(self, chunk: bytes) -> None:
+        with self._lock:
+            self._data.extend(chunk)
+
+    def snapshot(self) -> bytes:
+        with self._lock:
+            return bytes(self._data)
+
+
+READER_JOIN_SECONDS = 5
+
+
+def _read_capped(stream, limit: int, sink: list, capture: _Capture | None = None) -> None:
+    """Keep at most *limit* bytes from *stream* and drain the rest without storing it.
+
+    Chunks are also published to *capture* as they arrive, so the caller can keep output
+    already produced even when a descendant keeps the pipe open past the reader join deadline.
+    """
     buf = bytearray()
     try:
         while len(buf) < limit:
@@ -65,6 +88,8 @@ def _read_capped(stream, limit: int, sink: list) -> None:
             if not chunk:
                 break
             buf.extend(chunk)
+            if capture is not None:
+                capture.add(chunk)
         while True:
             chunk = stream.read(65536)
             if not chunk:
@@ -77,6 +102,19 @@ def _read_capped(stream, limit: int, sink: list) -> None:
         except Exception:
             pass
     sink.append(bytes(buf))
+
+
+def _join_readers(streams, readers) -> None:
+    """Join reader threads, then close and join any that are still blocked on a held pipe."""
+    for reader in readers:
+        reader.join(timeout=READER_JOIN_SECONDS)
+    for stream, reader in zip(streams, readers):
+        if reader.is_alive():
+            try:
+                stream.close()
+            except Exception:
+                pass
+            reader.join(timeout=1)
 
 
 def _kill_process_tree(proc) -> None:
@@ -118,18 +156,19 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
     try:
         argv = _split_command(cmd)
     except ValueError as exc:
-        if isinstance(cmd, str):
-            argv = []
-            split_error = str(exc)
-        else:
-            raise
-    display_cmd = cmd if isinstance(cmd, str) else " ".join(argv)
+        argv = []
+        split_error = str(exc)
+    display_cmd = cmd if isinstance(cmd, str) else (" ".join(argv) if argv else repr(cmd))
     workdir = cwd or os.getcwd()
     started = _now()
     timed_out = False
     pre_err = f"could not split command: {split_error}\n".encode("utf-8", "replace") if split_error else b""
     stdout = b""
     stderr = b""
+    captures = None
+    proc = None
+    readers = []
+    streams = ()
     try:
         if not argv:
             raise OSError(split_error or "empty command")
@@ -139,12 +178,13 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
         else:
             popen_kwargs["start_new_session"] = True
         proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)
+                                stderr=subprocess.PIPE, shell=False, bufsize=0, **popen_kwargs)
+        captures = [_Capture(), _Capture()]
         sinks = ([], [])
-        readers = []
-        for stream, sink in ((proc.stdout, sinks[0]), (proc.stderr, sinks[1])):
+        streams = (proc.stdout, proc.stderr)
+        for stream, sink, capture in zip(streams, sinks, captures):
             reader = threading.Thread(target=_read_capped,
-                                      args=(stream, MAX_OUTPUT_BYTES + 1, sink), daemon=True)
+                                      args=(stream, MAX_OUTPUT_BYTES + 1, sink, capture), daemon=True)
             reader.start()
             readers.append(reader)
         try:
@@ -153,13 +193,18 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
             timed_out = True
             rc = 124
             _kill_process_tree(proc)
-        for reader in readers:
-            reader.join(timeout=5)
-        stdout = sinks[0][0] if sinks[0] else b""
-        stderr = pre_err + (sinks[1][0] if sinks[1] else b"")
-    except OSError as exc:
+        _join_readers(streams, readers)
+        stdout = captures[0].snapshot()
+        stderr = pre_err + captures[1].snapshot()
+    except (OSError, ValueError) as exc:
+        if proc is not None:
+            _kill_process_tree(proc)
+        _join_readers(streams, readers)
+        captured_out = captures[0].snapshot() if captures is not None else b""
+        captured_err = captures[1].snapshot() if captures is not None else b""
         rc = 127
-        stderr = pre_err + f"could not execute: {exc}\n".encode("utf-8", "replace")
+        stdout = captured_out
+        stderr = pre_err + captured_err + f"could not execute: {exc}\n".encode("utf-8", "replace")
     combined = stdout + stderr
     truncated = len(combined) > MAX_OUTPUT_BYTES
     body = combined[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")

@@ -83,8 +83,8 @@ MUTANTS = [
     (
         "P10-bubble-life-epoch-bound",
         "bubble_life.py",
-        '    if epoch > MAX_EPOCH:\n        raise LifeError("epoch exceeds the supported maximum")\n    if epoch == 1:\n        return seed',
-        '    if False:\n        raise LifeError("epoch exceeds the supported maximum")\n    if epoch == 1:\n        return seed',
+        '    if epoch > MAX_EPOCH:\n        raise LifeError("epoch exceeds the supported maximum")\n    key = bytes(seed)\n    if epoch == 1:\n        return key',
+        '    if False:\n        raise LifeError("epoch exceeds the supported maximum")\n    key = bytes(seed)\n    if epoch == 1:\n        return key',
         ["tests/test_bubble_life.py"],
     ),
     (
@@ -291,10 +291,10 @@ MUTANTS = [
         ["tests/test_repro.py"],
     ),
     (
-        "P40-seal-write-keypair-atomic-replace",
+        "P40-seal-write-keypair-private-mode",
         "sats_seal.py",
         "    _write_atomic(priv_path, priv_bytes, 0o600, \".key.priv.\")",
-        "    priv_path.write_bytes(priv_bytes)",
+        "    _write_atomic(priv_path, priv_bytes, 0o644, \".key.priv.\")",
         ["tests/test_seal.py"],
     ),
     (
@@ -335,8 +335,8 @@ MUTANTS = [
     (
         "P46-gate-run-omits-cwd",
         "gate_run.py",
-        "        proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)",
-        "        proc = subprocess.Popen(argv, cwd=None, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)",
+        "        proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, bufsize=0, **popen_kwargs)",
+        "        proc = subprocess.Popen(argv, cwd=None, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, bufsize=0, **popen_kwargs)",
         ["tests/test_gate_run.py"]
     ),
     (
@@ -408,6 +408,41 @@ MUTANTS = [
         "        while len(buf) < limit:\n            chunk = stream.read(min(65536, limit - len(buf)))\n            if not chunk:\n                break\n            buf.extend(chunk)",
         "        while len(buf) < limit:\n            chunk = stream.read(65536)\n            if not chunk:\n                break\n            buf.extend(chunk)",
         ["tests/test_gate_run.py"],
+    ),
+    (
+        "P57-life-key-at-bytearray-copy",
+        "bubble_life.py",
+        "    key = bytes(seed)\n    if epoch == 1:\n        return key",
+        "    key = seed\n    if epoch == 1:\n        return key",
+        ["tests/test_bubble_life.py"],
+    ),
+    (
+        "P58-gate-partial-capture",
+        "gate_run.py",
+        "            if capture is not None:\n                capture.add(chunk)",
+        "            if False:\n                capture.add(chunk)",
+        ["tests/test_gate_run.py"],
+    ),
+    (
+        "P59-gate-close-stalled-readers",
+        "gate_run.py",
+        "        if reader.is_alive():\n            try:\n                stream.close()\n            except Exception:\n                pass\n            reader.join(timeout=1)",
+        "        if False:\n            try:\n                stream.close()\n            except Exception:\n                pass\n            reader.join(timeout=1)",
+        ["tests/test_gate_run.py"],
+    ),
+    (
+        "P60-gate-valueerror-transcript",
+        "gate_run.py",
+        "    except (OSError, ValueError) as exc:\n        if proc is not None:",
+        "    except OSError as exc:\n        if proc is not None:",
+        ["tests/test_gate_run.py"],
+    ),
+    (
+        "P61-seal-write-keypair-direct-write",
+        "sats_seal.py",
+        "    _write_atomic(priv_path, priv_bytes, 0o600, \".key.priv.\")",
+        "    priv_path.write_bytes(priv_bytes)\n    if os.name == \"posix\":\n        os.chmod(priv_path, 0o600)",
+        ["tests/test_seal.py"],
     ),
 ]
 
