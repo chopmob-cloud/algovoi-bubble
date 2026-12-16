@@ -174,8 +174,8 @@ MUTANTS = [
     (
         "P23-seal-prev-hash-format",
         "sats_seal.py",
-        "    # Determine previous hash\n    prev_hash = _load_last_block_hash(ledger_path)\n    if not isinstance(prev_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", prev_hash):\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
-        "    # Determine previous hash\n    prev_hash = _load_last_block_hash(ledger_path)\n    if False:\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        "        # Determine previous hash\n        prev_hash = _load_last_block_hash(ledger_path)\n        if not isinstance(prev_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", prev_hash):\n            raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        "        # Determine previous hash\n        prev_hash = _load_last_block_hash(ledger_path)\n        if False:\n            raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
         ["tests/test_seal.py"],
     ),
     (
@@ -251,8 +251,8 @@ MUTANTS = [
     (
         "P34-seal-add-reproduction-missing-hash",
         "sats_seal.py",
-        "            subject_block_hash = blk.get(\"block_hash\")\n            if not isinstance(subject_block_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", subject_block_hash):\n                raise SealError(\"stage block_hash must be 128 lowercase hex characters\")",
-        "            subject_block_hash = blk[\"block_hash\"]",
+        "                subject_block_hash = blk.get(\"block_hash\")\n                if not isinstance(subject_block_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", subject_block_hash):\n                    raise SealError(\"stage block_hash must be 128 lowercase hex characters\")",
+        "                subject_block_hash = blk[\"block_hash\"]",
         ["tests/test_repro.py"],
     ),
     (
@@ -286,8 +286,8 @@ MUTANTS = [
     (
         "P39-seal-reproduction-transcript-digest",
         "sats_seal.py",
-        "    if _sha256_hex(transcript_bytes) != transcript_sha256:\n        raise ValueError(\"transcript_sha256 does not match the transcript file\")",
-        "    if False:\n        raise ValueError(\"transcript_sha256 does not match the transcript file\")",
+        "        if _sha256_hex(transcript_bytes) != transcript_sha256:\n            raise ValueError(\"transcript_sha256 does not match the transcript file\")",
+        "        if False:\n            raise ValueError(\"transcript_sha256 does not match the transcript file\")",
         ["tests/test_repro.py"],
     ),
     (
@@ -314,8 +314,8 @@ MUTANTS = [
     (
         "P43-custody-load-before-check",
         "sats_custody.py",
-        "    report = check_key_custody(key_path, work_tree, platform=platform)\n    # If we reach here, custody is satisfied\n    from sats_seal import load_priv\n    return load_priv(report[\"path\"])",
-        "    from sats_seal import load_priv\n    load_priv(key_path)\n    report = check_key_custody(key_path, work_tree, platform=platform)\n    return load_priv(report[\"path\"])",
+        "    report = assert_operator_key(key_path, work_tree, platform=platform)\n    # If we reach here, custody is satisfied\n    from sats_seal import load_priv\n    return load_priv(report[\"path\"])",
+        "    from sats_seal import load_priv\n    load_priv(key_path)\n    report = assert_operator_key(key_path, work_tree, platform=platform)\n    return load_priv(report[\"path\"])",
         ["tests/test_custody.py"],
     ),
     (
@@ -443,6 +443,41 @@ MUTANTS = [
         "    _write_atomic(priv_path, priv_bytes, 0o600, \".key.priv.\")",
         "    priv_path.write_bytes(priv_bytes)\n    if os.name == \"posix\":\n        os.chmod(priv_path, 0o600)",
         ["tests/test_seal.py"],
+    ),
+    (
+        "P62-seal-add-stage-unlocked",
+        "sats_seal.py",
+        "    with _ledger_lock(ledger_path):\n        # Determine previous hash\n        prev_hash = _load_last_block_hash(ledger_path)",
+        "    if True:\n        # Determine previous hash\n        prev_hash = _load_last_block_hash(ledger_path)",
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P63-seal-add-reproduction-unlocked",
+        "sats_seal.py",
+        "    with _ledger_lock(ledger_path):\n        # Read all blocks with the strict canonical parser, as verify() does.",
+        "    if True:\n        # Read all blocks with the strict canonical parser, as verify() does.",
+        ["tests/test_repro.py"],
+    ),
+    (
+        "P65-custody-load-skips-assert-entry",
+        "sats_custody.py",
+        "    report = assert_operator_key(key_path, work_tree, platform=platform)",
+        "    report = check_key_custody(key_path, work_tree, platform=platform)",
+        ["tests/test_custody.py"],
+    ),
+    (
+        "P66-epoch-get-inclusive-window",
+        "epoch_store.py",
+        "            if era < current - self.window:\n                raise StoreError(\"era outside retained window\")",
+        "            if era <= current - self.window:\n                raise StoreError(\"era outside retained window\")",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P67-epoch-prune-inclusive-window",
+        "epoch_store.py",
+        "            {era for era in self.eras() if era < threshold}\n            | {era for era in self._pending if era < threshold}",
+        "            {era for era in self.eras() if era <= threshold}\n            | {era for era in self._pending if era <= threshold}",
+        ["tests/test_epoch_store.py"],
     ),
 ]
 

@@ -160,6 +160,44 @@ class SealTests(SealBase):
         L.load_priv(priv)
         L.load_pub(pub)
 
+    def test_add_stage_waits_for_the_ledger_lock(self) -> None:
+        import threading
+        from unittest import mock
+
+        ledger = os.path.join(self.dir, "lock-wait.jsonl")
+        result: dict = {}
+
+        def writer() -> None:
+            try:
+                result["block"] = L.add_stage(
+                    ledger, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
+                    gate_cmd="gate-plan", gate_rc=0, gate_log_path=None,
+                    model_id="m", host="h", residual_risk=0.001,
+                )
+            except BaseException as exc:
+                result["error"] = exc
+
+        original = L._load_last_block_hash
+        called = threading.Event()
+
+        def marker(path: str) -> str:
+            called.set()
+            return original(path)
+
+        with mock.patch.object(L, "_load_last_block_hash", side_effect=marker):
+            with L._ledger_lock(ledger):
+                thread = threading.Thread(target=writer, daemon=True)
+                thread.start()
+                self.assertFalse(
+                    called.wait(0.5),
+                    "add_stage read the ledger while another writer held the lock")
+            self.assertTrue(called.wait(5), "add_stage did not proceed after the lock was released")
+            thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertNotIn("error", result)
+        with open(ledger, encoding="utf-8") as fh:
+            self.assertEqual(len([ln for ln in fh if ln.strip()]), 1)
+
     def test_failed_gate_fails(self) -> None:
         ledger2 = os.path.join(self.dir, "ledger2.jsonl")
         for i, st in enumerate(STAGES):

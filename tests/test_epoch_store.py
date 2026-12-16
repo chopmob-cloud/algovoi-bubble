@@ -103,15 +103,31 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(ES.StoreError):
             self.store.get(1, vault_key=VAULT, current=10)
         with self.assertRaises(ES.StoreError):
-            self.store.get(7, vault_key=VAULT, current=10)
+            self.store.get(6, vault_key=VAULT, current=10)
 
     def test_an_era_inside_the_window_is_served(self) -> None:
         self.assertEqual(self.store.get(8, vault_key=VAULT, current=10), bytes([8]) * 32)
+        self.assertEqual(self.store.get(7, vault_key=VAULT, current=10), bytes([7]) * 32)
 
     def test_prune_destroys_exactly_the_eras_below_the_window(self) -> None:
         destroyed = self.store.prune(10, vault_key=VAULT)
-        self.assertEqual(destroyed, [1, 2, 3, 4, 5, 6, 7])
-        self.assertEqual(self.store.eras(), [8, 9, 10])
+        self.assertEqual(destroyed, [1, 2, 3, 4, 5, 6])
+        self.assertEqual(self.store.eras(), [7, 8, 9, 10])
+
+    def test_window_ninety_keeps_ninety_one_keys_like_dormancy(self) -> None:
+        from bubble_life import dormancy, openable
+        with tempfile.TemporaryDirectory() as tmp:
+            store = ES.EpochStore(tmp, window=90)
+            for era in range(1, 101):
+                store.put(era, bytes([era]) * 32, vault_key=VAULT)
+            policy = dormancy(stale_after_days=30, destroy_after_days=90)
+            self.assertTrue(openable(policy, blob_epoch=10, current_epoch=100, days_idle=30))
+            self.assertFalse(openable(policy, blob_epoch=9, current_epoch=100, days_idle=30))
+            self.assertEqual(store.get(10, vault_key=VAULT, current=100), bytes([10]) * 32)
+            with self.assertRaises(ES.StoreError):
+                store.get(9, vault_key=VAULT, current=100)
+            self.assertEqual(store.prune(100, vault_key=VAULT), list(range(1, 10)))
+            self.assertEqual(store.eras(), list(range(10, 101)))
 
     def test_prune_is_idempotent(self) -> None:
         self.store.prune(10, vault_key=VAULT)
@@ -146,7 +162,7 @@ class WindowTests(unittest.TestCase):
         destroyed = reopened.prune(10, vault_key=VAULT)
         self.assertIn(2, destroyed)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
-        self.assertEqual(reopened.eras(), [8, 9, 10])
+        self.assertEqual(reopened.eras(), [7, 8, 9, 10])
 
     def test_a_partial_zero_overwrite_still_retries_to_completion(self) -> None:
         from unittest import mock
@@ -175,7 +191,7 @@ class WindowTests(unittest.TestCase):
         destroyed = reopened.prune(10, vault_key=VAULT)
         self.assertIn(2, destroyed)
         self.assertFalse(os.path.exists(era2))
-        self.assertEqual(reopened.eras(), [8, 9, 10])
+        self.assertEqual(reopened.eras(), [7, 8, 9, 10])
 
     def test_wrong_vault_key_cannot_complete_a_pending_tombstone(self) -> None:
         from unittest import mock
@@ -192,9 +208,9 @@ class WindowTests(unittest.TestCase):
         reopened = ES.EpochStore(self.tmp, window=3)
         era2 = os.path.join(self.tmp, f"{2:012d}")
         with self.assertRaises(ES.StoreError):
-            reopened.prune(5, vault_key=OTHER_VAULT)
+            reopened.prune(6, vault_key=OTHER_VAULT)
         self.assertTrue(os.path.exists(era2), "a wrong key destroyed a pending era")
-        destroyed = reopened.prune(5, vault_key=VAULT)
+        destroyed = reopened.prune(6, vault_key=VAULT)
         self.assertIn(2, destroyed)
 
     def test_a_pending_era_without_its_proof_fails_closed(self) -> None:
@@ -218,7 +234,7 @@ class WindowTests(unittest.TestCase):
             json.dump(index, fh)
         reopened = ES.EpochStore(self.tmp, window=3)
         with self.assertRaises(ES.StoreError):
-            reopened.prune(5, vault_key=VAULT)
+            reopened.prune(6, vault_key=VAULT)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
 
     def test_a_symlinked_era_path_is_refused_and_not_overwritten(self) -> None:
@@ -268,7 +284,7 @@ class WindowTests(unittest.TestCase):
         ciphertext = open(path, "rb").read()
         self.assertGreater(len(ciphertext), 12)
         self.store.prune(10, vault_key=VAULT)
-        self.assertEqual(self.store.eras(), [8, 9, 10])
+        self.assertEqual(self.store.eras(), [7, 8, 9, 10])
         self.assertFalse(os.path.exists(path), "destroyed era file survived on disk")
         self.assertEqual([n for _root, _dirs, files in os.walk(self.tmp) for n in files if n == f"{3:012d}"], [])
         for root, _dirs, files in os.walk(self.tmp):

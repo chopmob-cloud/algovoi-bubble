@@ -25,6 +25,8 @@ import math
 import os
 import re
 import tempfile
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -123,6 +125,49 @@ def _load_last_block_hash(ledger_path: str) -> str:
             return block["block_hash"]
     except Exception as exc:
         raise SealError(f"Failed to read ledger for previous hash: {exc}") from exc
+
+
+LEDGER_LOCK_TIMEOUT = 30.0
+LEDGER_LOCK_OFFSET = LIM.MAX_LEDGER_BYTES + 1  # never overlaps any valid ledger bytes
+
+
+@contextmanager
+def _ledger_lock(ledger_path: str):
+    """Serialize the read-tail/sign/append critical section across threads and processes."""
+    fh = open(ledger_path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            deadline = time.monotonic() + LEDGER_LOCK_TIMEOUT
+            while True:
+                fh.seek(LEDGER_LOCK_OFFSET)
+                try:
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if time.monotonic() >= deadline:
+                        raise SealError("timed out waiting for the ledger lock") from exc
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                try:
+                    fh.seek(LEDGER_LOCK_OFFSET)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+        else:
+            import fcntl
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    finally:
+        fh.close()
 
 
 def _ledger_root(ledger_path: str) -> str:
@@ -358,47 +403,48 @@ def add_stage(
     # Timestamp in UTC ISO‑8601 ending with Z
     ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
-    # Determine previous hash
-    prev_hash = _load_last_block_hash(ledger_path)
-    if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
-        raise SealError("previous block_hash must be 128 lowercase hex characters")
+    with _ledger_lock(ledger_path):
+        # Determine previous hash
+        prev_hash = _load_last_block_hash(ledger_path)
+        if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
+            raise SealError("previous block_hash must be 128 lowercase hex characters")
 
-    # Determine index (0‑based)
-    if not os.path.exists(ledger_path):
-        index = 0
-    else:
-        with open(ledger_path, "r", encoding="utf-8") as f:
-            index = sum(1 for line in f if line.strip())
+        # Determine index (0‑based)
+        if not os.path.exists(ledger_path):
+            index = 0
+        else:
+            with open(ledger_path, "r", encoding="utf-8") as f:
+                index = sum(1 for line in f if line.strip())
 
-    claim: Dict[str, Any] = {
-        "index": index,
-        "prev_hash": prev_hash,
-        "stage": stage,
-        "artifact_path": stored_artifact_path,
-        "subject_sha256": subject_sha256,
-        "gate_cmd": gate_cmd,
-        "gate_rc": gate_rc,
-        "gate_log_path": stored_gate_log_path,
-        "gate_log_sha256": gate_log_sha256,
-        "model_id": model_id,
-        "host": host,
-        "ts": ts,
-        "residual_risk": residual_risk,
-        # No explicit kind for backward compatibility
-        "sig_domain": D.TAGS["block"],
-    }
+        claim: Dict[str, Any] = {
+            "index": index,
+            "prev_hash": prev_hash,
+            "stage": stage,
+            "artifact_path": stored_artifact_path,
+            "subject_sha256": subject_sha256,
+            "gate_cmd": gate_cmd,
+            "gate_rc": gate_rc,
+            "gate_log_path": stored_gate_log_path,
+            "gate_log_sha256": gate_log_sha256,
+            "model_id": model_id,
+            "host": host,
+            "ts": ts,
+            "residual_risk": residual_risk,
+            # No explicit kind for backward compatibility
+            "sig_domain": D.TAGS["block"],
+        }
 
-    canonical = _canonical_bytes(claim)
-    sig_bytes = D.sign(priv, "block", canonical)
-    sig_hex = sig_bytes.hex()
+        canonical = _canonical_bytes(claim)
+        sig_bytes = D.sign(priv, "block", canonical)
+        sig_hex = sig_bytes.hex()
 
-    block_hash = _sha512_hex(bytes.fromhex(prev_hash) + canonical + sig_bytes)
+        block_hash = _sha512_hex(bytes.fromhex(prev_hash) + canonical + sig_bytes)
 
-    block = {**claim, "sig": sig_hex, "block_hash": block_hash}
-    line = json.dumps(block, sort_keys=True)
+        block = {**claim, "sig": sig_hex, "block_hash": block_hash}
+        line = json.dumps(block, sort_keys=True)
 
-    with open(ledger_path, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+        with open(ledger_path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
 
     return block
 
@@ -448,88 +494,89 @@ def add_reproduction(
     if not os.path.exists(ledger_path):
         raise ValueError("Ledger does not exist; cannot add reproduction without stage blocks")
 
-    # Read all blocks with the strict canonical parser, as verify() does.
-    blocks = []
-    with open(ledger_path, "r", encoding="utf-8") as f:
-        for line_no, raw in enumerate(f, start=1):
-            raw = raw.strip()
-            if not raw:
-                continue
-            try:
-                blk = C.loads(raw)
-            except C.CanonError as exc:
-                raise SealError(f"non-canonical ledger line at line {line_no}: {exc}") from exc
-            if not isinstance(blk, dict):
-                raise SealError(f"ledger block at line {line_no} is not a JSON object")
-            blocks.append(blk)
+    with _ledger_lock(ledger_path):
+        # Read all blocks with the strict canonical parser, as verify() does.
+        blocks = []
+        with open(ledger_path, "r", encoding="utf-8") as f:
+            for line_no, raw in enumerate(f, start=1):
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    blk = C.loads(raw)
+                except C.CanonError as exc:
+                    raise SealError(f"non-canonical ledger line at line {line_no}: {exc}") from exc
+                if not isinstance(blk, dict):
+                    raise SealError(f"ledger block at line {line_no} is not a JSON object")
+                blocks.append(blk)
 
-    # Find the stage block (first occurrence) and require the complete ordered stage sequence so a
-    # reproduction cannot be appended into a ledger verify() would refuse as premature.
-    stage_sequence = []
-    subject_block_hash: Optional[str] = None
-    for blk in blocks:
-        kind = blk.get("kind", "stage")
-        if kind == "stage":
-            stage_sequence.append(blk.get("stage"))
-        if kind == "stage" and blk.get("stage") == stage and subject_block_hash is None:
-            subject_block_hash = blk.get("block_hash")
-            if not isinstance(subject_block_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", subject_block_hash):
-                raise SealError("stage block_hash must be 128 lowercase hex characters")
-    if stage_sequence != REQUIRED_STAGES:
-        raise ValueError(
-            "cannot add a reproduction before the complete stage sequence is sealed")
-    if subject_block_hash is None:
-        raise ValueError(f"Stage '{stage}' not found in ledger")
+        # Find the stage block (first occurrence) and require the complete ordered stage sequence so a
+        # reproduction cannot be appended into a ledger verify() would refuse as premature.
+        stage_sequence = []
+        subject_block_hash: Optional[str] = None
+        for blk in blocks:
+            kind = blk.get("kind", "stage")
+            if kind == "stage":
+                stage_sequence.append(blk.get("stage"))
+            if kind == "stage" and blk.get("stage") == stage and subject_block_hash is None:
+                subject_block_hash = blk.get("block_hash")
+                if not isinstance(subject_block_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", subject_block_hash):
+                    raise SealError("stage block_hash must be 128 lowercase hex characters")
+        if stage_sequence != REQUIRED_STAGES:
+            raise ValueError(
+                "cannot add a reproduction before the complete stage sequence is sealed")
+        if subject_block_hash is None:
+            raise ValueError(f"Stage '{stage}' not found in ledger")
 
-    # A reproduction transcript must exist and match the claimed digest at seal time, just as
-    # add_stage() hashes the real artifact and gate log instead of trusting caller-supplied values.
-    abs_transcript = _resolve_path(stored_transcript_path, ledger_path)
-    if abs_transcript is None or not os.path.isfile(abs_transcript):
-        raise SealError(f"transcript_path does not exist: {transcript_path}")
-    transcript_bytes = _read_file_bytes(abs_transcript)
-    if not transcript_bytes:
-        raise SealError(f"transcript_path is empty: {transcript_path}")
-    if _sha256_hex(transcript_bytes) != transcript_sha256:
-        raise ValueError("transcript_sha256 does not match the transcript file")
+        # A reproduction transcript must exist and match the claimed digest at seal time, just as
+        # add_stage() hashes the real artifact and gate log instead of trusting caller-supplied values.
+        abs_transcript = _resolve_path(stored_transcript_path, ledger_path)
+        if abs_transcript is None or not os.path.isfile(abs_transcript):
+            raise SealError(f"transcript_path does not exist: {transcript_path}")
+        transcript_bytes = _read_file_bytes(abs_transcript)
+        if not transcript_bytes:
+            raise SealError(f"transcript_path is empty: {transcript_path}")
+        if _sha256_hex(transcript_bytes) != transcript_sha256:
+            raise ValueError("transcript_sha256 does not match the transcript file")
 
-    # Determine previous hash (last block in ledger)
-    prev_hash = _load_last_block_hash(ledger_path)
-    if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
-        raise SealError("previous block_hash must be 128 lowercase hex characters")
+        # Determine previous hash (last block in ledger)
+        prev_hash = _load_last_block_hash(ledger_path)
+        if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
+            raise SealError("previous block_hash must be 128 lowercase hex characters")
 
-    # Determine index (next line number)
-    index = len(blocks)
+        # Determine index (next line number)
+        index = len(blocks)
 
-    ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
-    claim: Dict[str, Any] = {
-        "kind": "reproduction",
-        "index": index,
-        "prev_hash": prev_hash,
-        "stage": stage,
-        "subject_block": subject_block_hash,
-        "host": host,
-        "verdict": verdict,
-        "transcript_sha256": transcript_sha256,
-        "transcript_path": stored_transcript_path,
-        "model_id": model_id,
-        "ts": ts,
-    }
-    if note:
-        claim["note"] = note
-    claim["sig_domain"] = D.TAGS["block"]
+        claim: Dict[str, Any] = {
+            "kind": "reproduction",
+            "index": index,
+            "prev_hash": prev_hash,
+            "stage": stage,
+            "subject_block": subject_block_hash,
+            "host": host,
+            "verdict": verdict,
+            "transcript_sha256": transcript_sha256,
+            "transcript_path": stored_transcript_path,
+            "model_id": model_id,
+            "ts": ts,
+        }
+        if note:
+            claim["note"] = note
+        claim["sig_domain"] = D.TAGS["block"]
 
-    canonical = _canonical_bytes(claim)
-    sig_bytes = D.sign(priv, "block", canonical)
-    sig_hex = sig_bytes.hex()
+        canonical = _canonical_bytes(claim)
+        sig_bytes = D.sign(priv, "block", canonical)
+        sig_hex = sig_bytes.hex()
 
-    block_hash = _sha512_hex(bytes.fromhex(prev_hash) + canonical + sig_bytes)
+        block_hash = _sha512_hex(bytes.fromhex(prev_hash) + canonical + sig_bytes)
 
-    block = {**claim, "sig": sig_hex, "block_hash": block_hash}
-    line = json.dumps(block, sort_keys=True)
+        block = {**claim, "sig": sig_hex, "block_hash": block_hash}
+        line = json.dumps(block, sort_keys=True)
 
-    with open(ledger_path, "a", encoding="utf-8") as f:
-        f.write(line + "\n")
+        with open(ledger_path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
 
     return block
 

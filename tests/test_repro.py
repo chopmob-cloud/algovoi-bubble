@@ -84,6 +84,48 @@ class ReproTests(ReproBase):
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertTrue(r["ok"], r["reasons"])
 
+    def test_add_reproduction_waits_for_the_ledger_lock(self) -> None:
+        import hashlib
+        import threading
+        from unittest import mock
+
+        transcript = os.path.join(self.dir, "lock-transcript.log")
+        with open(transcript, "w", encoding="utf-8") as fh:
+            fh.write("lock test transcript\n")
+        with open(transcript, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
+        result: dict = {}
+
+        def writer() -> None:
+            try:
+                result["block"] = L.add_reproduction(
+                    self.ledger, self.priv, stage="plan", host="8020", verdict="PASS",
+                    transcript_sha256=digest, transcript_path=transcript, model_id="m",
+                )
+            except BaseException as exc:
+                result["error"] = exc
+
+        original = L._load_last_block_hash
+        called = threading.Event()
+
+        def marker(path: str) -> str:
+            called.set()
+            return original(path)
+
+        with mock.patch.object(L, "_load_last_block_hash", side_effect=marker):
+            with L._ledger_lock(self.ledger):
+                thread = threading.Thread(target=writer, daemon=True)
+                thread.start()
+                self.assertFalse(
+                    called.wait(0.5),
+                    "add_reproduction read the ledger while another writer held the lock")
+            self.assertTrue(called.wait(5),
+                            "add_reproduction did not proceed after the lock was released")
+            thread.join(5)
+        self.assertFalse(thread.is_alive())
+        self.assertNotIn("error", result)
+        self.assertEqual(len(self.lines()), 8)
+
     def test_reproduction_with_unhashable_stage_is_rejected_without_crashing(self) -> None:
         self.reproduce_all()
         blocks = self.lines()

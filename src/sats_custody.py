@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 import re
+from typing import List
 
 CUSTODY_MODE = 0o600
 
@@ -82,8 +83,15 @@ def check_key_custody(key_path, work_tree, platform=None):
 def scan_for_key_material(root: str):
     """Search for PEM private‑key blocks under *root*."""
     _ensure_str(root, "root")
+    if not os.path.isdir(root):
+        raise CustodyError("scan root is not a directory")
     hits = []
-    for dirpath, _, filenames in os.walk(root):
+    walk_errors: List[str] = []
+
+    def _on_walk_error(exc: OSError) -> None:
+        walk_errors.append(str(exc))
+
+    for dirpath, _, filenames in os.walk(root, onerror=_on_walk_error):
         for fname in filenames:
             fpath = os.path.join(dirpath, fname)
             hit = False
@@ -99,16 +107,18 @@ def scan_for_key_material(root: str):
                             hit = True
                             break
                         carry = window[-_SCAN_OVERLAP:]
-            except Exception:
-                continue  # unreadable files are ignored
+            except OSError as exc:
+                raise CustodyError(f"cannot read file during key scan: {fpath}: {exc}") from exc
             if hit:
                 rel = os.path.relpath(fpath, root)
                 hits.append(rel)
+    if walk_errors:
+        raise CustodyError("could not scan every directory: " + "; ".join(walk_errors))
     return {"ok": not hits, "hits": hits}
 
 def load_signing_key(key_path, work_tree, platform=None):
     """Load a private key after custody verification."""
-    report = check_key_custody(key_path, work_tree, platform=platform)
+    report = assert_operator_key(key_path, work_tree, platform=platform)
     # If we reach here, custody is satisfied
     from sats_seal import load_priv
     return load_priv(report["path"])
@@ -124,5 +134,5 @@ def default_work_tree() -> str:
 
 
 def assert_operator_key(priv_path: str, work_tree: str | None = None, platform: str | None = None) -> dict:
-    """Refuse to sign with a key that is not in custody. The one choke point the entry points call."""
+    """Refuse a key that is not in custody. The shared custody choke point used by load_signing_key."""
     return check_key_custody(priv_path, work_tree or default_work_tree(), platform=platform)

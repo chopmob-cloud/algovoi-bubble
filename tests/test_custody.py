@@ -184,6 +184,14 @@ class CustodyReportTests(unittest.TestCase):
         key = CU.load_signing_key(self.priv_path, self.tree, platform="nt")
         self.assertIsNotNone(key)
 
+    def test_load_signing_key_goes_through_assert_operator_key(self):
+        marker = RuntimeError("guard reached")
+        with mock.patch.object(CU, "assert_operator_key", side_effect=marker) as guard:
+            with self.assertRaises(RuntimeError) as caught:
+                CU.load_signing_key(self.priv_path, self.tree, platform="nt")
+        self.assertIs(caught.exception, marker)
+        guard.assert_called_once_with(self.priv_path, self.tree, platform="nt")
+
 
 class ScanTests(unittest.TestCase):
     def setUp(self):
@@ -253,6 +261,17 @@ class ScanTests(unittest.TestCase):
             res = CU.scan_for_key_material(self.tmp)
             self.assertEqual(res["ok"], expect, f"{name}: {res['hits']}")
             os.remove(path)
+
+    def test_missing_scan_root_is_refused(self) -> None:
+        with self.assertRaises(CU.CustodyError):
+            CU.scan_for_key_material(os.path.join(self.tmp, "does-not-exist"))
+
+    def test_scan_root_file_is_refused(self) -> None:
+        path = os.path.join(self.tmp, "not-a-dir.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("x\n")
+        with self.assertRaises(CU.CustodyError):
+            CU.scan_for_key_material(path)
 
     def test_real_bubble_carries_no_private_key(self):
         """The shipped archive is evidence; it must never contain key material."""

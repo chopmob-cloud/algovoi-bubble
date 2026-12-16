@@ -82,7 +82,7 @@ def _atomic_write(path: str, data: bytes) -> None:
 @dataclass
 class EpochStore:
     root: str
-    window: int  # must be >= 1
+    window: int  # inclusive maximum era age in epochs (must be >= 1)
 
     def __post_init__(self) -> None:
         if not isinstance(self.window, int) or isinstance(self.window, bool) or self.window < 1:
@@ -204,7 +204,7 @@ class EpochStore:
         if era in self._pending:
             raise StoreError("era destruction is pending")
         if current is not None:
-            if era <= current - self.window:
+            if era < current - self.window:
                 raise StoreError("era outside retained window")
 
         return self._read_era_key(era, vault_key)
@@ -237,20 +237,20 @@ class EpochStore:
 
     def prune(self, current: int, *, vault_key: bytes) -> List[int]:
         """
-        Destroy all eras <= current - window, after proving the caller holds *vault_key*.
-        Returns the list of eras that were destroyed by this call.
+        Destroy all eras with era < current - window (older than the inclusive window), after
+        proving the caller holds *vault_key*. Returns the list of eras destroyed by this call.
         """
         if not isinstance(current, int) or isinstance(current, bool) or current < 0:
             raise StoreError("invalid current value")
         _check_vault_key(vault_key)
 
         threshold = current - self.window
-        if threshold < 0:
+        if threshold <= 1:
             return []  # nothing to prune
 
         eras_to_prune = sorted(
-            {era for era in self.eras() if era <= threshold}
-            | {era for era in self._pending if era <= threshold}
+            {era for era in self.eras() if era < threshold}
+            | {era for era in self._pending if era < threshold}
         )
         if not eras_to_prune:
             return []
