@@ -456,6 +456,17 @@ def add_reproduction(
     if subject_block_hash is None:
         raise ValueError(f"Stage '{stage}' not found in ledger")
 
+    # A reproduction transcript must exist and match the claimed digest at seal time, just as
+    # add_stage() hashes the real artifact and gate log instead of trusting caller-supplied values.
+    abs_transcript = _resolve_path(stored_transcript_path, ledger_path)
+    if abs_transcript is None or not os.path.isfile(abs_transcript):
+        raise SealError(f"transcript_path does not exist: {transcript_path}")
+    transcript_bytes = _read_file_bytes(abs_transcript)
+    if not transcript_bytes:
+        raise SealError(f"transcript_path is empty: {transcript_path}")
+    if _sha256_hex(transcript_bytes) != transcript_sha256:
+        raise ValueError("transcript_sha256 does not match the transcript file")
+
     # Determine previous hash (last block in ledger)
     prev_hash = _load_last_block_hash(ledger_path)
     if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
@@ -560,14 +571,13 @@ def verify(
                             "reasons": [f"ledger refused at line {line_no}: {exc}"]}
                 try:
                     # strict parse: a duplicate key, NaN or non-object line is refused here
-                    # rather than silently resolved by json.loads into a different value
-                    try:
-                        blk = C.loads(raw)
-                    except C.CanonError as exc:
-                        return {"ok": False, "checks": [], "risk": 1.0,
-                                "reasons": [f"non-canonical line at line {line_no}: {exc}"]}
-                except json.JSONDecodeError as exc:
-                    raise SealError(f"JSON decode error on line {line_no}: {exc}") from exc
+                    # rather than silently resolved by json.loads into a different value.
+                    # sats_canon wraps JSONDecodeError in CanonError, so no JSONDecodeError
+                    # can escape this call.
+                    blk = C.loads(raw)
+                except C.CanonError as exc:
+                    return {"ok": False, "checks": [], "risk": 1.0,
+                            "reasons": [f"non-canonical line at line {line_no}: {exc}"]}
                 raw_blocks.append(blk)
     except SealError:
         raise

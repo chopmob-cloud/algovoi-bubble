@@ -283,6 +283,13 @@ MUTANTS = [
         "        if False:\n            raise StoreError(\"era must fit in an unsigned 64-bit integer\")",
         ["tests/test_epoch_store.py"],
     ),
+    (
+        "P39-seal-reproduction-transcript-digest",
+        "sats_seal.py",
+        "    if _sha256_hex(transcript_bytes) != transcript_sha256:\n        raise ValueError(\"transcript_sha256 does not match the transcript file\")",
+        "    if False:\n        raise ValueError(\"transcript_sha256 does not match the transcript file\")",
+        ["tests/test_repro.py"],
+    ),
 ]
 
 

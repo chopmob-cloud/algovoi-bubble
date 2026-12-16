@@ -182,14 +182,21 @@ class ReproTests(ReproBase):
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertFalse(r["ok"])
 
-    def test_missing_transcript_file_fails(self) -> None:
+    def test_missing_transcript_file_is_refused_at_seal(self) -> None:
         ghost = os.path.join(self.dir, "ghost.log")
-        for st in STAGES:
-            L.add_reproduction(self.ledger, self.priv, stage=st, host="8020",
+        with self.assertRaises(L.SealError):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
                                verdict="PASS", transcript_sha256="a" * 64,
                                transcript_path=ghost, model_id="x")
-        r = L.verify(self.ledger, self.pub, require_reproductions=True)
-        self.assertFalse(r["ok"])
+
+    def test_mismatched_transcript_digest_is_refused_at_seal(self) -> None:
+        log = os.path.join(self.dir, "t.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("Ran 25 tests\nOK\n")
+        with self.assertRaises(ValueError):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256="a" * 64,
+                               transcript_path=log, model_id="x")
 
 
     def test_duplicate_host_does_not_count_twice(self) -> None:

@@ -301,7 +301,7 @@ def _ledger_blocks(pack: str) -> int:
         LIM.check_ledger_size(os.path.getsize(ledger))
         with open(ledger, encoding="utf-8") as fh:
             return sum(1 for line in fh if line.strip())
-    except (OSError, ValueError):
+    except (OSError, LIM.LimitError):
         return 0
 
 
