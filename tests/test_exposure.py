@@ -48,6 +48,7 @@ class AEADBreakTests(unittest.TestCase):
         """If the AEAD is broken but the era key is gone, the ciphertext is still junk."""
         r = X.report([era(1, 10, destroyed=True, wrap_in_pack=True)], break_kind="aead")
         self.assertEqual(r["safe"], [1])
+        self.assertEqual(r["exposed"], [])
 
 
 class KEMBreakTests(unittest.TestCase):
@@ -59,6 +60,7 @@ class KEMBreakTests(unittest.TestCase):
     def test_a_destroyed_era_is_safe_if_the_store_held_the_only_copy(self) -> None:
         r = X.report([era(1, 10, destroyed=True)], break_kind="kem")
         self.assertEqual(r["safe"], [1])
+        self.assertEqual(r["exposed"], [])
 
     def test_a_destroyed_era_is_NOT_safe_if_the_pack_carried_a_wrap(self) -> None:
         """The trap: 'we destroyed the key' is false while a wrapped copy travels with the ciphertext."""

@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Gate for gate_run: a transcript must prove the gate ran, and say when it said nothing.
 
-    run_gate(cmd, log_path, *, cwd=None, timeout=None) -> {"cmd","cwd","rc","started","ended",
-                                                           "quiet","bytes","sha256","log_path"}
+    run_gate(cmd, log_path, *, cwd=None, timeout=None) -> {"cmd","cwd","rc","timed_out",
+                                                           "started","ended","quiet","bytes",
+                                                           "sha256","log_path"}
 """
 
 from __future__ import annotations
@@ -27,7 +28,9 @@ class RecordTests(unittest.TestCase):
     def test_the_command_is_recorded_verbatim(self) -> None:
         cmd = [sys.executable, "-c", "print('hello')"]
         r = G.run_gate(cmd, tmp_log())
-        self.assertIn("-c", r["cmd"])
+        self.assertEqual(r["cmd"], " ".join(cmd))
+        self.assertIn(cmd[0], r["cmd"])
+        self.assertIn("print('hello')", r["cmd"])
 
     def test_start_and_end_are_recorded(self) -> None:
         r = G.run_gate([sys.executable, "-c", "print(1)"], tmp_log())
@@ -211,17 +214,40 @@ class SecurityTests(unittest.TestCase):
     def test_capped_reader_discards_excess_and_drains(self) -> None:
         import io
         data = b"abcdefghij" * 10
-        stream = io.BytesIO(data)
+
+        class Tracked:
+            def __init__(self) -> None:
+                self.buf = io.BytesIO(data)
+                self.bytes_read = 0
+                self.closed = False
+
+            def read(self, n: int = -1) -> bytes:
+                chunk = self.buf.read(n)
+                self.bytes_read += len(chunk)
+                return chunk
+
+            def close(self) -> None:
+                self.closed = True
+
+        stream = Tracked()
         sink = []
         G._read_capped(stream, 7, sink)
         self.assertEqual(sink, [data[:7]])
+        self.assertEqual(stream.bytes_read, len(data), "excess output was not drained")
         self.assertTrue(stream.closed)
 
     def test_run_gate_does_not_create_an_unbounded_temp_file(self) -> None:
+        import contextlib
+        import tempfile
         from unittest import mock
-        with mock.patch("tempfile.TemporaryFile",
-                        side_effect=AssertionError("unbounded temp file was created")):
-            r = G.run_gate([sys.executable, "-c", "print('x' * 10000)"], tmp_log())
+        log = tmp_log()
+        with contextlib.ExitStack() as stack:
+            for name in ("TemporaryFile", "NamedTemporaryFile", "SpooledTemporaryFile",
+                         "mkstemp", "mkdtemp"):
+                stack.enter_context(mock.patch(
+                    "tempfile." + name,
+                    side_effect=AssertionError("temp file was created: " + name)))
+            r = G.run_gate([sys.executable, "-c", "print('x' * 10000)"], log)
         self.assertEqual(r["rc"], 0)
 
     def test_an_output_flood_is_capped_while_running(self) -> None:
