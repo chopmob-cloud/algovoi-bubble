@@ -325,6 +325,8 @@ MUTANTS = [
         "    return L.load_priv(chosen)",
         ["tests/test_bubble_sign.py"],
     ),
+    # P45 was removed as an equivalent mutant: its mutation duplicated an existing refusal path
+    # and could not change any observable result, so the sequence resumes at P46.
     (
         "P46-gate-run-omits-cwd",
         "gate_run.py",
