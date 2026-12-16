@@ -18,6 +18,23 @@ chain-bound era keys, specified here as a reproducible, conformance-tested and
 mutation-proven industry reference pattern that introduces no new hardness
 assumption and never collapses into a standard model under a new name.
 
+## 0.1 Origin and vocabulary
+
+Bubble is described as a biological envelope. In the owner's words: *a bubble
+is a free mass floating in the breeze — not bound by mathematics, not bound by
+the standard model, only bound to those who have the key.* An era is the unit
+of risk; the source docstrings write ERA in capitals where the era is named as
+the anchor; a habitat is a digest of the chain a key belongs to; the ratchet
+lets the envelope evolve rather than freeze into a fixed algorithm; and fusion
+requires a proven shared root, with a shared era needing both parents' keys.
+I3, I4 and I5 keep the limits: fusion never extends a lifetime, only bubbles
+with a proven shared root may fuse, and only a shared era requires both
+parents' keys.
+
+This section records the origin of the vocabulary. The invariants in §1 and
+their checks are the normative content; where analogy and invariant differ, the
+invariant text governs.
+
 This edition ships key derivation, era management, algorithm migration, intent
 shredding, sign binding, SCITT binding, chain context, and the supporting
 modules, with their test suite, golden conformance vectors, NIST CAVP KAT

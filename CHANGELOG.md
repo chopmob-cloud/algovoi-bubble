@@ -70,6 +70,11 @@ All notable changes to this project are recorded here. The format follows
   private and unshipped.
 - `docs/PKI-THREAT-MODEL.md`: corrected the Shamir grep note to match the
   rewritten README (no Shamir code in `src/`).
+- `README.md`, `docs/BUBBLE-CHARTER.md` and `docs/BUBBLE-INVARIANTS.md`:
+  restore the biological origin framing, including the owner's "free mass
+  floating in the breeze" words, the uppercase ERA wording used in
+  `src/composite_authority.py`, and the era, habitat, ratchet-evolution and
+  fusion vocabulary, with the invariants kept as the normative text.
 
 ## [0.4.1] - 2026-12-15
 
