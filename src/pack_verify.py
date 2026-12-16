@@ -112,9 +112,15 @@ def check_blocks(pack: str, blocks) -> list[dict]:
             elif os.path.getsize(full) == 0:
                 out.append(_finding("EMPTY_FILE", rel,
                                     "transcript for block %s is zero bytes" % idx))
-            elif _sha(full) != recorded:
-                out.append(_finding("HASH_MISMATCH", rel,
-                                    "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
+            else:
+                try:
+                    LIM.check_artefact_size(os.path.getsize(full))
+                except LIM.LimitError as exc:
+                    out.append(_finding("LIMIT", rel, str(exc)))
+                else:
+                    if _sha(full) != recorded:
+                        out.append(_finding("HASH_MISMATCH", rel,
+                                            "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
         else:
             out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
                                 "block %s has unrecognised kind %r" % (idx, kind)))

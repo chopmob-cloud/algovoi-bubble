@@ -74,9 +74,12 @@ class PortabilityTests(PortableBase):
 
     def test_missing_transcript_still_fails_after_move(self) -> None:
         self.reproduce()
-        os.remove(os.path.join(self.dir, "logs", "hack.log"))
-        r = L.verify(self.ledger, self.pub, require_reproductions=True)
+        moved = os.path.join(self.root, "seal-missing")
+        shutil.move(self.dir, moved)
+        os.remove(os.path.join(moved, "logs", "hack.log"))
+        r = L.verify(os.path.join(moved, "ledger.jsonl"), self.pub, require_reproductions=True)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("transcript file missing" in x for x in r["reasons"]), r["reasons"])
 
     def test_escape_path_refused(self) -> None:
         outside = os.path.join(self.root, "outside.bin")

@@ -157,6 +157,27 @@ MUTANTS = [
         "    CU.assert_operator_key(chosen)\n    return L.load_priv(chosen)",
         ["tests/test_bubble_sign.py"],
     ),
+    (
+        "P21-seal-min-reproductions-validation",
+        "sats_seal.py",
+        "    if isinstance(min_reproductions, bool) or not isinstance(min_reproductions, int) or min_reproductions < 1:\n        raise ValueError(\"min_reproductions must be a positive integer\")",
+        "    if False:\n        raise ValueError(\"min_reproductions must be a positive integer\")",
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P22-pack-repro-size-limit",
+        "pack_verify.py",
+        "            else:\n                try:\n                    LIM.check_artefact_size(os.path.getsize(full))\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    if _sha(full) != recorded:",
+        "            else:\n                try:\n                    pass\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    if _sha(full) != recorded:",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P23-seal-prev-hash-format",
+        "sats_seal.py",
+        "    if not isinstance(prev_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", prev_hash):\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        "    if False:\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        ["tests/test_seal.py"],
+    ),
 ]
 
 

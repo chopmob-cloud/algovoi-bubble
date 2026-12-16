@@ -163,7 +163,7 @@ class AllBlocksVerifiedTests(unittest.TestCase):
         self.assertTrue(L.verify(risky, L.load_pub(pub_path), tau=0.9)["ok"],
                         "a 0.1-per-stage ledger (cumulative ~0.52) was rejected under tau=0.9")
         verdict = L.verify(risky, L.load_pub(pub_path), tau=0.01)
-        self.assertFalse(verdict["ok"], "tau=0 accepted a ledger with non-zero cumulative risk")
+        self.assertFalse(verdict["ok"], "tau=0.01 accepted a ledger with cumulative risk ~0.52")
 
 
 if __name__ == "__main__":

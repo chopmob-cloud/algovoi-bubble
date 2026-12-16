@@ -327,6 +327,8 @@ def add_stage(
 
     # Determine previous hash
     prev_hash = _load_last_block_hash(ledger_path)
+    if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
+        raise SealError("previous block_hash must be 128 lowercase hex characters")
 
     # Determine index (0‑based)
     if not os.path.exists(ledger_path):
@@ -489,12 +491,14 @@ def verify(
 
     Returns a dict with keys:
         ok (bool) – overall acceptance,
-        checks (list) – per‑stage verification results,
+        checks (list) – per-block verification results, one entry per ledger block,
         risk (float) – computed cumulative risk,
         reasons (list) – human‑readable failure explanations.
     """
     if not _is_probability(tau):
         raise ValueError("tau must be a finite number in [0, 1]")
+    if isinstance(min_reproductions, bool) or not isinstance(min_reproductions, int) or min_reproductions < 1:
+        raise ValueError("min_reproductions must be a positive integer")
     if isinstance(pub, (str, bytes)) or hasattr(pub, "__fspath__"):
         pub = load_pub(os.fspath(pub))
     if not os.path.exists(ledger_path):
@@ -556,10 +560,6 @@ def verify(
 
     # State flags
     stages_completed = False   # becomes True after we have seen all REQUIRED_STAGES in order
-
-    # Helper to test hex string
-    def is_hex(s: str) -> bool:
-        return bool(re.fullmatch(r"[0-9a-fA-F]+", s))
 
     # Iterate over blocks
     for blk in raw_blocks:

@@ -8,7 +8,11 @@ import sats_seal as S
 
 
 class LedgerKeyError(ValueError):
-    """Raised when the ledger file cannot be read, is empty, or is unparsable."""
+    """Raised when the ledger file cannot be read, is missing, or is empty.
+
+    Verification failures and exceptions from a candidate verify call are reported as an
+    unverified result so the caller can keep searching the remaining candidates.
+    """
     pass
 
 

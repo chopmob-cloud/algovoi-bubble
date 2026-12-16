@@ -13,7 +13,7 @@ verify, and a ledger no shipped key can attribute.
     main(argv) -> int          # 0 clean, 1 findings; prints one line per finding with the file
 
 Finding codes: MISSING_MANIFEST, MANIFEST_INVALID, HASH_MISMATCH, ARTIFACT_UNHASHED, EXTRA_FILE,
-EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_KEY, LEDGER_INVALID.
+EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_TRUST_ANCHOR, NO_KEY, LIMIT, LEDGER_INVALID.
 """
 
 from __future__ import annotations
@@ -310,6 +310,20 @@ class BlockTests(unittest.TestCase):
                    "transcript_sha256": _sha(b"the transcript as it was before regeneration\n")}]
         f = P.check_blocks(pack, blocks)
         self.assertIn("HASH_MISMATCH", codes(f))
+        self.assertIn("logs/build.log", [x["file"] for x in f])
+
+    def test_an_oversized_reproduction_transcript_is_a_limit_finding(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
+                   "verdict": "PASS", "transcript_path": "logs/build.log",
+                   "transcript_sha256": _sha(b"gate ran\n")}]
+        old = P.LIM.MAX_ARTEFACT_BYTES
+        P.LIM.MAX_ARTEFACT_BYTES = 4
+        try:
+            f = P.check_blocks(pack, blocks)
+        finally:
+            P.LIM.MAX_ARTEFACT_BYTES = old
+        self.assertIn("LIMIT", codes(f))
         self.assertIn("logs/build.log", [x["file"] for x in f])
 
 

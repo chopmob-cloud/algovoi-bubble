@@ -289,10 +289,28 @@ class HardeningTests(SealBase):
         self.assertFalse(r["ok"])
         self.assertTrue(any("gate_rc" in x for x in r["reasons"]))
 
+    def test_verify_rejects_bad_min_reproductions(self) -> None:
+        for bad in (0, -1, True, False, "2", 1.5):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    L.verify(self.ledger, self.pub, require_reproductions=True,
+                             min_reproductions=bad)  # type: ignore[arg-type]
+
     def test_add_stage_refuses_non_canonical_ledger_tail(self) -> None:
         led = os.path.join(self.dir, "noncanonical.jsonl")
         with open(led, "w", encoding="utf-8") as fh:
             fh.write('{"block_hash": "a", "block_hash": "b"}\n')
+        with self.assertRaises(L.SealError):
+            L.add_stage(
+                led, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
+                gate_cmd="g", gate_rc=0, gate_log_path=None, model_id="m", host="h",
+                residual_risk=0.001,
+            )
+
+    def test_add_stage_refuses_malformed_previous_block_hash(self) -> None:
+        led = os.path.join(self.dir, "bad-prev.jsonl")
+        with open(led, "w", encoding="utf-8") as fh:
+            fh.write('{"block_hash": "not-a-128-hex-hash"}\n')
         with self.assertRaises(L.SealError):
             L.add_stage(
                 led, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
