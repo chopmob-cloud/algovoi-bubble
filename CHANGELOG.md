@@ -10,6 +10,15 @@ All notable changes to this project are recorded here. The format follows
 - The `v0.1.0` tag and release were withdrawn on 2026-12-15 because v0.1.0
   published an early private-core `sats/` tree. `main` carries no files under
   `sats/`; `v0.2.0` and later are unaffected.
+- Secret scanning: the 16 upstream sample-key literals in the vendored
+  `.gitleaks.toml` allowlist were rewritten as equivalent character-class regexes
+  and the 16 resulting GitHub secret-scanning alerts were resolved as false
+  positives; the README and `docs/SECURITY-VALIDATION.md` now disclose the scan
+  scope (working tree 0, HEAD 0, full history 5 reviewed non-secrets).
+- Supply chain: every action in `.github/workflows/ci.yml` is pinned to a full
+  commit SHA; `.github/dependabot.yml` adds weekly `github-actions` and `pip`
+  version updates; Dependabot vulnerability alerts and automated security fixes
+  are enabled on the repository.
 
 ### Fixed
 - `bubble_kat.py` / `kat/bubble_kat.py`: an attempted ML-KEM-768 VAL

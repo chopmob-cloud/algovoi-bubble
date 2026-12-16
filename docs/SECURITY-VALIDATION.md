@@ -28,6 +28,48 @@ Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-r
 
 Each mutation battery restored its mutated source byte-identically after the run.
 
+## Secret-scanning and supply-chain record (2026-12-16)
+
+Scans of `main` at `890bc6e` with `gitleaks` 8.24.3 and the shipped `.gitleaks.toml`:
+
+| scan | scope | findings |
+|---|---|---|
+| working tree | `gitleaks detect --no-git --source . --config .gitleaks.toml` | 0 |
+| HEAD commit diff (what CI's gitleaks-action scans on a push) | `gitleaks detect --log-opts=-1 --config .gitleaks.toml` | 0 |
+| full history | `gitleaks detect --log-opts=--all --config .gitleaks.toml` | 5 |
+
+The five historical hits were reviewed and are not credentials: four are demo era
+keys in `evidence/cleanroom-public-20261207.txt` (commit `f03a53c0f9`; redacted in
+the current file), and one is a `generic-api-key` false positive on the test
+expectation string `"KEM-05-bad-private-key-type"` in
+`tools/pki_redteam_battery.py` at commit `6091505eea` (the expected message was
+changed in a later commit). A planted fake credential in a working-tree copy still
+fires **1** finding.
+
+The 16 open GitHub secret-scanning alerts (all `google_api_key`) were all on
+`.gitleaks.toml` and matched the 16 sample-key literals in the vendored upstream
+gitleaks v8.24.3 `gcp-api-key` allowlist byte for byte (verified against upstream
+`config/gitleaks.toml`). They are not credentials. The literals were rewritten as
+equivalent character-class regexes (`AIz[a]...`), which match the same strings
+without matching GitHub's key shape, and alerts 1-16 were resolved as false
+positives with that explanation. gitleaks with the edited config gave the same
+counts (working tree 0, HEAD 0, full history 5).
+
+Supply chain:
+
+- Every `uses:` reference in `.github/workflows/ci.yml` is pinned to a full commit
+  SHA: `actions/checkout` v4.4.0 (`11d5960a326750d5838078e36cf38b85af677262`),
+  `actions/setup-python` v5.6.0 (`a26af69be951a213d495a4c3e4e4022e16d87065`),
+  `gitleaks/gitleaks-action` v2.3.9 (`ff98106e4c7b2bc287b24eaf42907196329070c7`) and
+  `actions/upload-artifact` v4.6.2 (`ea165f8d65b6e75b540449e92b4886f43607fa02`).
+- `.github/dependabot.yml` enables weekly Dependabot version updates for
+  `github-actions` and `pip`.
+- Repository settings: Dependabot vulnerability alerts and automated security fixes
+  are enabled.
+- Still open: `pyproject.toml` keeps unbounded dependency floors (`cryptography>=50`,
+  `cbor2>=5`), CI installs without hashes, and the build backend (`setuptools>=77`)
+  is a floor.
+
 ## v0.4.1 validation record (2026-12-15, current)
 
 Run in a fresh VM2 clean-room container (`bubble-v041-fresh`, `python:3.12-slim`,
