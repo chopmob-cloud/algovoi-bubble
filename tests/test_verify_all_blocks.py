@@ -23,6 +23,7 @@ import shutil
 import tempfile
 import unittest
 
+import sats_domain as D
 import sats_seal as L
 
 STAGES = list(L.REQUIRED_STAGES)
@@ -76,6 +77,7 @@ class AllBlocksVerifiedTests(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="allblocks-")
         self.ledger, pub_path = build(self.tmp)
         self.pub = L.load_pub(pub_path)
+        self.priv = L.load_priv(os.path.join(self.tmp, "src", "keys", "key.priv.pem"))
         self.pristine = blocks_of(self.ledger)
 
     def tearDown(self):
@@ -127,19 +129,35 @@ class AllBlocksVerifiedTests(unittest.TestCase):
         self.assertFalse(verdict["ok"], "the final block's timestamp is not bound")
 
     # ---- the invariant ------------------------------------------------------------------
-    def test_reasons_imply_not_ok(self):
-        """Whatever produces a reason must also fail the verdict."""
+    def mutate_signed(self, index: int, field: str, value) -> dict:
+        """Change one field and re-sign the block and every later link in the chain."""
+        blocks = json.loads(json.dumps(self.pristine))
+        blocks[index][field] = value
+        for i in range(index, len(blocks)):
+            if i > index:
+                blocks[i]["prev_hash"] = blocks[i - 1]["block_hash"]
+            blk = blocks[i]
+            claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+            canonical = L._canonical_bytes(claim)
+            sig = D.sign(self.priv, "block", canonical)
+            blk["sig"] = sig.hex()
+            blk["block_hash"] = L._sha512_hex(bytes.fromhex(claim["prev_hash"]) + canonical + sig)
+        write_blocks(self.ledger, blocks)
+        return L.verify(self.ledger, self.pub)
+
+    def test_semantic_mutations_with_valid_signatures_still_fail(self):
+        """Targeted semantic guards refuse a re-signed ledger; the reasons must be non-empty."""
         cases = [
-            (len(self.pristine) - 1, "host", "attacker"),
             (0, "gate_rc", 7),
-            (len(self.pristine) - 2, "verdict", "PASS"),
-            (5, "model_id", "swapped"),
+            (1, "residual_risk", 2.0),
+            (2, "artifact_path", "../escape.txt"),
+            (len(self.pristine) - 1, "stage", "bogus"),
+            (len(self.pristine) - 1, "transcript_sha256", "0" * 64),
         ]
         for index, field, value in cases:
-            verdict = self.mutate(index, field, value)
-            if verdict["reasons"]:
-                self.assertFalse(verdict["ok"],
-                                 f"index {index} field {field}: reasons were reported but ok is True")
+            verdict = self.mutate_signed(index, field, value)
+            self.assertFalse(verdict["ok"], f"index {index} field {field}: ok with a valid signature")
+            self.assertTrue(verdict["reasons"], f"index {index} field {field}: no reason reported")
         write_blocks(self.ledger, self.pristine)
 
     def test_truncated_stage_sequence_is_rejected(self):

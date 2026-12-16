@@ -79,16 +79,17 @@ class ContentTests(unittest.TestCase):
         self.assertLess(text.index("# cmd:"), text.index("body"))
 
     def test_a_string_command_is_accepted(self) -> None:
-        r = G.run_gate("%s -c \"print('ok')\"" % sys.executable, tmp_log())
+        r = G.run_gate('"%s" -c "print(\'ok\')"' % sys.executable, tmp_log())
         self.assertEqual(r["rc"], 0)
 
     def test_a_string_command_is_not_silently_skipped(self) -> None:
         """shlex eats the quotes of a -c body; a mis-split argv exits 0 having run nothing."""
-        cmd = '%s -c "print(\'shell-ok\')"' % sys.executable
+        cmd = '"%s" -c "print(\'shell-ok\')"' % sys.executable
         log = tmp_log()
         r = G.run_gate(cmd, log)
         self.assertFalse(r["quiet"], "a string command that prints must not be recorded as silent")
         self.assertIn("shell-ok", open(log, encoding="utf-8").read())
+        self.assertEqual(r["rc"], 0)
 
     def test_the_working_directory_is_honoured(self) -> None:
         d = tempfile.mkdtemp()
@@ -128,7 +129,7 @@ class CliTests(unittest.TestCase):
 class SecurityTests(unittest.TestCase):
     def test_shell_metacharacters_are_not_interpreted(self) -> None:
         marker = os.path.join(tempfile.mkdtemp(), "injected.txt")
-        cmd = '%s -c "print(\'safe\')" & echo INJECTED > "%s"' % (sys.executable, marker)
+        cmd = '"%s" -c "print(\'safe\')" & echo INJECTED > "%s"' % (sys.executable, marker)
         G.run_gate(cmd, tmp_log())
         self.assertFalse(os.path.exists(marker), "a shell metacharacter created a file")
 
@@ -146,6 +147,13 @@ class SecurityTests(unittest.TestCase):
 
     def test_output_is_capped(self) -> None:
         code = "print('x' * %d)" % (G.MAX_OUTPUT_BYTES + 100)
+        r = G.run_gate([sys.executable, "-c", code], tmp_log())
+        self.assertLessEqual(r["bytes"], G.MAX_OUTPUT_BYTES + 4096)
+        self.assertIn("[output truncated", open(r["log_path"], encoding="utf-8").read())
+
+    def test_combined_stdout_and_stderr_share_one_cap(self) -> None:
+        code = ("import sys; sys.stdout.write('o' * %d); sys.stderr.write('e' * %d)"
+                % (G.MAX_OUTPUT_BYTES, G.MAX_OUTPUT_BYTES))
         r = G.run_gate([sys.executable, "-c", code], tmp_log())
         self.assertLessEqual(r["bytes"], G.MAX_OUTPUT_BYTES + 4096)
         self.assertIn("[output truncated", open(r["log_path"], encoding="utf-8").read())

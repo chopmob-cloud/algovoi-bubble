@@ -206,6 +206,13 @@ MUTANTS = [
         "    real_tree = os.path.realpath(work_tree.rstrip(os.sep))\n    prefix = real_tree + os.sep\n    # key inside tree?\n    if False:",
         ["tests/test_custody.py"],
     ),
+    (
+        "P28-gate-combined-output-cap",
+        "gate_run.py",
+        "    combined = stdout + stderr\n    truncated = len(combined) > MAX_OUTPUT_BYTES\n    body = combined[:MAX_OUTPUT_BYTES].decode(\"utf-8\", \"replace\")",
+        "    truncated = len(stdout) > MAX_OUTPUT_BYTES or len(stderr) > MAX_OUTPUT_BYTES\n    body = (stdout[:MAX_OUTPUT_BYTES] + stderr[:MAX_OUTPUT_BYTES]).decode(\"utf-8\", \"replace\")",
+        ["tests/test_gate_run.py"],
+    ),
 ]
 
 

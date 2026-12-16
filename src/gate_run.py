@@ -75,8 +75,9 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
         err_f.seek(0)
         stdout = out_f.read(MAX_OUTPUT_BYTES + 1)
         stderr = err_f.read(MAX_OUTPUT_BYTES + 1)
-    truncated = len(stdout) > MAX_OUTPUT_BYTES or len(stderr) > MAX_OUTPUT_BYTES
-    body = (stdout[:MAX_OUTPUT_BYTES] + stderr[:MAX_OUTPUT_BYTES]).decode("utf-8", "replace")
+    combined = stdout + stderr
+    truncated = len(combined) > MAX_OUTPUT_BYTES
+    body = combined[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")
     if truncated:
         body += "\n[output truncated at %d bytes]\n" % MAX_OUTPUT_BYTES
     ended = _now()
