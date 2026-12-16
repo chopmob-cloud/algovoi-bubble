@@ -5,9 +5,9 @@ The dot239 seal refuses an empty (or missing) gate log at the add_stage boundary
 ("Refuse at the boundary rather than rely on the reader to notice"), so an empty
 transcript can never be recorded as a passed stage. The shipped 2026-12-01 pack's
 block 4 (security) carries the sha256 of the empty string — the evidence that this
-boundary matters. verify() compares gate-log hashes and would otherwise accept an
-empty file (it hashes to a known value, e3b0c442...); the seal-time refusal is what
-prevents that. A null gate_log_path (no log recorded at all) is unchanged behaviour.
+boundary matters. verify() also refuses an empty gate log at verification time, so
+both the writer and the reader guard the boundary. A null gate_log_path (no log
+recorded at all) is unchanged behaviour.
 """
 
 import os

@@ -178,6 +178,20 @@ MUTANTS = [
         "    if False:\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
         ["tests/test_seal.py"],
     ),
+    (
+        "P24-seal-stored-path-type",
+        "sats_seal.py",
+        "    if not isinstance(stored, str):\n        return None",
+        "    if stored is None:\n        return None",
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P25-pack-symlink-directory-walk",
+        "pack_verify.py",
+        "            if os.path.islink(full):\n                dirs.remove(d)\n                yield os.path.relpath(full, pack).replace(\"\\\\\", \"/\"), full",
+        "            if False:\n                pass",
+        ["tests/test_pack_verify.py"],
+    ),
 ]
 
 

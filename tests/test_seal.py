@@ -318,6 +318,26 @@ class HardeningTests(SealBase):
                 residual_risk=0.001,
             )
 
+    def test_verify_refuses_wrong_typed_block_fields_without_crashing(self) -> None:
+        self._resign_last(artifact_path=123)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        r = None
+        self._resign_last(stage=["not", "a", "string"])
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertIsNone(L._resolve_path(123, self.ledger))  # type: ignore[arg-type]
+        self.assertIsNone(L._resolve_path(["x"], self.ledger))  # type: ignore[arg-type]
+
+    def test_add_reproduction_refuses_non_object_ledger_line(self) -> None:
+        led = os.path.join(self.dir, "scalar-ledger.jsonl")
+        with open(led, "w", encoding="utf-8") as fh:
+            fh.write("5\n")
+        with self.assertRaises(L.SealError):
+            L.add_reproduction(led, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256="a" * 64,
+                               transcript_path=self.ledger)
+
     def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:
         log = os.path.join(self.dir, "t.log")
         with open(log, "w", encoding="utf-8") as fh:

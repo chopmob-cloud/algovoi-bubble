@@ -144,7 +144,7 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
     Resolve a stored path (relative or absolute) to an absolute path.
     If the resolved path escapes the ledger root, return None to indicate failure.
     """
-    if stored is None:
+    if not isinstance(stored, str):
         return None
     root = _ledger_root(ledger_path)
     if os.path.isabs(stored):
@@ -416,9 +416,20 @@ def add_reproduction(
     if not os.path.exists(ledger_path):
         raise ValueError("Ledger does not exist; cannot add reproduction without stage blocks")
 
-    # Read all blocks
+    # Read all blocks with the strict canonical parser, as verify() does.
+    blocks = []
     with open(ledger_path, "r", encoding="utf-8") as f:
-        blocks = [json.loads(line) for line in f if line.strip()]
+        for line_no, raw in enumerate(f, start=1):
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                blk = C.loads(raw)
+            except C.CanonError as exc:
+                raise SealError(f"non-canonical ledger line at line {line_no}: {exc}") from exc
+            if not isinstance(blk, dict):
+                raise SealError(f"ledger block at line {line_no} is not a JSON object")
+            blocks.append(blk)
 
     # Find the stage block (first occurrence)
     subject_block_hash: Optional[str] = None
@@ -432,6 +443,8 @@ def add_reproduction(
 
     # Determine previous hash (last block in ledger)
     prev_hash = _load_last_block_hash(ledger_path)
+    if not isinstance(prev_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", prev_hash):
+        raise SealError("previous block_hash must be 128 lowercase hex characters")
 
     # Determine index (next line number)
     index = len(blocks)
@@ -668,11 +681,16 @@ def verify(
                     block_ok = False
                     block_reasons.append(f"gate_log_sha256 should be null when path is null at index {idx}")
 
-            # Record stage order and data
+            # Record stage order and data; stage must be a known string before it is a dict key.
             stage_name = blk.get("stage")
-            stage_order_seen.append(stage_name)
-            stage_blocks[stage_name] = blk
-            stage_hosts[stage_name] = blk.get("host", "")
+            if not isinstance(stage_name, str) or stage_name not in REQUIRED_STAGES:
+                block_ok = False
+                block_reasons.append(f"invalid stage {stage_name!r} at index {idx}")
+                stage_order_seen.append("")
+            else:
+                stage_order_seen.append(stage_name)
+                stage_blocks[stage_name] = blk
+                stage_hosts[stage_name] = blk.get("host", "")
             residual = blk.get("residual_risk")
             if not _is_probability(residual):
                 block_ok = False

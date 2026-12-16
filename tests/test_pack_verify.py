@@ -467,6 +467,24 @@ class PathTraversalTests(unittest.TestCase):
         self.assertIn("LEDGER_INVALID", codes(f))
 
 
+    def test_symlink_directory_in_the_pack_is_an_extra_file(self) -> None:
+        if os.name != "posix":
+            self.skipTest("symlink test runs on POSIX")
+        tmp = tempfile.mkdtemp()
+        pack = make_pack(tmp)
+        outside_dir = os.path.join(tmp, "outside-dir")
+        os.makedirs(outside_dir, exist_ok=True)
+        with open(os.path.join(outside_dir, "secret.txt"), "w", encoding="utf-8") as fh:
+            fh.write("outside\n")
+        try:
+            os.symlink(outside_dir, os.path.join(pack, "linked-dir"))
+        except OSError as exc:
+            self.skipTest("symlink unavailable: %s" % exc)
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("EXTRA_FILE", codes(r["findings"]))
+        self.assertIn("linked-dir", [f["file"] for f in r["findings"]])
+
     def test_symlink_artifact_escaping_the_pack_is_refused(self) -> None:
         if os.name != "posix":
             self.skipTest("symlink test runs on POSIX")

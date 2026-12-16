@@ -46,7 +46,12 @@ def _finding(code: str, file: str, detail: str) -> dict:
 
 
 def _walk(pack: str):
-    for dirpath, _dirs, names in os.walk(pack):
+    for dirpath, dirs, names in os.walk(pack):
+        for d in list(dirs):
+            full = os.path.join(dirpath, d)
+            if os.path.islink(full):
+                dirs.remove(d)
+                yield os.path.relpath(full, pack).replace("\\", "/"), full
         for name in names:
             full = os.path.join(dirpath, name)
             yield os.path.relpath(full, pack).replace("\\", "/"), full
