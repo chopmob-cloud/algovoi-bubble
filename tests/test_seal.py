@@ -1,0 +1,320 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Acceptance gate for sats_seal.py - the signed evidence ledger that secures the
+whole SATS pipeline (plan -> build -> test -> validate -> security -> hack -> bench).
+
+The property under test: no artifact, verdict or stage can be altered, dropped,
+reordered or self-certified without the mathematical acceptance predicate failing.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+import sats_seal as L
+
+STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
+
+
+class SealBase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.dir = tempfile.mkdtemp(prefix="seal-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.priv_path, self.pub_path = L.write_keypair(os.path.join(self.dir, "keys"))
+        self.priv = L.load_priv(self.priv_path)
+        self.pub = L.load_pub(self.pub_path)
+        self.ledger = os.path.join(self.dir, "ledger.jsonl")
+        self.artifacts = {}
+        for st in STAGES:
+            p = os.path.join(self.dir, f"{st}.txt")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(f"artifact for {st}\n")
+            self.artifacts[st] = p
+        self.blocks = []
+        for st in STAGES:
+            self.blocks.append(
+                L.add_stage(
+                    self.ledger,
+                    self.priv,
+                    stage=st,
+                    artifact_path=self.artifacts[st],
+                    gate_cmd=f"gate-{st}",
+                    gate_rc=0,
+                    gate_log_path=None,
+                    model_id="gpt-oss:120b",
+                    host="cg66",
+                    residual_risk=0.001,
+                )
+            )
+
+    def lines(self) -> list[dict]:
+        with open(self.ledger, encoding="utf-8") as fh:
+            return [json.loads(ln) for ln in fh if ln.strip()]
+
+    def rewrite(self, blocks: list[dict]) -> None:
+        with open(self.ledger, "w", encoding="utf-8") as fh:
+            for b in blocks:
+                fh.write(json.dumps(b, sort_keys=True) + "\n")
+
+
+class SealTests(SealBase):
+    def test_valid_ledger_passes(self) -> None:
+        r = L.verify(self.ledger, self.pub)
+        self.assertTrue(r["ok"], r["reasons"])
+        self.assertEqual(len(r["checks"]), len(STAGES))
+        self.assertLessEqual(r["risk"], 0.05)
+
+    def test_tampered_artifact_fails(self) -> None:
+        with open(self.artifacts["security"], "a", encoding="utf-8") as fh:
+            fh.write("injected\n")
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("artifact" in x.lower() for x in r["reasons"]))
+
+    def test_tampered_claim_fails(self) -> None:
+        blocks = self.lines()
+        blocks[2]["gate_rc"] = 0
+        blocks[2]["stage"] = "validate"
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_dropped_stage_fails(self) -> None:
+        blocks = self.lines()
+        del blocks[3]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_reordered_stages_fail(self) -> None:
+        blocks = self.lines()
+        blocks[1], blocks[2] = blocks[2], blocks[1]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_wrong_key_fails(self) -> None:
+        other = os.path.join(self.dir, "other")
+        L.write_keypair(other)
+        r = L.verify(self.ledger, L.load_pub(os.path.join(other, "key.pub.pem")))
+        self.assertFalse(r["ok"])
+
+    def test_failed_gate_fails(self) -> None:
+        ledger2 = os.path.join(self.dir, "ledger2.jsonl")
+        for i, st in enumerate(STAGES):
+            L.add_stage(
+                ledger2,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=(1 if st == "hack" else 0),
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger2, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("gate" in x.lower() for x in r["reasons"]))
+
+    def test_risk_over_threshold_fails(self) -> None:
+        ledger3 = os.path.join(self.dir, "ledger3.jsonl")
+        for st in STAGES:
+            L.add_stage(
+                ledger3,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.5,
+            )
+        r = L.verify(ledger3, self.pub, tau=0.05)
+        self.assertFalse(r["ok"])
+        self.assertGreater(r["risk"], 0.05)
+
+    def test_gate_log_tamper_fails(self) -> None:
+        log = os.path.join(self.dir, "hack.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("ATTACK 1 transcript: BLOCKED (DecodeError)\nSUMMARY: 8/8 blocked\n")
+        ledger5 = os.path.join(self.dir, "ledger5.jsonl")
+        for st in STAGES:
+            L.add_stage(
+                ledger5,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=(log if st == "hack" else None),
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger5, self.pub)
+        self.assertTrue(r["ok"], r["reasons"])
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write("SUMMARY: 0/8 blocked\n")
+        r = L.verify(ledger5, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_incomplete_pipeline_fails(self) -> None:
+        ledger4 = os.path.join(self.dir, "ledger4.jsonl")
+        for st in STAGES[:4]:
+            L.add_stage(
+                ledger4,
+                self.priv,
+                stage=st,
+                artifact_path=self.artifacts[st],
+                gate_cmd=f"gate-{st}",
+                gate_rc=0,
+                gate_log_path=None,
+                model_id="gpt-oss:120b",
+                host="cg66",
+                residual_risk=0.001,
+            )
+        r = L.verify(ledger4, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_non_canonical_line_refused_cleanly(self) -> None:
+        # A non-canonical ledger line (here a duplicate key) must be refused with a
+        # clean ok=False result naming the line, not crash verify() with an internal
+        # UnboundLocalError surfaced as "Failed to read ledger".
+        bad = os.path.join(self.dir, "bad.jsonl")
+        with open(bad, "w", encoding="utf-8") as fh:
+            fh.write('{"a": 1, "a": 2}\n')
+        r = L.verify(bad, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("non-canonical" in x.lower() for x in r["reasons"]))
+
+    def test_stage_block_missing_subject_sha256_refused_cleanly(self) -> None:
+        # A stage block lacking subject_sha256 must be refused cleanly, not crash
+        # verify() with KeyError: the artifact-hash comparison read the key
+        # directly inside a try that catches only SealError.
+        blocks = self.lines()
+        del blocks[0]["subject_sha256"]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_non_canonical_signature_hex_refused(self) -> None:
+        # The signature hex must be canonical lowercase: bytes.fromhex is
+        # case-insensitive and sig is excluded from the signed claim, so an
+        # uppercase hex digit would otherwise verify unchanged and leave the
+        # ledger byte-malleable in sig without detection.
+        blocks = self.lines()
+        sig = blocks[0]["sig"]
+        j = next(i for i, c in enumerate(sig) if c in "abcdef")
+        blocks[0]["sig"] = sig[:j] + sig[j].upper() + sig[j + 1:]
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+
+    def test_blank_line_does_not_desync_block_index(self) -> None:
+        # add_stage must index by block count, not raw line count: a blank
+        # line otherwise inflates the stage index and collides with the
+        # reproduction index (which counts parsed blocks).
+        led = os.path.join(self.dir, "blank.jsonl")
+        art = os.path.join(self.dir, "a.txt"); open(art, "w").write("x")
+        gl = os.path.join(self.dir, "g.log"); open(gl, "w").write("ok\n")
+        L.add_stage(led, self.priv, stage="plan", artifact_path=art, gate_cmd="g",
+                    gate_rc=0, gate_log_path=gl, model_id="m", host="h", residual_risk=0.001)
+        with open(led, "a") as f:
+            f.write("\n")
+        L.add_stage(led, self.priv, stage="build", artifact_path=art, gate_cmd="g",
+                    gate_rc=0, gate_log_path=gl, model_id="m", host="h", residual_risk=0.001)
+        blocks = [json.loads(x) for x in open(led) if x.strip()]
+        self.assertEqual([b["index"] for b in blocks], [0, 1])
+
+
+class HardeningTests(SealBase):
+    def _resign_last(self, **changes):
+        blocks = self.lines()
+        b = blocks[-1]
+        b.update(changes)
+        claim = {k: v for k, v in b.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        sig = L.D.sign(self.priv, "block", canonical)
+        b["sig"] = sig.hex()
+        b["block_hash"] = L._sha512_hex(bytes.fromhex(b["prev_hash"]) + canonical + sig)
+        self.rewrite(blocks)
+
+    def test_add_stage_rejects_out_of_range_residual_risk(self) -> None:
+        for bad in (-0.1, 1.1, float("nan"), float("inf"), "0.5", True):
+            with self.subTest(bad=bad):
+                with self.assertRaises(L.SealError):
+                    L.add_stage(
+                        os.path.join(self.dir, "bad-risk.jsonl"), self.priv, stage="plan",
+                        artifact_path=self.artifacts["plan"], gate_cmd="g", gate_rc=0,
+                        gate_log_path=None, model_id="m", host="h", residual_risk=bad,
+                    )
+
+    def test_verify_rejects_signed_out_of_range_residual_risk(self) -> None:
+        self._resign_last(residual_risk=-1.0)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid residual_risk" in x for x in r["reasons"]))
+
+    def test_verify_rejects_signed_string_residual_risk(self) -> None:
+        self._resign_last(residual_risk="-inf")
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid residual_risk" in x for x in r["reasons"]))
+
+    def test_verify_rejects_bad_tau(self) -> None:
+        for bad in (-0.1, 1.1, float("nan"), "0.05", True):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    L.verify(self.ledger, self.pub, tau=bad)
+
+    def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:
+        log = os.path.join(self.dir, "t.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("evidence\n")
+        with self.assertRaises(ValueError):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256="a" * 64)
+        with self.assertRaises(ValueError):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256="ab",
+                               transcript_path=log)
+        with self.assertRaises(ValueError):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256="A" * 64,
+                               transcript_path=log)
+
+    def test_verify_refuses_a_signed_reproduction_with_no_transcript_path(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "repro.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("reproduced\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                           verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        self._resign_last(transcript_path=None)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("transcript_path missing" in x for x in r["reasons"]))
+
+    def test_duplicate_reproduction_host_is_not_independent(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "dup.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("reproduced\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        for _ in range(2):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                               verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("stage 'plan' has 1 independent" in x for x in r["reasons"]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: Apache-2.0
+from __future__ import annotations
+
+import os
+from typing import List, Dict, Any
+
+import sats_seal as S
+
+
+class LedgerKeyError(ValueError):
+    """Raised when the ledger file cannot be read, is empty, or is unparsable."""
+    pass
+
+
+def _check_ledger(path: str) -> None:
+    """Validate that the ledger file exists, is readable and not empty."""
+    if not os.path.isfile(path):
+        raise LedgerKeyError(f"ledger not found: {path}")
+    try:
+        size = os.path.getsize(path)
+    except OSError as exc:
+        raise LedgerKeyError(f"cannot access ledger {path}: {exc}") from exc
+    if size == 0:
+        raise LedgerKeyError(f"ledger is empty: {path}")
+
+
+def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
+    """
+    Resolve which public key (if any) verifies the whole ledger.
+
+    Returns a dict with keys:
+        - "key": path to the verifying key or None
+        - "verified": bool indicating success
+        - "tried": list of candidate paths that were attempted (in order)
+        - "reason": human‑readable explanation
+    """
+    # Validate ledger first – any problem is a hard error.
+    _check_ledger(ledger_path)
+
+    tried: List[str] = []
+
+    if not candidates:
+        return {
+            "key": None,
+            "verified": False,
+            "tried": tried,
+            "reason": "no candidates were given",
+        }
+
+    for cand in candidates:
+        tried.append(cand)
+        try:
+            pub = S.load_pub(cand)
+        except Exception as exc:
+            # Loading a key that cannot be read is treated as a candidate failure,
+            # not a ledger error – continue to the next candidate.
+            continue
+
+        try:
+            result = S.verify(ledger_path, pub)
+        except Exception as exc:
+            # Any exception raised by the verification routine means the ledger
+            # itself is malformed/unparsable.
+            raise LedgerKeyError(f"ledger verification failed for {ledger_path}: {exc}") from exc
+
+        if isinstance(result, dict) and result.get("ok"):
+            return {
+                "key": cand,
+                "verified": True,
+                "tried": tried,
+                "reason": f"verified under {os.path.basename(cand)}",
+            }
+
+    # No candidate succeeded.
+    return {
+        "key": None,
+        "verified": False,
+        "tried": tried,
+        "reason": "no candidate key verifies this ledger",
+    }
+
+
+def describe(ledger_path: str, candidates: List[str]) -> str:
+    """
+    Produce a one‑line description of the verification result.
+
+    Example output:
+        "verified under key.pub.pem (candidate 2 of 3)"
+        "not verified: no candidates were given"
+    """
+    result = resolve(ledger_path, candidates)
+
+    if result["verified"]:
+        # Find the candidate index (1‑based) for nicer wording.
+        try:
+            idx = result["tried"].index(result["key"]) + 1
+        except ValueError:
+            idx = None
+        base = os.path.basename(result["key"])
+        if idx is not None and len(candidates) > 1:
+            return f"verified under {base} (candidate {idx} of {len(candidates)})"
+        return f"verified under {base}"
+    else:
+        return f"not verified: {result['reason']}"

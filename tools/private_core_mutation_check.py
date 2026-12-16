@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Mutation battery for the private operational core hardening guards.
+
+Each mutant disables one security guard and the named tests must fail. A survived mutant means the
+guard is not covered by the candidate tests and the gate fails.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+MUTANTS = [
+    (
+        "P01-residual-risk-add-guard",
+        "sats_seal.py",
+        '    if not _is_probability(residual_risk):\n        raise SealError("residual_risk must be a finite number in [0, 1]")',
+        '    if False:\n        raise SealError("residual_risk must be a finite number in [0, 1]")',
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P02-residual-risk-verify-guard",
+        "sats_seal.py",
+        '            if not _is_probability(residual):\n                block_ok = False\n                block_reasons.append(f"invalid residual_risk at index {idx}: must be in [0, 1]")\n            else:\n                residuals.append(float(residual))',
+        '            if False:\n                block_ok = False\n                block_reasons.append(f"invalid residual_risk at index {idx}: must be in [0, 1]")\n            else:\n                try:\n                    residuals.append(float(residual))\n                except Exception:\n                    pass',
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P03-reproduction-transcript-required-at-add",
+        "sats_seal.py",
+        '    if transcript_path is None:\n        raise ValueError("transcript_path is required for a reproduction block")',
+        '    if False:\n        raise ValueError("transcript_path is required for a reproduction block")',
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P04-duplicate-repro-host-count",
+        "sats_seal.py",
+        "                if repro_host != orig_host and repro_host not in repro_hosts[repro_stage]:",
+        "                if repro_host != orig_host:",
+        ["tests/test_repro.py", "tests/test_seal.py"],
+    ),
+    (
+        "P05-repro-transcript-path-verify",
+        "sats_seal.py",
+        '            if transcript_path_stored is None:\n                block_ok = False\n                block_reasons.append(\n                    f"transcript_path missing in reproduction at index {idx}"\n                )\n            else:',
+        '            if False:\n                block_ok = False\n                block_reasons.append(\n                    f"transcript_path missing in reproduction at index {idx}"\n                )\n            else:',
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P06-pack-trust-anchor",
+        "pack_verify.py",
+        '    elif not isinstance(trusted_key, str) or not trusted_key:\n        findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",\n                                 "caller must supply a trusted operator public key to verify the manifest"))',
+        '    elif False:\n        findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",\n                                 "caller must supply a trusted operator public key to verify the manifest"))',
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P07-pack-safe-join-realpath",
+        "pack_verify.py",
+        "    root_n = os.path.normcase(root)\n    real_n = os.path.normcase(real)\n    if not (real_n == root_n or real_n.startswith(root_n + os.sep)):\n        return None",
+        "    root_n = os.path.normcase(root)\n    real_n = os.path.normcase(real)\n    if False:\n        return None",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P08-epoch-prune-auth",
+        "epoch_store.py",
+        "        for era in eras_to_prune:\n            self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            pass",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P09-epoch-vault-key-length",
+        "epoch_store.py",
+        '    if not isinstance(vault_key, (bytes, bytearray)) or len(vault_key) != 32:\n        raise StoreError("vault_key must be exactly 32 bytes")',
+        '    if False:\n        raise StoreError("vault_key must be exactly 32 bytes")',
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P10-bubble-life-epoch-bound",
+        "bubble_life.py",
+        '    if epoch > MAX_EPOCH:\n        raise LifeError("epoch exceeds the supported maximum")\n    if epoch == 1:\n        return seed',
+        '    if False:\n        raise LifeError("epoch exceeds the supported maximum")\n    if epoch == 1:\n        return seed',
+        ["tests/test_bubble_life.py"],
+    ),
+    (
+        "P11-exposure-bool-era",
+        "exposure.py",
+        '        if not isinstance(e.era, int) or isinstance(e.era, bool):\n            raise ExposureError(f"Era identifier must be int, got {type(e.era)}")',
+        '        if not isinstance(e.era, int):\n            raise ExposureError(f"Era identifier must be int, got {type(e.era)}")',
+        ["tests/test_exposure.py"],
+    ),
+    (
+        "P12-gate-output-cap",
+        "gate_run.py",
+        '    if truncated:\n        body += "\\n[output truncated at %d bytes]\\n" % MAX_OUTPUT_BYTES',
+        "    if False:\n        body += \"\\n[output truncated at %d bytes]\\n\" % MAX_OUTPUT_BYTES",
+        ["tests/test_gate_run.py"],
+    ),
+]
+
+
+def main() -> int:
+    work = Path(tempfile.mkdtemp(prefix="private-core-mutants-"))
+    try:
+        shutil.copytree(ROOT / "src", work / "src")
+        shutil.copytree(ROOT / "tests", work / "tests")
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(work / "src")
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        killed = 0
+        survived = []
+        unproven = []
+        for name, rel, old, new, tests in MUTANTS:
+            target = work / "src" / rel
+            original = target.read_text(encoding="utf-8")
+            if old not in original:
+                unproven.append((name, "anchor not found"))
+                print("%-40s UNPROVEN anchor not found" % name)
+                continue
+            try:
+                target.write_text(original.replace(old, new, 1), encoding="utf-8")
+                proc = subprocess.run(
+                    [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests],
+                    cwd=str(work), env=env, capture_output=True, text=True, timeout=180,
+                )
+            except subprocess.TimeoutExpired:
+                unproven.append((name, "timeout"))
+                print("%-40s UNPROVEN timeout" % name)
+                continue
+            finally:
+                target.write_text(original, encoding="utf-8")
+            if proc.returncode != 0:
+                killed += 1
+                print("%-40s KILLED" % name)
+            else:
+                survived.append(name)
+                print("%-40s SURVIVED" % name)
+        print("mutants=%d killed=%d survived=%d unproven=%d"
+              % (len(MUTANTS), killed, len(survived), len(unproven)))
+        return 0 if killed + len(survived) + len(unproven) == len(MUTANTS) and not survived and not unproven else 1
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
