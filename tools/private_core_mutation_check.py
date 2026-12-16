@@ -69,7 +69,7 @@ MUTANTS = [
     (
         "P08-epoch-prune-auth",
         "epoch_store.py",
-        "        for era in eras_to_prune:\n            self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            if era in self._pending:\n                path = self._era_path(era)\n                if os.path.exists(path) and not self._era_file_is_zeroed(path):\n                    self._read_era_key(era, vault_key)\n            else:\n                self.get(era, vault_key=vault_key)",
         "        for era in eras_to_prune:\n            pass",
         ["tests/test_epoch_store.py"],
     ),
@@ -269,6 +269,20 @@ MUTANTS = [
         "        \"bytes_signed\": len(manifest_bytes),",
         ["tests/test_bubble_sign.py"],
     ),
+    (
+        "P37-pack-furniture-containment",
+        "pack_verify.py",
+        "    manifest_path = _furniture_path(pack, \"manifest.json\")\n    if manifest_path is None:",
+        "    manifest_path = os.path.join(pack, \"manifest.json\")\n    if manifest_path is None:",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P38-epoch-upper-bound",
+        "epoch_store.py",
+        "        if era >= (1 << 64):\n            raise StoreError(\"era must fit in an unsigned 64-bit integer\")",
+        "        if False:\n            raise StoreError(\"era must fit in an unsigned 64-bit integer\")",
+        ["tests/test_epoch_store.py"],
+    ),
 ]
 
 
@@ -285,7 +299,12 @@ def main() -> int:
         unproven = []
         for name, rel, old, new, tests in MUTANTS:
             target = work / "src" / rel
-            original = target.read_text(encoding="utf-8")
+            try:
+                original = target.read_text(encoding="utf-8")
+            except FileNotFoundError:
+                unproven.append((name, "target file absent"))
+                print("%-40s UNPROVEN target file absent" % name)
+                continue
             if old not in original:
                 unproven.append((name, "anchor not found"))
                 print("%-40s UNPROVEN anchor not found" % name)

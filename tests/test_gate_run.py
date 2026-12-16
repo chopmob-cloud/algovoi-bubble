@@ -133,6 +133,13 @@ class SecurityTests(unittest.TestCase):
         G.run_gate(cmd, tmp_log())
         self.assertFalse(os.path.exists(marker), "a shell metacharacter created a file")
 
+    def test_empty_command_is_recorded_not_raised(self) -> None:
+        log = tmp_log()
+        r = G.run_gate("   ", log)
+        self.assertEqual(r["rc"], 127)
+        self.assertTrue(os.path.isfile(log))
+        self.assertIn("# rc: 127", open(log, encoding="utf-8").read())
+
     def test_unmatched_apostrophe_is_recorded_not_raised(self) -> None:
         log = tmp_log()
         r = G.run_gate("O'Brien", log)

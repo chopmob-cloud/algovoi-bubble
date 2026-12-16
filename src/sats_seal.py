@@ -183,7 +183,10 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
             return None
         # stored uses forward slashes; convert to OS path before joining
         abs_path = os.path.abspath(os.path.join(root, stored))
-    # Verify it stays within the root; realpath also defeats a symlink inside the root that points out.
+    # Verify it stays within the root at resolution time; realpath defeats a symlink inside
+    # the root that points out. Callers that must resist a concurrent local filesystem racer
+    # swapping a symlink between this check and open need descriptor-level confinement; the
+    # trust model here assumes the ledger directory is not being mutated mid-verification.
     if not (abs_path == root or abs_path.startswith(root + os.sep)):
         return None
     real_root = os.path.realpath(root)
@@ -223,10 +226,11 @@ def write_keypair(dirpath: str) -> Tuple[str, str]:
     priv_path = dir_path / "key.priv.pem"
     pub_path = dir_path / "key.pub.pem"
 
-    # The private key is created 0600 in the same call that writes it, so it is never readable by
-    # group or other even for an instant. Writing then chmod'ing leaves a window, and a default
-    # umask of 022 leaves the file world-readable for good — which is how the operator key ended up
-    # at 0644 in the first place.
+    # On POSIX the private key is created 0600 in the same call that writes it, so it is never
+    # readable by group or other even for an instant. Writing then chmod'ing leaves a window, and
+    # a default umask of 022 leaves the file world-readable for good — which is how the operator
+    # key ended up at 0644 in the first place. On Windows the mode argument and chmod only carry
+    # read-only semantics; ACL hardening is inherited from the operator's profile directory.
     # O_BINARY: on Windows the CRT defaults to text mode, so os.write turns every LF into
     # CRLF and a 178-byte shard lands as 179 bytes.
     fd = os.open(str(priv_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)

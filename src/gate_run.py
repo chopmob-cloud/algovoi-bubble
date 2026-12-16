@@ -91,8 +91,8 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
     try:
         argv = _split_command(cmd)
     except ValueError as exc:
-        if isinstance(cmd, str) and cmd.strip():
-            argv = [cmd]
+        if isinstance(cmd, str):
+            argv = []
             split_error = str(exc)
         else:
             raise
@@ -104,6 +104,8 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
         if split_error:
             err_f.write(f"could not split command: {split_error}\n".encode("utf-8", "replace"))
         try:
+            if not argv:
+                raise OSError(split_error or "empty command")
             popen_kwargs = {}
             if os.name == "nt":
                 popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)

@@ -70,15 +70,18 @@ class EpochStore:
             with open(self._index_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 self._destroyed = set(data.get("destroyed", []))
+                self._pending = set(data.get("pending", []))
         except FileNotFoundError:
             self._destroyed = set()
+            self._pending = set()
         except Exception as exc:
             raise StoreError("Failed to load index") from exc
 
     def _save_index(self) -> None:
         try:
             _atomic_write(self._index_path,
-                          json.dumps({"destroyed": sorted(self._destroyed)}).encode("utf-8"))
+                          json.dumps({"destroyed": sorted(self._destroyed),
+                                      "pending": sorted(self._pending)}).encode("utf-8"))
         except Exception as exc:
             raise StoreError("Failed to save index") from exc
 
@@ -91,6 +94,8 @@ class EpochStore:
     def _ensure_valid_era(self, era: int) -> None:
         if not isinstance(era, int) or isinstance(era, bool) or era <= 0:
             raise StoreError("era must be a positive integer")
+        if era >= (1 << 64):
+            raise StoreError("era must fit in an unsigned 64-bit integer")
 
     # --------------------------------------------------------------------- #
     # Public API
@@ -105,7 +110,7 @@ class EpochStore:
                 era = int(name)
             except ValueError:
                 continue
-            if era not in self._destroyed:
+            if era not in self._destroyed and era not in self._pending:
                 eras.append(era)
         return sorted(eras)
 
@@ -116,8 +121,8 @@ class EpochStore:
 
         if not isinstance(key, (bytes, bytearray)) or len(key) != 32:
             raise StoreError("key must be exactly 32 bytes")
-        if era in self._destroyed:
-            raise StoreError("cannot resurrect a destroyed era")
+        if era in self._destroyed or era in self._pending:
+            raise StoreError("cannot resurrect a destroyed or pending-destroy era")
         path = self._era_path(era)
         if os.path.exists(path):
             raise StoreError("era already stored")
@@ -148,10 +153,27 @@ class EpochStore:
 
         if era in self._destroyed:
             raise StoreError("era has been destroyed")
+        if era in self._pending:
+            raise StoreError("era destruction is pending")
         if current is not None:
             if era <= current - self.window:
                 raise StoreError("era outside retained window")
 
+        return self._read_era_key(era, vault_key)
+
+    def _era_file_is_zeroed(self, path: str) -> bool:
+        try:
+            with open(path, "rb") as f:
+                while True:
+                    chunk = f.read(1 << 20)
+                    if not chunk:
+                        return True
+                    if any(chunk):
+                        return False
+        except OSError:
+            return False
+
+    def _read_era_key(self, era: int, vault_key: bytes) -> bytes:
         path = self._era_path(era)
         if not os.path.exists(path):
             raise StoreError("unknown era")
@@ -189,25 +211,36 @@ class EpochStore:
         if threshold < 0:
             return []  # nothing to prune
 
-        eras_to_prune = [era for era in self.eras() if era <= threshold]
+        eras_to_prune = sorted(
+            {era for era in self.eras() if era <= threshold}
+            | {era for era in self._pending if era <= threshold}
+        )
         if not eras_to_prune:
             return []
         # Authenticate every candidate before deleting anything: a wrong vault key or a corrupt
         # era file must fail closed with all eras intact.
         for era in eras_to_prune:
-            self.get(era, vault_key=vault_key)
+            if era in self._pending:
+                path = self._era_path(era)
+                if os.path.exists(path) and not self._era_file_is_zeroed(path):
+                    self._read_era_key(era, vault_key)
+            else:
+                self.get(era, vault_key=vault_key)
 
         destroyed_now: List[int] = []
         for era in eras_to_prune:
             path = self._era_path(era)
-            # Persist the destruction record before touching the file, so a crash or a partial
-            # deletion failure cannot leave a deleted era unrecorded and open to resurrection.
-            self._destroyed.add(era)
-            try:
-                self._save_index()
-            except StoreError:
-                self._destroyed.discard(era)
-                raise
+            # Two-phase tombstone: persist a pending marker before touching the file so a
+            # crash cannot leave a deleted era unrecorded; only record destroyed after the
+            # zero-overwrite and removal succeed. A failed deletion stays pending: get/put
+            # refuse it and a later prune retries the physical destruction.
+            if era not in self._pending:
+                self._pending.add(era)
+                try:
+                    self._save_index()
+                except StoreError:
+                    self._pending.discard(era)
+                    raise
             try:
                 if os.path.exists(path):
                     size = os.path.getsize(path)
@@ -221,6 +254,14 @@ class EpochStore:
                 pass
             except Exception as exc:
                 raise StoreError("failed to delete era file") from exc
+            self._destroyed.add(era)
+            self._pending.discard(era)
+            try:
+                self._save_index()
+            except StoreError:
+                self._destroyed.discard(era)
+                self._pending.add(era)
+                raise
             destroyed_now.append(era)
 
         return sorted(destroyed_now)

@@ -60,6 +60,13 @@ class SealBase(unittest.TestCase):
 
 
 class SealTests(SealBase):
+    def test_malformed_json_line_is_reported_as_a_failure_not_raised(self) -> None:
+        with open(self.ledger, "w", encoding="utf-8") as fh:
+            fh.write('{"trunc":\n')
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("non-canonical" in x.lower() for x in r["reasons"]), r["reasons"])
+
     def test_valid_ledger_passes(self) -> None:
         r = L.verify(self.ledger, self.pub)
         self.assertTrue(r["ok"], r["reasons"])

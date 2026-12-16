@@ -7,10 +7,10 @@ accepted as evidence, a gate log whose recorded hash is of a different (or empty
 block that records a transcript but no hash to check it against, a manifest whose signature does not
 verify, and a ledger no shipped key can attribute.
 
-    verify(pack_dir, candidates=None) -> {"ok": bool, "findings": [{"code","file","detail"}],
+    verify(pack_dir, *, trusted_key=None, candidates=None) -> {"ok": bool, "findings": [{"code","file","detail"}],
                                           "key": str|None, "checked": int}
     check_blocks(pack_dir, blocks) -> [finding]
-    main(argv) -> int          # 0 clean, 1 findings; prints one line per finding with the file
+    main(argv) -> int          # 0 clean, 1 findings, 2 usage/not a directory; prints one line per finding
 
 Finding codes: MISSING_MANIFEST, MANIFEST_INVALID, HASH_MISMATCH, ARTIFACT_UNHASHED, EXTRA_FILE,
 EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_TRUST_ANCHOR, NO_KEY, LIMIT, LEDGER_INVALID.
@@ -484,6 +484,22 @@ class PathTraversalTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("EXTRA_FILE", codes(r["findings"]))
         self.assertIn("linked-dir", [f["file"] for f in r["findings"]])
+
+    def test_symlinked_furniture_escaping_the_pack_is_refused(self) -> None:
+        if os.name != "posix":
+            self.skipTest("symlink test runs on POSIX")
+        tmp = tempfile.mkdtemp()
+        pack = make_pack(tmp)
+        outside = os.path.join(tmp, "outside-manifest.json")
+        shutil.move(os.path.join(pack, "manifest.json"), outside)
+        try:
+            os.symlink(outside, os.path.join(pack, "manifest.json"))
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest("symlink unavailable: %s" % exc)
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("MANIFEST_INVALID", codes(r["findings"]))
+        self.assertTrue(any("escapes the pack" in f["detail"] for f in r["findings"]))
 
     def test_symlink_artifact_escaping_the_pack_is_refused(self) -> None:
         if os.name != "posix":

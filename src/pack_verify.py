@@ -33,6 +33,18 @@ def _safe_join(pack: str, rel: str):
     return real
 
 
+def _within_root(pack: str, path: str) -> bool:
+    root = os.path.normcase(os.path.realpath(pack))
+    real = os.path.normcase(os.path.realpath(path))
+    return real == root or real.startswith(root + os.sep)
+
+
+def _furniture_path(pack: str, name: str):
+    """Return the path of a pack furniture file, or None if it escapes the pack."""
+    full = os.path.join(pack, name)
+    return full if _within_root(pack, full) else None
+
+
 def _sha(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -134,7 +146,9 @@ def check_blocks(pack: str, blocks) -> list[dict]:
 
 def _read_ledger(pack: str):
     """Parse ledger.jsonl if present. Returns (blocks_or_None, findings)."""
-    ledger = os.path.join(pack, "ledger.jsonl")
+    ledger = _furniture_path(pack, "ledger.jsonl")
+    if ledger is None:
+        return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "ledger path escapes the pack")]
     if not os.path.isfile(ledger):
         return None, []
     if os.path.getsize(ledger) == 0:
@@ -160,7 +174,10 @@ def _read_ledger(pack: str):
 def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
     findings: list[dict] = []
     checked = 0
-    manifest_path = os.path.join(pack, "manifest.json")
+    manifest_path = _furniture_path(pack, "manifest.json")
+    if manifest_path is None:
+        return {"ok": False, "findings": [_finding("MANIFEST_INVALID", "manifest.json", "manifest path escapes the pack")],
+                "key": None, "checked": 0}
     if not os.path.isfile(manifest_path):
         return {"ok": False, "findings": [_finding("MISSING_MANIFEST", "manifest.json", "no manifest in the pack")],
                 "key": None, "checked": 0}
@@ -231,7 +248,15 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             continue
         findings.append(_finding("EXTRA_FILE", rel, "in the pack but not in the manifest or ledger"))
 
-    if not os.path.isfile(os.path.join(pack, "manifest.sig")):
+    for name in sorted(FURNITURE):
+        full = os.path.join(pack, name)
+        if os.path.lexists(full) and _furniture_path(pack, name) is None:
+            findings.append(_finding("EXTRA_FILE", name, "furniture path escapes the pack"))
+
+    sig_path = _furniture_path(pack, "manifest.sig")
+    if sig_path is None:
+        findings.append(_finding("SIGNATURE", "manifest.sig", "signature path escapes the pack"))
+    elif not os.path.isfile(sig_path):
         findings.append(_finding("SIGNATURE", "manifest.sig", "the pack is not signed"))
     elif not isinstance(trusted_key, str) or not trusted_key:
         findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",
@@ -249,8 +274,8 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             findings.append(_finding("SIGNATURE", "manifest.sig", "cannot verify: %s" % exc))
 
     key = None
-    ledger = os.path.join(pack, "ledger.jsonl")
-    if os.path.isfile(ledger) and blocks is not None:
+    ledger = _furniture_path(pack, "ledger.jsonl")
+    if ledger is not None and os.path.isfile(ledger) and blocks is not None:
         if candidates is None:
             candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
         try:
@@ -269,8 +294,8 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
 
 def _ledger_blocks(pack: str) -> int:
     """Lines a reader would count as ledger blocks — the number the pack claims to carry."""
-    ledger = os.path.join(pack, "ledger.jsonl")
-    if not os.path.isfile(ledger):
+    ledger = _furniture_path(pack, "ledger.jsonl")
+    if ledger is None or not os.path.isfile(ledger):
         return 0
     try:
         LIM.check_ledger_size(os.path.getsize(ledger))

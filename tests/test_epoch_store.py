@@ -113,6 +113,36 @@ class WindowTests(unittest.TestCase):
         with self.assertRaises(ES.StoreError):
             self.store.put(3, bytes(32), vault_key=VAULT)
 
+    def test_partial_destruction_stays_pending_and_retries_to_completion(self) -> None:
+        from unittest import mock
+        real_remove = os.remove
+        failed = [False]
+
+        def flaky(path):
+            if path.endswith(f"{2:012d}") and not failed[0]:
+                failed[0] = True
+                raise OSError("simulated deletion failure")
+            return real_remove(path)
+
+        with mock.patch("os.remove", side_effect=flaky):
+            with self.assertRaises(ES.StoreError):
+                self.store.prune(10, vault_key=VAULT)
+        reopened = ES.EpochStore(self.tmp, window=3)
+        with self.assertRaises(ES.StoreError):
+            reopened.get(2, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            reopened.put(2, bytes([2]) * 32, vault_key=VAULT)
+        destroyed = reopened.prune(10, vault_key=VAULT)
+        self.assertIn(2, destroyed)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
+        self.assertEqual(reopened.eras(), [8, 9, 10])
+
+    def test_out_of_range_era_is_a_store_error(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.put(1 << 64, KEY, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            self.store.get(1 << 64, vault_key=VAULT)
+
     def test_partial_deletion_failure_cannot_resurrect_an_era(self) -> None:
         from unittest import mock
         real_remove = os.remove
