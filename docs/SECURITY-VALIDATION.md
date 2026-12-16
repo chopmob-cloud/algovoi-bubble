@@ -30,13 +30,15 @@ Each mutation battery restored its mutated source byte-identically after the run
 
 ## Secret-scanning and supply-chain record (2026-12-16)
 
-Scans of `main` at `890bc6e` with `gitleaks` 8.24.3 and the shipped `.gitleaks.toml`:
+Scans of commit `3aa03ba937fe5df0ae5cde707156f962614f65d0` with `gitleaks` 8.24.3 and the `.gitleaks.toml` it ships (that is the security-change commit, parent of the commit adding this record; its tree does not contain this evidence file):
 
 | scan | scope | findings |
 |---|---|---|
 | working tree | `gitleaks detect --no-git --source . --config .gitleaks.toml` | 0 |
 | HEAD commit diff (what CI's gitleaks-action scans on a push) | `gitleaks detect --log-opts=-1 --config .gitleaks.toml` | 0 |
 | full history | `gitleaks detect --log-opts=--all --config .gitleaks.toml` | 5 |
+
+Raw outputs: [`evidence/gitleaks-scans-20261216.txt`](../evidence/gitleaks-scans-20261216.txt).
 
 The five historical hits were reviewed and are not credentials: four are demo era
 keys in `evidence/cleanroom-public-20261207.txt` (commit `f03a53c0f9`; redacted in
@@ -64,8 +66,9 @@ Supply chain:
   `actions/upload-artifact` v4.6.2 (`ea165f8d65b6e75b540449e92b4886f43607fa02`).
 - `.github/dependabot.yml` enables weekly Dependabot version updates for
   `github-actions` and `pip`.
-- Repository settings: Dependabot vulnerability alerts and automated security fixes
-  are enabled.
+- Repository settings (API readback in the evidence file): Dependabot vulnerability
+  alerts and automated security fixes are enabled, and secret-scanning alerts 1-16
+  are resolved as false positives.
 - Still open: `pyproject.toml` keeps unbounded dependency floors (`cryptography>=50`,
   `cbor2>=5`), CI installs without hashes, and the build backend (`setuptools>=77`)
   is a floor.

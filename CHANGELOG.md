@@ -12,9 +12,10 @@ All notable changes to this project are recorded here. The format follows
   `sats/`; `v0.2.0` and later are unaffected.
 - Secret scanning: the 16 upstream sample-key literals in the vendored
   `.gitleaks.toml` allowlist were rewritten as equivalent character-class regexes
-  and the 16 resulting GitHub secret-scanning alerts were resolved as false
-  positives; the README and `docs/SECURITY-VALIDATION.md` now disclose the scan
-  scope (working tree 0, HEAD 0, full history 5 reviewed non-secrets).
+  and the 16 pre-existing GitHub secret-scanning alerts (raised against the
+  original literals) were resolved as false positives; the README and
+  `docs/SECURITY-VALIDATION.md` now disclose the scan scope (working tree 0,
+  HEAD 0, full history 5 reviewed non-secrets).
 - Supply chain: every action in `.github/workflows/ci.yml` is pinned to a full
   commit SHA; `.github/dependabot.yml` adds weekly `github-actions` and `pip`
   version updates; Dependabot vulnerability alerts and automated security fixes
