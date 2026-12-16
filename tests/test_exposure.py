@@ -110,10 +110,12 @@ class TypeValidationTests(unittest.TestCase):
             X.report([X.Era(1, True)], break_kind="both")
 
     def test_non_bool_flags_are_refused(self) -> None:
-        with self.assertRaises(X.ExposureError):
-            X.report([X.Era(1, 10, destroyed="yes")], break_kind="both")
-        with self.assertRaises(X.ExposureError):
-            X.report([X.Era(1, 10, wrap_in_pack="yes")], break_kind="both")
+        for bad in (1, 0, "yes"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(X.ExposureError):
+                    X.report([X.Era(1, 10, destroyed=bad)], break_kind="both")
+                with self.assertRaises(X.ExposureError):
+                    X.report([X.Era(1, 10, wrap_in_pack=bad)], break_kind="both")
 
 
 if __name__ == "__main__":

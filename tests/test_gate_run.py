@@ -64,19 +64,22 @@ class QuietTests(unittest.TestCase):
 class ContentTests(unittest.TestCase):
     def test_stdout_reaches_the_transcript(self) -> None:
         log = tmp_log()
-        G.run_gate([sys.executable, "-c", "print('verdict: PASS')"], log)
-        self.assertIn("verdict: PASS", open(log, encoding="utf-8").read())
+        code = "import sys; sys.stdout.write(''.join(['verdict', '-stdout-', 'marker']))"
+        G.run_gate([sys.executable, "-c", code], log)
+        self.assertIn("verdict-stdout-marker", open(log, encoding="utf-8").read())
 
     def test_stderr_reaches_the_transcript(self) -> None:
         log = tmp_log()
-        G.run_gate([sys.executable, "-c", "import sys; sys.stderr.write('boom\\n')"], log)
-        self.assertIn("boom", open(log, encoding="utf-8").read())
+        code = "import sys; sys.stderr.write(''.join(['stderr', '-', 'marker']))"
+        G.run_gate([sys.executable, "-c", code], log)
+        self.assertIn("stderr-marker", open(log, encoding="utf-8").read())
 
     def test_the_header_precedes_the_output(self) -> None:
         log = tmp_log()
-        G.run_gate([sys.executable, "-c", "print('body')"], log)
+        code = "import sys; sys.stdout.write(''.join(['body', '-', 'marker']))"
+        G.run_gate([sys.executable, "-c", code], log)
         text = open(log, encoding="utf-8").read()
-        self.assertLess(text.index("# cmd:"), text.index("body"))
+        self.assertLess(text.index("# cmd:"), text.index("body-marker"))
 
     def test_a_string_command_is_accepted(self) -> None:
         r = G.run_gate('"%s" -c "print(\'ok\')"' % sys.executable, tmp_log())
@@ -130,8 +133,9 @@ class CliTests(unittest.TestCase):
 
     def test_the_cli_writes_the_log(self) -> None:
         log = tmp_log()
-        G.main([log, sys.executable, "-c", "print('hi')"])
-        self.assertIn("hi", open(log, encoding="utf-8").read())
+        code = "import sys; sys.stdout.write(''.join(['cli', '-', 'marker']))"
+        G.main([log, sys.executable, "-c", code])
+        self.assertIn("cli-marker", open(log, encoding="utf-8").read())
 
 
 class SecurityTests(unittest.TestCase):

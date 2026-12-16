@@ -155,10 +155,10 @@ class PolicyTests(unittest.TestCase):
     def test_dormancy_retains_keys_for_exactly_its_window(self) -> None:
         """The window is measured in epochs as well as days: a nightly refresh makes them the same axis."""
         p = BL.dormancy(stale_after_days=30, destroy_after_days=90)
-        self.assertTrue(BL.openable(p, blob_epoch=150, current_epoch=200, days_idle=0),
-                        "an epoch inside the retained window was refused")
-        self.assertFalse(BL.openable(p, blob_epoch=1, current_epoch=200, days_idle=0),
-                         "an epoch outside the retained window was still openable")
+        self.assertTrue(BL.openable(p, blob_epoch=110, current_epoch=200, days_idle=0),
+                        "an epoch at the window edge was refused")
+        self.assertFalse(BL.openable(p, blob_epoch=109, current_epoch=200, days_idle=0),
+                         "an epoch one past the window was still openable")
 
     def test_nothing_opens_once_dead(self) -> None:
         for p in (BL.death(stale_after_days=2), BL.dormancy(stale_after_days=30, destroy_after_days=90)):
@@ -203,15 +203,14 @@ class MatrixTests(unittest.TestCase):
                 self.assertEqual(BL.openable(death, blob_epoch=9, current_epoch=9, days_idle=idle), death_ok)
                 self.assertEqual(BL.openable(dorm, blob_epoch=9, current_epoch=9, days_idle=idle), dorm_ok)
 
-    def test_perishability_is_not_a_label(self) -> None:
-        """After a refresh, the old key must be *useless*, not 'marked stale'."""
+    def test_the_epoch_key_is_distinct_from_the_next_epoch_key(self) -> None:
+        """With the AAD epoch held equal, only the matching epoch key opens its own blob."""
         old = BL.key_at(SEED, 1)
         blob = BL.seal(old, b"epoch one secret", epoch=1, habitat=HABITAT)
         new = BL.key_at(SEED, 2)
         with self.assertRaises(BL.LifeError):
-            BL.open_(new, blob, epoch=2, habitat=HABITAT)
-        self.assertEqual(BL.open_(old, blob, epoch=1, habitat=HABITAT), b"epoch one secret",
-                         "the old key still opens its own blob — the ratchet is decoration")
+            BL.open_(new, blob, epoch=1, habitat=HABITAT)
+        self.assertEqual(BL.open_(old, blob, epoch=1, habitat=HABITAT), b"epoch one secret")
 
 
 class BoundedRatchetTests(unittest.TestCase):
@@ -229,6 +228,20 @@ class BoundedRatchetTests(unittest.TestCase):
     def test_ratchet_refuses_an_unbounded_epoch(self) -> None:
         with self.assertRaises(BL.LifeError):
             BL.ratchet(bytes(range(32)), BL.MAX_EPOCH + 1)
+
+    def test_the_maximum_epoch_is_accepted(self) -> None:
+        key = BL.key_at(SEED, 2)
+        blob = BL.seal(key, b"max epoch", epoch=BL.MAX_EPOCH, habitat=HABITAT)
+        self.assertEqual(BL.open_(key, blob, epoch=BL.MAX_EPOCH, habitat=HABITAT), b"max epoch")
+        self.assertEqual(len(BL.ratchet(SEED, BL.MAX_EPOCH)), 32)
+
+    def test_key_at_accepts_the_maximum_epoch(self) -> None:
+        original = BL.ratchet
+        BL.ratchet = lambda key, epoch: key
+        try:
+            self.assertEqual(BL.key_at(SEED, BL.MAX_EPOCH), SEED)
+        finally:
+            BL.ratchet = original
 
 
 if __name__ == "__main__":

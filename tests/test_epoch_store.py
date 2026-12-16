@@ -176,9 +176,9 @@ class WindowTests(unittest.TestCase):
         reopened = ES.EpochStore(self.tmp, window=3)
         era2 = os.path.join(self.tmp, f"{2:012d}")
         with self.assertRaises(ES.StoreError):
-            reopened.prune(10, vault_key=OTHER_VAULT)
+            reopened.prune(5, vault_key=OTHER_VAULT)
         self.assertTrue(os.path.exists(era2), "a wrong key destroyed a pending era")
-        destroyed = reopened.prune(10, vault_key=VAULT)
+        destroyed = reopened.prune(5, vault_key=VAULT)
         self.assertIn(2, destroyed)
 
     def test_a_pending_era_without_its_proof_fails_closed(self) -> None:
@@ -202,7 +202,7 @@ class WindowTests(unittest.TestCase):
             json.dump(index, fh)
         reopened = ES.EpochStore(self.tmp, window=3)
         with self.assertRaises(ES.StoreError):
-            reopened.prune(10, vault_key=VAULT)
+            reopened.prune(5, vault_key=VAULT)
         self.assertTrue(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
 
     def test_a_symlinked_era_path_is_refused_and_not_overwritten(self) -> None:
@@ -276,6 +276,7 @@ class PruneAuthenticationTests(unittest.TestCase):
             fh.write(b"corrupt")
         with self.assertRaises(ES.StoreError):
             self.store.prune(10, vault_key=VAULT)
+        self.assertEqual(self.store.eras(), list(range(1, 11)))
         self.assertTrue(os.path.exists(os.path.join(self.tmp, f"{1:012d}")))
         self.assertIn(2, self.store.eras())
 
