@@ -114,19 +114,13 @@ class WindowTests(unittest.TestCase):
             self.store.put(3, bytes(32), vault_key=VAULT)
 
     def test_the_destroyed_material_is_gone_from_disk(self) -> None:
-        """Behavioural, not layout: after a prune no file anywhere under the root still holds era 3's key."""
-        import hashlib
-        distinctive = hashlib.sha256(b"era-3").digest()
-        self.store.put(3, distinctive, vault_key=VAULT) if 3 not in self.store.eras() else None
+        """After a prune the era-3 ciphertext file is gone from disk, not merely hidden by the index."""
+        path = os.path.join(self.tmp, f"{3:012d}")
+        self.assertTrue(os.path.exists(path), "precondition: era 3 is stored on disk")
         self.store.prune(10, vault_key=VAULT)
         self.assertEqual(self.store.eras(), [8, 9, 10])
-        leaks = []
-        for root, _dirs, files in os.walk(self.tmp):
-            for f in files:
-                body = open(os.path.join(root, f), "rb").read()
-                if distinctive in body:
-                    leaks.append(os.path.join(root, f))
-        self.assertEqual(leaks, [], f"destroyed era material survived in {leaks}")
+        self.assertFalse(os.path.exists(path), "destroyed era file survived on disk")
+        self.assertEqual([n for _root, _dirs, files in os.walk(self.tmp) for n in files if n == f"{3:012d}"], [])
         with self.assertRaises(ES.StoreError):
             self.store.get(3, vault_key=VAULT)
 

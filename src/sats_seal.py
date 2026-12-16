@@ -385,8 +385,10 @@ def add_reproduction(
     """
     Append a signed reproduction block to the ledger.
 
-    The block references the original stage block via ``subject_block``.
-    Optionally records the path to the transcript file.
+    The block references the original stage block via ``subject_block`` and records the
+    root-relative path to the transcript file. ``transcript_path`` is required at runtime: the
+    Optional default exists only so a missing value is reported as a ValueError rather than a
+    TypeError at the call site.
     """
     if stage not in REQUIRED_STAGES:
         raise ValueError(f"Invalid stage '{stage}'. Must be one of {REQUIRED_STAGES}")
@@ -403,14 +405,8 @@ def add_reproduction(
     if transcript_path is None:
         raise ValueError("transcript_path is required for a reproduction block")
 
-    # Resolve and store transcript path
-    if transcript_path is not None:
-        try:
-            stored_transcript_path = _store_path(transcript_path, ledger_path)
-        except SealError:
-            raise
-    else:
-        stored_transcript_path = None
+    # Resolve and store the required transcript path
+    stored_transcript_path = _store_path(transcript_path, ledger_path)
 
     # Load ledger to find the subject stage block and compute index / prev_hash
     if not os.path.exists(ledger_path):

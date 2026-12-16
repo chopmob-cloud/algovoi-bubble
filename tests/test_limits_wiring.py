@@ -20,6 +20,7 @@ import shutil
 import tempfile
 import unittest
 
+import sats_domain as D
 import sats_limits as LIM
 import sats_seal as L
 
@@ -105,7 +106,7 @@ class LimitWiringTests(unittest.TestCase):
         claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
         claim["artifact_path"] = stored_path
         canonical = L._canonical_bytes(claim)
-        sig = self.priv.sign(canonical)
+        sig = D.sign(self.priv, "block", canonical)
         forged = dict(claim, sig=sig.hex(),
                       block_hash=L._sha512_hex(bytes.fromhex(claim["prev_hash"]) + canonical + sig))
         with open(self.ledger, "w", encoding="utf-8", newline="") as fh:

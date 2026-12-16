@@ -192,6 +192,13 @@ MUTANTS = [
         "            if False:\n                pass",
         ["tests/test_pack_verify.py"],
     ),
+    (
+        "P26-epoch-prune-removes-file",
+        "epoch_store.py",
+        "                os.remove(path)",
+        "                pass",
+        ["tests/test_epoch_store.py"],
+    ),
 ]
 
 
