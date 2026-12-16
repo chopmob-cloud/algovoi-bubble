@@ -95,6 +95,13 @@ class HabitatTests(unittest.TestCase):
         with self.assertRaises(BL.LifeError):
             BL.open_(key, blob, epoch=5, habitat=HABITAT)
 
+    def test_invalid_epoch_values_raise_life_error(self) -> None:
+        key = BL.key_at(SEED, 2)
+        for epoch in (-1, True, False, BL.MAX_EPOCH + 1, 1 << 64):
+            with self.subTest(epoch=epoch):
+                with self.assertRaises(BL.LifeError):
+                    BL.seal(key, b"payload", epoch=epoch, habitat=HABITAT)
+
     def test_a_tampered_blob_is_refused(self) -> None:
         key = BL.key_at(SEED, 2)
         blob = bytearray(BL.seal(key, b"payload", epoch=2, habitat=HABITAT))

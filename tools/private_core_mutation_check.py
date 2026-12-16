@@ -69,9 +69,9 @@ MUTANTS = [
     (
         "P08-epoch-prune-auth",
         "epoch_store.py",
-        "        for era in eras_to_prune:\n            if era not in self._pending:\n                self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            if era in self._pending:\n                proof = self._pending_proofs.get(era)\n                if proof is None:\n                    raise StoreError(\"pending era has no completion proof\")\n                if not hmac.compare_digest(proof, _pending_proof(vault_key, era)):\n                    raise StoreError(\"invalid pending completion proof\")\n            else:\n                self.get(era, vault_key=vault_key)",
         "        for era in eras_to_prune:\n            pass",
-        ["tests/test_epoch_store.py"],
+        ["tests/test_epoch_store.py"]
     ),
     (
         "P09-epoch-vault-key-length",
@@ -237,9 +237,9 @@ MUTANTS = [
     (
         "P32-gate-timeout-process-group",
         "gate_run.py",
-        "                popen_kwargs[\"start_new_session\"] = True",
-        "                popen_kwargs[\"start_new_session\"] = False",
-        ["tests/test_gate_run.py"],
+        "            popen_kwargs[\"start_new_session\"] = True",
+        "            popen_kwargs[\"start_new_session\"] = False",
+        ["tests/test_gate_run.py"]
     ),
     (
         "P33-seal-reproduction-stage-type-guard",
@@ -328,16 +328,16 @@ MUTANTS = [
     (
         "P45-epoch-pending-partial-zero-retry",
         "epoch_store.py",
-        "        for era in eras_to_prune:\n            if era not in self._pending:\n                self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            if era in self._pending:\n                proof = self._pending_proofs.get(era)\n                if proof is None:\n                    raise StoreError(\"pending era has no completion proof\")\n                if not hmac.compare_digest(proof, _pending_proof(vault_key, era)):\n                    raise StoreError(\"invalid pending completion proof\")\n            else:\n                self.get(era, vault_key=vault_key)",
         "        for era in eras_to_prune:\n            if era in self._pending:\n                if os.path.exists(self._era_path(era)):\n                    self._read_era_key(era, vault_key)\n            else:\n                self.get(era, vault_key=vault_key)",
-        ["tests/test_epoch_store.py"],
+        ["tests/test_epoch_store.py"]
     ),
     (
         "P46-gate-run-omits-cwd",
         "gate_run.py",
-        "proc = subprocess.Popen(argv, cwd=workdir, stdout=out_f, stderr=err_f,",
-        "proc = subprocess.Popen(argv, cwd=None, stdout=out_f, stderr=err_f,",
-        ["tests/test_gate_run.py"],
+        "        proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)",
+        "        proc = subprocess.Popen(argv, cwd=None, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)",
+        ["tests/test_gate_run.py"]
     ),
     (
         "P47-ledger-unreadable-check",
@@ -380,6 +380,34 @@ MUTANTS = [
         "            if not isinstance(rel, str) or not rel:\n                out.append(_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"reproduction block %s names no transcript\" % idx))",
         "            if not rel:\n                out.append(_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"reproduction block %s names no transcript\" % idx))",
         ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P53-epoch-pending-proof-bypass",
+        "epoch_store.py",
+        "                if not hmac.compare_digest(proof, _pending_proof(vault_key, era)):\n                    raise StoreError(\"invalid pending completion proof\")",
+        "                if False:\n                    raise StoreError(\"invalid pending completion proof\")",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P54-epoch-era-symlink-follow",
+        "epoch_store.py",
+        "    if not stat.S_ISREG(st.st_mode):\n        raise StoreError(\"era path must be a regular file\")\n    open_flags = flags | getattr(os, \"O_NOFOLLOW\", 0)",
+        "    open_flags = flags",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P55-life-aad-epoch-bounds",
+        "bubble_life.py",
+        "    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 0 or epoch > MAX_EPOCH:\n        raise LifeError(\"epoch must be an integer in [0, MAX_EPOCH] for AAD\")",
+        "    if not isinstance(epoch, int) or epoch < 0:\n        raise LifeError(\"epoch must be an integer in [0, MAX_EPOCH] for AAD\")",
+        ["tests/test_bubble_life.py"],
+    ),
+    (
+        "P56-gate-output-cap-disabled",
+        "gate_run.py",
+        "        while len(buf) < limit:\n            chunk = stream.read(min(65536, limit - len(buf)))\n            if not chunk:\n                break\n            buf.extend(chunk)",
+        "        while len(buf) < limit:\n            chunk = stream.read(65536)\n            if not chunk:\n                break\n            buf.extend(chunk)",
+        ["tests/test_gate_run.py"],
     ),
 ]
 

@@ -18,7 +18,7 @@ import shlex
 import signal
 import subprocess
 import sys
-import tempfile
+import threading
 
 MAX_OUTPUT_BYTES = 1 << 20
 
@@ -52,6 +52,29 @@ def _split_command(cmd) -> list[str]:
     if argv[0] in ("python", "python3"):
         argv[0] = sys.executable
     return argv
+
+
+def _read_capped(stream, limit: int, sink: list) -> None:
+    """Keep at most *limit* bytes from *stream* and drain the rest without storing it."""
+    buf = bytearray()
+    try:
+        while len(buf) < limit:
+            chunk = stream.read(min(65536, limit - len(buf)))
+            if not chunk:
+                break
+            buf.extend(chunk)
+        while True:
+            chunk = stream.read(65536)
+            if not chunk:
+                break
+    except (OSError, ValueError):
+        pass
+    finally:
+        try:
+            stream.close()
+        except Exception:
+            pass
+    sink.append(bytes(buf))
 
 
 def _kill_process_tree(proc) -> None:
@@ -100,32 +123,39 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
     workdir = cwd or os.getcwd()
     started = _now()
     timed_out = False
-    with tempfile.TemporaryFile() as out_f, tempfile.TemporaryFile() as err_f:
-        if split_error:
-            err_f.write(f"could not split command: {split_error}\n".encode("utf-8", "replace"))
+    pre_err = f"could not split command: {split_error}\n".encode("utf-8", "replace") if split_error else b""
+    stdout = b""
+    stderr = b""
+    try:
+        if not argv:
+            raise OSError(split_error or "empty command")
+        popen_kwargs = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            popen_kwargs["start_new_session"] = True
+        proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, shell=False, **popen_kwargs)
+        sinks = ([], [])
+        readers = []
+        for stream, sink in ((proc.stdout, sinks[0]), (proc.stderr, sinks[1])):
+            reader = threading.Thread(target=_read_capped,
+                                      args=(stream, MAX_OUTPUT_BYTES + 1, sink), daemon=True)
+            reader.start()
+            readers.append(reader)
         try:
-            if not argv:
-                raise OSError(split_error or "empty command")
-            popen_kwargs = {}
-            if os.name == "nt":
-                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            else:
-                popen_kwargs["start_new_session"] = True
-            proc = subprocess.Popen(argv, cwd=workdir, stdout=out_f, stderr=err_f,
-                                    shell=False, **popen_kwargs)
-            try:
-                rc = proc.wait(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                rc = 124
-                _kill_process_tree(proc)
-        except OSError as exc:
-            rc = 127
-            err_f.write(f"could not execute: {exc}\n".encode("utf-8", "replace"))
-        out_f.seek(0)
-        err_f.seek(0)
-        stdout = out_f.read(MAX_OUTPUT_BYTES + 1)
-        stderr = err_f.read(MAX_OUTPUT_BYTES + 1)
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            rc = 124
+            _kill_process_tree(proc)
+        for reader in readers:
+            reader.join(timeout=5)
+        stdout = sinks[0][0] if sinks[0] else b""
+        stderr = pre_err + (sinks[1][0] if sinks[1] else b"")
+    except OSError as exc:
+        rc = 127
+        stderr = pre_err + f"could not execute: {exc}\n".encode("utf-8", "replace")
     combined = stdout + stderr
     truncated = len(combined) > MAX_OUTPUT_BYTES
     body = combined[:MAX_OUTPUT_BYTES].decode("utf-8", "replace")

@@ -187,6 +187,31 @@ class SecurityTests(unittest.TestCase):
         self.assertLessEqual(r["bytes"], G.MAX_OUTPUT_BYTES + 4096)
         self.assertIn("[output truncated", open(r["log_path"], encoding="utf-8").read())
 
+    def test_capped_reader_discards_excess_and_drains(self) -> None:
+        import io
+        data = b"abcdefghij" * 10
+        stream = io.BytesIO(data)
+        sink = []
+        G._read_capped(stream, 7, sink)
+        self.assertEqual(sink, [data[:7]])
+        self.assertTrue(stream.closed)
+
+    def test_run_gate_does_not_create_an_unbounded_temp_file(self) -> None:
+        from unittest import mock
+        with mock.patch("tempfile.TemporaryFile",
+                        side_effect=AssertionError("unbounded temp file was created")):
+            r = G.run_gate([sys.executable, "-c", "print('x' * 10000)"], tmp_log())
+        self.assertEqual(r["rc"], 0)
+
+    def test_an_output_flood_is_capped_while_running(self) -> None:
+        code = ("import sys\nchunk = 'x' * 65536\n"
+                "for _ in range(64):\n    sys.stdout.write(chunk)\n    sys.stdout.flush()\n")
+        log = tmp_log()
+        r = G.run_gate([sys.executable, "-c", code], log, timeout=30)
+        self.assertEqual(r["rc"], 0)
+        self.assertLessEqual(r["bytes"], G.MAX_OUTPUT_BYTES + 4096)
+        self.assertIn("[output truncated", open(log, encoding="utf-8").read())
+
     def test_combined_stdout_and_stderr_share_one_cap(self) -> None:
         code = ("import sys; sys.stdout.write('o' * %d); sys.stderr.write('e' * %d)"
                 % (G.MAX_OUTPUT_BYTES, G.MAX_OUTPUT_BYTES))

@@ -161,6 +161,67 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(os.path.exists(era2))
         self.assertEqual(reopened.eras(), [8, 9, 10])
 
+    def test_wrong_vault_key_cannot_complete_a_pending_tombstone(self) -> None:
+        from unittest import mock
+        real_remove = os.remove
+
+        def flaky(path):
+            if path.endswith(f"{2:012d}"):
+                raise OSError("simulated deletion failure")
+            return real_remove(path)
+
+        with mock.patch("os.remove", side_effect=flaky):
+            with self.assertRaises(ES.StoreError):
+                self.store.prune(10, vault_key=VAULT)
+        reopened = ES.EpochStore(self.tmp, window=3)
+        era2 = os.path.join(self.tmp, f"{2:012d}")
+        with self.assertRaises(ES.StoreError):
+            reopened.prune(10, vault_key=OTHER_VAULT)
+        self.assertTrue(os.path.exists(era2), "a wrong key destroyed a pending era")
+        destroyed = reopened.prune(10, vault_key=VAULT)
+        self.assertIn(2, destroyed)
+
+    def test_a_pending_era_without_its_proof_fails_closed(self) -> None:
+        from unittest import mock
+        import json
+        real_remove = os.remove
+
+        def flaky(path):
+            if path.endswith(f"{2:012d}"):
+                raise OSError("simulated deletion failure")
+            return real_remove(path)
+
+        with mock.patch("os.remove", side_effect=flaky):
+            with self.assertRaises(ES.StoreError):
+                self.store.prune(10, vault_key=VAULT)
+        index_path = os.path.join(self.tmp, "index.json")
+        with open(index_path, encoding="utf-8") as fh:
+            index = json.load(fh)
+        index.pop("pending_proofs", None)
+        with open(index_path, "w", encoding="utf-8") as fh:
+            json.dump(index, fh)
+        reopened = ES.EpochStore(self.tmp, window=3)
+        with self.assertRaises(ES.StoreError):
+            reopened.prune(10, vault_key=VAULT)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
+
+    def test_a_symlinked_era_path_is_refused_and_not_overwritten(self) -> None:
+        if os.name != "posix":
+            self.skipTest("symlink test runs on POSIX")
+        path = os.path.join(self.tmp, f"{2:012d}")
+        with open(path, "rb") as fh:
+            ciphertext = fh.read()
+        target = os.path.join(self.tmp, "outside.bin")
+        with open(target, "wb") as fh:
+            fh.write(ciphertext)
+        os.remove(path)
+        os.symlink(target, path)
+        with self.assertRaises(ES.StoreError):
+            self.store.prune(10, vault_key=VAULT)
+        with open(target, "rb") as fh:
+            self.assertEqual(fh.read(), ciphertext)
+        self.assertTrue(os.path.islink(path))
+
     def test_out_of_range_era_is_a_store_error(self) -> None:
         with self.assertRaises(ES.StoreError):
             self.store.put(1 << 64, KEY, vault_key=VAULT)

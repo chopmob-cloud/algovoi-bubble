@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-import os
+import hashlib
+import hmac
 import json
+import os
+import stat
 import tempfile
 from dataclasses import dataclass
 from typing import List
@@ -15,6 +18,36 @@ class StoreError(ValueError):
 def _check_vault_key(vault_key: bytes) -> None:
     if not isinstance(vault_key, (bytes, bytearray)) or len(vault_key) != 32:
         raise StoreError("vault_key must be exactly 32 bytes")
+
+
+def _pending_proof(vault_key: bytes, era: int) -> str:
+    """Authenticate a persisted pending tombstone without re-reading the era file."""
+    msg = b"epoch-store-pending-v1:" + era.to_bytes(8, "big")
+    return hmac.new(bytes(vault_key), msg, hashlib.sha256).hexdigest()
+
+
+def _open_regular_file(path: str, flags: int):
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        raise StoreError("cannot stat era file") from exc
+    if not stat.S_ISREG(st.st_mode):
+        raise StoreError("era path must be a regular file")
+    open_flags = flags | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, open_flags)
+    except OSError as exc:
+        raise StoreError("cannot open era file") from exc
+    try:
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode):
+            raise StoreError("era path must be a regular file")
+    except Exception:
+        os.close(fd)
+        raise
+    return os.fdopen(fd, "r+b" if (flags & os.O_RDWR) else "rb")
 
 
 def _atomic_write(path: str, data: bytes) -> None:
@@ -71,17 +104,32 @@ class EpochStore:
                 data = json.load(f)
                 self._destroyed = set(data.get("destroyed", []))
                 self._pending = set(data.get("pending", []))
+                raw_proofs = data.get("pending_proofs", {})
+                if not isinstance(raw_proofs, dict):
+                    raise StoreError("Failed to load index")
+                self._pending_proofs = {
+                    int(k): v for k, v in raw_proofs.items()
+                    if isinstance(v, str) and int(k) in self._pending
+                }
         except FileNotFoundError:
             self._destroyed = set()
             self._pending = set()
+            self._pending_proofs = {}
+        except StoreError:
+            raise
         except Exception as exc:
             raise StoreError("Failed to load index") from exc
 
     def _save_index(self) -> None:
         try:
-            _atomic_write(self._index_path,
-                          json.dumps({"destroyed": sorted(self._destroyed),
-                                      "pending": sorted(self._pending)}).encode("utf-8"))
+            payload = {
+                "destroyed": sorted(self._destroyed),
+                "pending": sorted(self._pending),
+                "pending_proofs": {str(era): self._pending_proofs[era]
+                                   for era in sorted(self._pending)
+                                   if era in self._pending_proofs},
+            }
+            _atomic_write(self._index_path, json.dumps(payload).encode("utf-8"))
         except Exception as exc:
             raise StoreError("Failed to save index") from exc
 
@@ -124,7 +172,7 @@ class EpochStore:
         if era in self._destroyed or era in self._pending:
             raise StoreError("cannot resurrect a destroyed or pending-destroy era")
         path = self._era_path(era)
-        if os.path.exists(path):
+        if os.path.lexists(path):
             raise StoreError("era already stored")
 
         # Encrypt with AES‑GCM, random nonce, era as AAD
@@ -163,12 +211,13 @@ class EpochStore:
 
     def _read_era_key(self, era: int, vault_key: bytes) -> bytes:
         path = self._era_path(era)
-        if not os.path.exists(path):
-            raise StoreError("unknown era")
-
         try:
-            with open(path, "rb") as f:
+            with _open_regular_file(path, os.O_RDONLY) as f:
                 data = f.read()
+        except FileNotFoundError as exc:
+            raise StoreError("unknown era") from exc
+        except StoreError:
+            raise
         except OSError as exc:
             raise StoreError("cannot read era file") from exc
         if len(data) < 12:
@@ -205,34 +254,43 @@ class EpochStore:
         )
         if not eras_to_prune:
             return []
-        # Authenticate every non-pending candidate before deleting anything: a wrong vault key or a
-        # corrupt era file must fail closed with all eras intact. A pending tombstone means the era
-        # was authenticated when its prune began; a crash during the zero-overwrite can leave the
-        # file partially zeroed and undecryptable, so retries finish destroying the tombstoned era
-        # instead of re-authenticating bytes that are already being erased.
+        # Authenticate every candidate before deleting anything: non-pending eras must decrypt
+        # with the vault key; pending eras must carry the completion proof derived from the vault
+        # key when their tombstone was persisted. A crash during the zero-overwrite can leave the
+        # file partially zeroed and undecryptable, so the proof lets a later prune finish it while
+        # still refusing callers who do not hold the vault key.
         for era in eras_to_prune:
-            if era not in self._pending:
+            if era in self._pending:
+                proof = self._pending_proofs.get(era)
+                if proof is None:
+                    raise StoreError("pending era has no completion proof")
+                if not hmac.compare_digest(proof, _pending_proof(vault_key, era)):
+                    raise StoreError("invalid pending completion proof")
+            else:
                 self.get(era, vault_key=vault_key)
 
         destroyed_now: List[int] = []
         for era in eras_to_prune:
             path = self._era_path(era)
-            # Two-phase tombstone: persist a pending marker before touching the file so a
-            # crash cannot leave a deleted era unrecorded; only record destroyed after the
-            # zero-overwrite and removal succeed. A failed deletion stays pending: get/put
-            # refuse it and a later prune retries the physical destruction.
+            # Two-phase tombstone: persist a pending marker and its vault-key proof before
+            # touching the file so a crash cannot leave a deleted era unrecorded; only record
+            # destroyed after the zero-overwrite and removal succeed. A failed deletion stays
+            # pending: get/put refuse it and a later prune retries the physical destruction.
             if era not in self._pending:
                 self._pending.add(era)
+                self._pending_proofs[era] = _pending_proof(vault_key, era)
                 try:
                     self._save_index()
                 except StoreError:
                     self._pending.discard(era)
+                    self._pending_proofs.pop(era, None)
                     raise
             try:
-                if os.path.exists(path):
-                    size = os.path.getsize(path)
-                    # Overwrite with zeros before deletion
-                    with open(path, "r+b") as f:
+                if os.path.lexists(path):
+                    with _open_regular_file(path, os.O_RDWR) as f:
+                        size = os.fstat(f.fileno()).st_size
+                        f.seek(0)
+                        # Overwrite with zeros before deletion
                         f.write(b"\x00" * size)
                         f.flush()
                         os.fsync(f.fileno())
@@ -243,11 +301,13 @@ class EpochStore:
                 raise StoreError("failed to delete era file") from exc
             self._destroyed.add(era)
             self._pending.discard(era)
+            self._pending_proofs.pop(era, None)
             try:
                 self._save_index()
             except StoreError:
                 self._destroyed.discard(era)
                 self._pending.add(era)
+                self._pending_proofs[era] = _pending_proof(vault_key, era)
                 raise
             destroyed_now.append(era)
 

@@ -79,10 +79,12 @@ def _make_aad(epoch: int, habitat: bytes) -> bytes:
     """
     Construct AAD that binds both epoch and habitat (including habitat length).
     """
-    if not isinstance(epoch, int) or epoch < 0:
-        raise LifeError("epoch must be a non‑negative integer for AAD")
+    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 0 or epoch > MAX_EPOCH:
+        raise LifeError("epoch must be an integer in [0, MAX_EPOCH] for AAD")
     if not isinstance(habitat, (bytes, bytearray)):
         raise LifeError("habitat must be bytes")
+    if len(habitat) > 0xFFFFFFFF:
+        raise LifeError("habitat is too long for AAD")
     epoch_bytes = struct.pack(">Q", epoch)          # 8‑byte big endian
     length_bytes = struct.pack(">I", len(habitat))  # 4‑byte length
     return epoch_bytes + length_bytes + habitat
