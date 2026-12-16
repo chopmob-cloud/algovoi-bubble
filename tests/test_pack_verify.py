@@ -326,6 +326,50 @@ class BlockTests(unittest.TestCase):
         self.assertIn("HASH_MISMATCH", codes(f))
         self.assertIn("logs/build.log", [x["file"] for x in f])
 
+    def test_a_reproduction_path_that_is_not_a_string_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        for block, expected in (
+            ({"index": 0, "kind": "reproduction", "verdict": "PASS",
+              "transcript_path": 7, "transcript_sha256": "0" * 64}, "LEDGER_INVALID"),
+            ({"index": 0, "kind": "reproduction", "verdict": "PASS",
+              "transcript_path": 7}, "REPRO_UNHASHED"),
+        ):
+            with self.subTest(expected=expected):
+                found = P.check_blocks(pack, [block])
+                self.assertIn(expected, codes(found))
+                self.assertTrue(all(isinstance(f["file"], str) for f in found), found)
+
+    def test_an_unused_ledger_path_does_not_exempt_an_extra_file(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "smuggled.txt"), "wb") as fh:
+            fh.write(b"not in the manifest\n")
+        block = {"index": 0, "kind": "stage", "gate_rc": 0,
+                 "gate_log_path": "logs/build.log", "gate_log_sha256": _sha(b"gate ran\n"),
+                 "transcript_path": "smuggled.txt"}
+        with open(os.path.join(pack, "ledger.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(block) + "\n")
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("EXTRA_FILE", codes(r["findings"]))
+        self.assertIn("smuggled.txt", [f["file"] for f in r["findings"]])
+
+    def test_an_unreadable_directory_is_a_finding(self) -> None:
+        from unittest import mock
+        pack = make_pack(tempfile.mkdtemp())
+        real_walk = os.walk
+
+        def fake_walk(top, onerror=None, *args, **kwargs):
+            if onerror is not None:
+                onerror(PermissionError(13, "Permission denied", os.path.join(top, "secret")))
+            return real_walk(top, *args, **kwargs)
+
+        with mock.patch("pack_verify.os.walk", side_effect=fake_walk):
+            r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("UNREADABLE", codes(r["findings"]))
+        unreadable = [f for f in r["findings"] if f["code"] == "UNREADABLE"]
+        self.assertTrue(any("cannot list directory" in f["detail"] for f in unreadable), unreadable)
+
     def test_an_oversized_reproduction_transcript_is_a_limit_finding(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",

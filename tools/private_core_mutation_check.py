@@ -360,6 +360,27 @@ MUTANTS = [
         "    except (OSError, LIM.LimitError):\n        return 0",
         ["tests/test_pack_verify.py"],
     ),
+    (
+        "P50-pack-referenced-unused-paths",
+        "pack_verify.py",
+        "            if kind == \"stage\":\n                val = b.get(\"gate_log_path\")\n            elif kind == \"reproduction\":\n                val = b.get(\"transcript_path\")",
+        "            if kind == \"stage\":\n                val = b.get(\"gate_log_path\")\n                extra = b.get(\"transcript_path\")\n                if isinstance(extra, str) and extra:\n                    referenced.add(extra.replace(\"\\\\\", \"/\"))\n            elif kind == \"reproduction\":\n                val = b.get(\"transcript_path\")",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P51-pack-walk-onerror-ignored",
+        "pack_verify.py",
+        "    for dirpath, dirs, names in os.walk(pack, onerror=_onerror):",
+        "    for dirpath, dirs, names in os.walk(pack):",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P52-pack-repro-path-type",
+        "pack_verify.py",
+        "            if not isinstance(rel, str) or not rel:\n                out.append(_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"reproduction block %s names no transcript\" % idx))",
+        "            if not rel:\n                out.append(_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"reproduction block %s names no transcript\" % idx))",
+        ["tests/test_pack_verify.py"],
+    ),
 ]
 
 

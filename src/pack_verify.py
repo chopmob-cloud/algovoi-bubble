@@ -60,8 +60,14 @@ def _finding(code: str, file: str, detail: str) -> dict:
     return {"code": code, "file": file, "detail": detail}
 
 
-def _walk(pack: str):
-    for dirpath, dirs, names in os.walk(pack):
+def _walk(pack: str, errors=None):
+    def _onerror(exc):
+        if errors is not None:
+            name = exc.filename if exc.filename else pack
+            rel = os.path.relpath(name, pack).replace("\\", "/")
+            errors.append(_finding("UNREADABLE", rel, "cannot list directory: %s" % exc))
+
+    for dirpath, dirs, names in os.walk(pack, onerror=_onerror):
         for d in list(dirs):
             full = os.path.join(dirpath, d)
             if os.path.islink(full):
@@ -125,11 +131,12 @@ def check_blocks(pack: str, blocks) -> list[dict]:
             rel = b.get("transcript_path")
             recorded = b.get("transcript_sha256") or b.get("transcript_hash")
             if not recorded:
-                out.append(_finding("REPRO_UNHASHED", rel or "ledger.jsonl",
+                label = rel if isinstance(rel, str) and rel else "ledger.jsonl"
+                out.append(_finding("REPRO_UNHASHED", label,
                                     "block %s records a reproduction verdict with no transcript hash, "
                                     "so the claim cannot be checked" % idx))
                 continue
-            if not rel:
+            if not isinstance(rel, str) or not rel:
                 out.append(_finding("LEDGER_INVALID", "ledger.jsonl", "reproduction block %s names no transcript" % idx))
                 continue
             full = _safe_join(pack, rel)
@@ -259,17 +266,24 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
         for b in blocks:
             if not isinstance(b, dict):
                 continue
-            for key in ("gate_log_path", "transcript_path"):
-                val = b.get(key)
-                if isinstance(val, str) and val:
-                    referenced.add(val.replace("\\", "/"))
+            kind = b.get("kind", "stage")
+            if kind == "stage":
+                val = b.get("gate_log_path")
+            elif kind == "reproduction":
+                val = b.get("transcript_path")
+            else:
+                continue
+            if isinstance(val, str) and val:
+                referenced.add(val.replace("\\", "/"))
 
-    for rel, _full in _walk(pack):
+    walk_errors: list[dict] = []
+    for rel, _full in _walk(pack, walk_errors):
         if rel in listed or rel in FURNITURE:
             continue
         if rel in referenced:
             continue
         findings.append(_finding("EXTRA_FILE", rel, "in the pack but not in the manifest or ledger"))
+    findings.extend(walk_errors)
 
     for name in sorted(FURNITURE):
         full = os.path.join(pack, name)
