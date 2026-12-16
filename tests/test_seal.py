@@ -367,7 +367,7 @@ class HardeningTests(SealBase):
         self.assertFalse(r["ok"])
         self.assertTrue(any("transcript_path missing" in x for x in r["reasons"]))
 
-    def test_duplicate_reproduction_host_is_not_independent(self) -> None:
+    def test_duplicate_reproduction_host_is_not_a_distinct_host(self) -> None:
         import hashlib
         log = os.path.join(self.dir, "dup.log")
         with open(log, "w", encoding="utf-8") as fh:
@@ -378,7 +378,7 @@ class HardeningTests(SealBase):
                                verdict="PASS", transcript_sha256=digest, transcript_path=log)
         r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
         self.assertFalse(r["ok"])
-        self.assertTrue(any("stage 'plan' has 1 independent" in x for x in r["reasons"]))
+        self.assertTrue(any("stage 'plan' has 1 distinct-host" in x for x in r["reasons"]))
 
 
 if __name__ == "__main__":

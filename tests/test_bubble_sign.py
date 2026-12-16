@@ -30,6 +30,12 @@ class ManifestSignatureTests(unittest.TestCase):
         self.assertTrue(B.sign_manifest(self.dir, self.priv_path)["ok"])
         self.assertTrue(B.verify_manifest(self.dir, self.pub_path)["ok"])
 
+    def test_sign_reports_the_framed_byte_count(self) -> None:
+        r = B.sign_manifest(self.dir, self.priv_path)
+        manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()
+        self.assertEqual(r["bytes_signed"], len(D._framed_data("manifest", manifest)))
+        self.assertGreater(r["bytes_signed"], len(manifest))
+
     def test_legacy_untagged_signature_is_refused_by_default(self) -> None:
         manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()
         with open(os.path.join(self.dir, "manifest.sig"), "w", encoding="utf-8") as fh:

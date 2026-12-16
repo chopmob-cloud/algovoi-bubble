@@ -241,6 +241,34 @@ MUTANTS = [
         "                popen_kwargs[\"start_new_session\"] = False",
         ["tests/test_gate_run.py"],
     ),
+    (
+        "P33-seal-reproduction-stage-type-guard",
+        "sats_seal.py",
+        "            if not isinstance(repro_stage, str) or repro_stage not in REQUIRED_STAGES:\n                block_ok = False\n                block_reasons.append(f\"invalid stage '{repro_stage}' in reproduction at index {idx}\")\n                expected_subject = None\n            else:\n                expected_subject = stage_blocks.get(repro_stage, {}).get(\"block_hash\")\n\n            subject_block = blk.get(\"subject_block\")",
+        "            if repro_stage not in REQUIRED_STAGES:\n                block_ok = False\n                block_reasons.append(f\"invalid stage '{repro_stage}' in reproduction at index {idx}\")\n\n            subject_block = blk.get(\"subject_block\")\n            expected_subject = stage_blocks.get(repro_stage, {}).get(\"block_hash\")",
+        ["tests/test_repro.py"],
+    ),
+    (
+        "P34-seal-add-reproduction-missing-hash",
+        "sats_seal.py",
+        "            subject_block_hash = blk.get(\"block_hash\")\n            if not isinstance(subject_block_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", subject_block_hash):\n                raise SealError(\"stage block_hash must be 128 lowercase hex characters\")",
+        "            subject_block_hash = blk[\"block_hash\"]",
+        ["tests/test_repro.py"],
+    ),
+    (
+        "P35-ledger-key-describe-duplicate-position",
+        "ledger_key.py",
+        "        idx = len(result[\"tried\"])",
+        "        idx = result[\"tried\"].index(result[\"key\"]) + 1",
+        ["tests/test_ledger_key.py"],
+    ),
+    (
+        "P36-bubble-sign-framed-byte-count",
+        "bubble_sign.py",
+        "        \"bytes_signed\": len(framed),",
+        "        \"bytes_signed\": len(manifest_bytes),",
+        ["tests/test_bubble_sign.py"],
+    ),
 ]
 
 

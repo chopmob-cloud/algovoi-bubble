@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Gate for SATS-SEAL v1.1: independent reproduction.
+"""Gate for SATS-SEAL v1.1: distinct-host reproduction attestation.
 
-A stage PASS is only worth what a second host can confirm. With
-`require_reproductions=True`, every stage must carry at least one PASS
-reproduction recorded by a host other than the one that produced the stage,
+With `require_reproductions=True`, every stage must carry at least one PASS
+reproduction recorded by a host label other than the one that produced the stage,
 bound to that stage's block hash, with its transcript hashed.
+
+Trust boundary: one operator key signs every block, including reproductions. A
+distinct `host` string is an operator-attested consistency label, not proof that a
+second independent operator or machine exists; genuinely independent custody
+requires separate keys or an external trust root.
 
 The original 10 seal tests still run (backward compatible default), so this
 file assumes sats_seal.py keeps `verify(..., require_reproductions=False)`
@@ -74,10 +78,35 @@ class ReproBase(unittest.TestCase):
 
 
 class ReproTests(ReproBase):
-    def test_independent_reproduction_passes(self) -> None:
+    def test_operator_attested_reproduction_passes(self) -> None:
         self.reproduce_all()
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertTrue(r["ok"], r["reasons"])
+
+    def test_reproduction_with_unhashable_stage_is_rejected_without_crashing(self) -> None:
+        self.reproduce_all()
+        blocks = self.lines()
+        b = blocks[-1]
+        b["stage"] = []
+        claim = {k: v for k, v in b.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        sig = L.D.sign(self.priv, "block", canonical)
+        b["sig"] = sig.hex()
+        b["block_hash"] = L._sha512_hex(bytes.fromhex(b["prev_hash"]) + canonical + sig)
+        self.rewrite(blocks)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid stage" in x for x in r["reasons"]), r["reasons"])
+
+    def test_add_reproduction_refuses_stage_block_without_block_hash(self) -> None:
+        blocks = self.lines()
+        del blocks[0]["block_hash"]
+        self.rewrite(blocks)
+        with self.assertRaises(L.SealError):
+            L.add_reproduction(
+                self.ledger, self.priv, stage="plan", host="8020", verdict="PASS",
+                transcript_sha256="0" * 64, transcript_path=self.arts["plan"],
+            )
 
     def test_missing_reproduction_fails(self) -> None:
         self.add_repro("build", host="8020")
@@ -168,7 +197,7 @@ class ReproTests(ReproBase):
         self.reproduce_all(host="8020")
         r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
         self.assertFalse(r["ok"])
-        self.assertTrue(any("has 1 independent" in x for x in r["reasons"]))
+        self.assertTrue(any("stage 'plan' has 1 distinct-host" in x for x in r["reasons"]))
 
 
 if __name__ == "__main__":

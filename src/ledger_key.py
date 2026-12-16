@@ -95,11 +95,9 @@ def describe(ledger_path: str, candidates: List[str]) -> str:
     result = resolve(ledger_path, candidates)
 
     if result["verified"]:
-        # Find the candidate index (1‑based) for nicer wording.
-        try:
-            idx = result["tried"].index(result["key"]) + 1
-        except ValueError:
-            idx = None
+        # The successful candidate is the last entry appended to tried; using its position
+        # (rather than a first-match search) stays correct when a path occurs more than once.
+        idx = len(result["tried"])
         base = os.path.basename(result["key"])
         if idx is not None and len(candidates) > 1:
             return f"verified under {base} (candidate {idx} of {len(candidates)})"

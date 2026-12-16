@@ -29,7 +29,7 @@ def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
     Returns a dict with keys:
         ok (bool) – always True on success,
         sig_path (str) – path to the written signature file,
-        bytes_signed (int) – number of bytes that were signed.
+        bytes_signed (int) – number of domain-framed bytes signed (including MAGIC, tag length and tag).
 
     Raises ValueError if ``manifest.json`` does not exist.
     """
@@ -40,6 +40,9 @@ def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
     # Read the manifest exactly as stored on disk
     with open(manifest_path, "rb") as fh:
         manifest_bytes = fh.read()
+
+    # The signature covers the domain-framed payload, not only the manifest bytes.
+    framed = D._framed_data("manifest", manifest_bytes)
 
     # Load private key and sign
     priv_key = load_operator_key(operator_priv_path)
@@ -53,7 +56,7 @@ def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
     return {
         "ok": True,
         "sig_path": sig_path,
-        "bytes_signed": len(manifest_bytes),
+        "bytes_signed": len(framed),
     }
 
 

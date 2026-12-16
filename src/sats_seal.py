@@ -5,6 +5,12 @@ Signed evidence ledger for the SATS pipeline.
 Provides utilities to generate a keypair, add signed stage records, add signed
 reproduction records, and verify the entire ledger against a public key,
 a risk threshold, and optional reproduction requirements.
+
+Trust model: every block is signed with one operator key. The distinct-host
+reproduction rule is an operator-attested consistency check, not cryptographic
+proof that a second operator or machine exists; one key holder can create
+multiple host labels. Genuine independence needs separately held keys or an
+external attestation root.
 """
 
 from __future__ import annotations
@@ -393,6 +399,9 @@ def add_reproduction(
     root-relative path to the transcript file. ``transcript_path`` is required at runtime: the
     Optional default exists only so a missing value is reported as a ValueError rather than a
     TypeError at the call site.
+
+    Reproduction evidence is signed by the same operator key as the stage; the ``host`` value
+    is an operator-attested label, not proof of a separate machine or key holder.
     """
     if stage not in REQUIRED_STAGES:
         raise ValueError(f"Invalid stage '{stage}'. Must be one of {REQUIRED_STAGES}")
@@ -436,7 +445,9 @@ def add_reproduction(
     for blk in blocks:
         kind = blk.get("kind", "stage")
         if kind == "stage" and blk.get("stage") == stage:
-            subject_block_hash = blk["block_hash"]
+            subject_block_hash = blk.get("block_hash")
+            if not isinstance(subject_block_hash, str) or not re.fullmatch(r"[0-9a-f]{128}", subject_block_hash):
+                raise SealError("stage block_hash must be 128 lowercase hex characters")
             break
     if subject_block_hash is None:
         raise ValueError(f"Stage '{stage}' not found in ledger")
@@ -501,6 +512,12 @@ def verify(
     `pub` may be a loaded MLDSA87PublicKey or a path to a public-key PEM file. Passing the path was
     the mistake a lane made twice: verify() then "failed" for a key that was correct, which reads as
     forgery. The interface now accepts both, so the wrong call cannot produce a false accusation.
+
+    require_reproductions and min_reproductions  count operator-attested PASS reproductions whose
+    ``host`` string differs from the stage host and whose transcript exists and matches its hash.
+    They do not prove a second independent operator/key holder: all blocks share one signing key
+    and a key holder can supply several host labels. Use separate keys or an external trust root
+    when independence must be cryptographic.
 
     Returns a dict with keys:
         ok (bool) – overall acceptance,
@@ -705,12 +722,14 @@ def verify(
                 block_reasons.append(f"reproduction before stage sequence completed at index {idx}")
 
             repro_stage = blk.get("stage")
-            if repro_stage not in REQUIRED_STAGES:
+            if not isinstance(repro_stage, str) or repro_stage not in REQUIRED_STAGES:
                 block_ok = False
                 block_reasons.append(f"invalid stage '{repro_stage}' in reproduction at index {idx}")
+                expected_subject = None
+            else:
+                expected_subject = stage_blocks.get(repro_stage, {}).get("block_hash")
 
             subject_block = blk.get("subject_block")
-            expected_subject = stage_blocks.get(repro_stage, {}).get("block_hash")
             if expected_subject is None:
                 block_ok = False
                 block_reasons.append(f"subject stage '{repro_stage}' not found for reproduction at index {idx}")
@@ -770,8 +789,9 @@ def verify(
                         block_ok = False
                         block_reasons.append(str(exc))
 
-            # Count independent PASS reproductions from distinct alternate hosts.
-            if block_ok and verdict == "PASS" and isinstance(repro_host, str) and repro_host.strip():
+            # Count operator-attested PASS reproductions from distinct alternate host labels.
+            if (block_ok and isinstance(repro_stage, str) and repro_stage in REQUIRED_STAGES
+                    and verdict == "PASS" and isinstance(repro_host, str) and repro_host.strip()):
                 orig_host = stage_hosts.get(repro_stage, "")
                 if repro_host != orig_host and repro_host not in repro_hosts[repro_stage]:
                     repro_hosts[repro_stage].add(repro_host)
@@ -814,7 +834,7 @@ def verify(
             cnt = repro_counts.get(stg, 0)
             if cnt < min_reproductions:
                 reasons.append(
-                    f"stage '{stg}' has {cnt} independent reproduction(s); need {min_reproductions}"
+                    f"stage '{stg}' has {cnt} distinct-host reproduction(s); need {min_reproductions}"
                 )
 
     # Risk calculation (only from stage residuals)

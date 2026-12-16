@@ -129,6 +129,21 @@ class DescribeTests(unittest.TestCase):
         self.assertIn(os.path.basename(GOOD), line)
         self.assertIn("verified", line.lower())
 
+    def test_describe_reports_the_successful_position_with_duplicate_candidates(self) -> None:
+        from unittest import mock
+        real = S.verify
+        calls = []
+
+        def fail_once(path, pub):
+            calls.append(path)
+            if len(calls) == 1:
+                return {"ok": False}
+            return real(path, pub)
+
+        with mock.patch.object(L.S, "verify", side_effect=fail_once):
+            line = L.describe(LEDGER, [GOOD, GOOD])
+        self.assertIn("(candidate 2 of 2)", line, line)
+
     def test_describe_refuses_to_imply_a_key_when_none_fits(self) -> None:
         d = tempfile.mkdtemp()
         _p, pub = S.write_keypair(d)
