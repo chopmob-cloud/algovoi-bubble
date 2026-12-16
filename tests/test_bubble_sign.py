@@ -78,8 +78,10 @@ class ManifestSignatureTests(unittest.TestCase):
         except (OSError, NotImplementedError) as exc:
             self.skipTest("symlinks unavailable: %s" % exc)
         original = CU.check_key_custody
+        calls = []
 
         def swap_after_check(key_path, work_tree, platform=None):
+            calls.append(key_path)
             report = original(key_path, work_tree, platform)
             os.remove(link)
             os.symlink(in_tree, link)
@@ -88,6 +90,10 @@ class ManifestSignatureTests(unittest.TestCase):
         with mock.patch.object(CU, "default_work_tree", return_value=tree), \
                 mock.patch.object(CU, "check_key_custody", side_effect=swap_after_check):
             res = B.sign_manifest(self.dir, link)
+        self.assertEqual(len(calls), 1, "the custody check was not invoked during manifest signing")
+        self.assertTrue(os.path.islink(link))
+        self.assertEqual(os.path.realpath(link), os.path.realpath(in_tree),
+                         "the swap after the custody check did not happen")
         self.assertTrue(res["ok"])
         sig = bytes.fromhex(open(os.path.join(self.dir, "manifest.sig"), encoding="utf-8").read())
         manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()

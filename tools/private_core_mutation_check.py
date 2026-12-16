@@ -174,8 +174,8 @@ MUTANTS = [
     (
         "P23-seal-prev-hash-format",
         "sats_seal.py",
-        "    if not isinstance(prev_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", prev_hash):\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
-        "    if False:\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        "    # Determine previous hash\n    prev_hash = _load_last_block_hash(ledger_path)\n    if not isinstance(prev_hash, str) or not re.fullmatch(r\"[0-9a-f]{128}\", prev_hash):\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
+        "    # Determine previous hash\n    prev_hash = _load_last_block_hash(ledger_path)\n    if False:\n        raise SealError(\"previous block_hash must be 128 lowercase hex characters\")",
         ["tests/test_seal.py"],
     ),
     (
@@ -311,7 +311,28 @@ MUTANTS = [
         "            if False:",
         ["tests/test_pack_verify.py"],
     ),
+    (
+        "P43-custody-load-before-check",
+        "sats_custody.py",
+        "    report = check_key_custody(key_path, work_tree, platform=platform)\n    # If we reach here, custody is satisfied\n    from sats_seal import load_priv\n    return load_priv(report[\"path\"])",
+        "    from sats_seal import load_priv\n    load_priv(key_path)\n    report = check_key_custody(key_path, work_tree, platform=platform)\n    return load_priv(report[\"path\"])",
+        ["tests/test_custody.py"],
+    ),
+    (
+        "P44-bubblesign-omits-custody",
+        "bubble_sign.py",
+        "    return CU.load_signing_key(chosen, CU.default_work_tree())",
+        "    return L.load_priv(chosen)",
+        ["tests/test_bubble_sign.py"],
+    ),
 ]
+
+
+def _run_pytest(work: Path, env: dict, tests: list, timeout: int = 180):
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests],
+        cwd=str(work), env=env, capture_output=True, text=True, timeout=timeout,
+    )
 
 
 def main() -> int:
@@ -322,6 +343,21 @@ def main() -> int:
         env = dict(os.environ)
         env["PYTHONPATH"] = str(work / "src")
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+
+        baseline_tests = sorted({test for _n, _r, _o, _w, tests in MUTANTS for test in tests})
+        try:
+            baseline = _run_pytest(work, env, baseline_tests, timeout=300)
+        except subprocess.TimeoutExpired:
+            print("BASELINE UNPROVEN timeout")
+            print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
+            return 1
+        if baseline.returncode != 0 or "passed" not in baseline.stdout:
+            print("BASELINE FAILED rc=%d" % baseline.returncode)
+            print((baseline.stdout + baseline.stderr)[-2000:])
+            print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
+            return 1
+        print("BASELINE passed")
+
         killed = 0
         survived = []
         unproven = []
@@ -333,28 +369,46 @@ def main() -> int:
                 unproven.append((name, "target file absent"))
                 print("%-40s UNPROVEN target file absent" % name)
                 continue
-            if old not in original:
-                unproven.append((name, "anchor not found"))
-                print("%-40s UNPROVEN anchor not found" % name)
+            occurrences = original.count(old)
+            if occurrences != 1:
+                unproven.append((name, "anchor count %d" % occurrences))
+                print("%-40s UNPROVEN anchor count %d" % (name, occurrences))
                 continue
+            proc = None
             try:
-                target.write_text(original.replace(old, new, 1), encoding="utf-8")
-                proc = subprocess.run(
-                    [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *tests],
-                    cwd=str(work), env=env, capture_output=True, text=True, timeout=180,
-                )
-            except subprocess.TimeoutExpired:
-                unproven.append((name, "timeout"))
-                print("%-40s UNPROVEN timeout" % name)
-                continue
+                mutated = original.replace(old, new, 1)
+                if mutated == original:
+                    unproven.append((name, "anchor no-op"))
+                    print("%-40s UNPROVEN anchor no-op" % name)
+                    continue
+                target.write_text(mutated, encoding="utf-8")
+                try:
+                    compile(mutated, str(target), "exec")
+                except SyntaxError:
+                    unproven.append((name, "mutant does not compile"))
+                    print("%-40s UNPROVEN mutant does not compile" % name)
+                    continue
+                try:
+                    proc = _run_pytest(work, env, tests, timeout=180)
+                except subprocess.TimeoutExpired:
+                    unproven.append((name, "timeout"))
+                    print("%-40s UNPROVEN timeout" % name)
+                    continue
             finally:
                 target.write_text(original, encoding="utf-8")
-            if proc.returncode != 0:
+                if target.read_text(encoding="utf-8") != original:
+                    print("RESTORE FAILED %s" % name)
+                    return 1
+            combined = (proc.stdout + proc.stderr).lower()
+            if proc.returncode == 1 and "errors during collection" not in combined:
                 killed += 1
                 print("%-40s KILLED" % name)
-            else:
+            elif proc.returncode == 0:
                 survived.append(name)
                 print("%-40s SURVIVED" % name)
+            else:
+                unproven.append((name, "pytest exit %d" % proc.returncode))
+                print("%-40s UNPROVEN pytest exit %d" % (name, proc.returncode))
         print("mutants=%d killed=%d survived=%d unproven=%d"
               % (len(MUTANTS), killed, len(survived), len(unproven)))
         return 0 if killed + len(survived) + len(unproven) == len(MUTANTS) and not survived and not unproven else 1

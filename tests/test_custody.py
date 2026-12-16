@@ -37,6 +37,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import sats_custody as CU
 import sats_seal as L
@@ -174,8 +175,12 @@ class CustodyReportTests(unittest.TestCase):
     def test_load_signing_key_refuses_an_in_tree_key_before_reading_it(self):
         inside = os.path.join(self.tree, "key.priv.pem")
         shutil.copy2(self.priv_path, inside)
-        with self.assertRaises(CU.CustodyError):
-            CU.load_signing_key(inside, self.tree, platform="nt")
+        loader = mock.Mock(side_effect=AssertionError(
+            "the in-tree private key was read before the custody check"))
+        with mock.patch("sats_seal.load_priv", loader):
+            with self.assertRaises(CU.CustodyError):
+                CU.load_signing_key(inside, self.tree, platform="nt")
+        loader.assert_not_called()
         key = CU.load_signing_key(self.priv_path, self.tree, platform="nt")
         self.assertIsNotNone(key)
 
