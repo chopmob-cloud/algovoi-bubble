@@ -18,6 +18,14 @@ evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter. 
 core (sealing, custody, ledger, envelope, rotation, pack verification) is private and not shipped;
 see **What this is not** below.
 
+Bubble is described as a biological envelope: an era is the unit of risk, a
+habitat is a digest of the chain a key belongs to, the ratchet lets the envelope
+evolve rather than freeze into a fixed algorithm, and fusion requires a proven
+shared root, with a shared era needing both parents' keys. The framing this
+design is built on, in the owner's words: *a bubble is a free mass floating in
+the breeze — not bound by mathematics, not bound by the standard model, only
+bound to those who have the key.*
+
 Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The guides:
 
 | guide | what it covers |

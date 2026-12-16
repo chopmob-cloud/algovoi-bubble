@@ -5,6 +5,12 @@ split and crypto-shredding — arranged as a biological envelope rather than as 
 one key and one lifetime. Nothing here introduces a new hardness assumption, and nothing here is
 allowed to quietly become a standard model with a different name.
 
+Bubble is described as a biological envelope. An era is the unit of risk, a
+habitat is a digest of the chain a key belongs to, the envelope evolves by
+ratchet, and fusion requires a proven shared root. The origin framing is in
+[`BUBBLE-CHARTER.md` §0.1](BUBBLE-CHARTER.md#01-origin-and-vocabulary); the
+invariants below are the normative text.
+
 These are the properties that must survive every change. Each names the code that enforces it and the
 check that fails if it is removed.
 
