@@ -158,6 +158,25 @@ class DomainWiringTests(unittest.TestCase):
         self.assertTrue(any("signature verification failed" in r for r in bad_verdict["reasons"]),
                         bad_verdict["reasons"])
 
+    def test_mixed_legacy_and_domain_signed_ledger_verifies(self) -> None:
+        blocks = self._blocks()
+        prev = "0" * 128
+        for i, blk in enumerate(blocks):
+            blk["prev_hash"] = prev
+            if i == 0:
+                blk.pop("sig_domain", None)
+            else:
+                blk["sig_domain"] = D.TAGS["block"]
+            claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+            canonical = _canonical(claim)
+            sig = self.priv.sign(canonical) if i == 0 else D.sign(self.priv, "block", canonical)
+            blk["sig"] = sig.hex()
+            blk["block_hash"] = L._sha512_hex(bytes.fromhex(prev) + canonical + sig)
+            prev = blk["block_hash"]
+        self._write_blocks(blocks)
+        verdict = L.verify(self.ledger, self.pub)
+        self.assertTrue(verdict["ok"], verdict["reasons"][:3])
+
     def test_legacy_signature_cannot_be_relabelled_as_domain_signed(self):
         """The attack this wiring closes: take an untagged signature, claim it was domain-signed."""
         blocks = self._blocks()
@@ -214,6 +233,15 @@ class DomainWiringTests(unittest.TestCase):
             fh.write(forged.hex())
         forged_opted = B.verify_manifest(bubble, pub_path, allow_legacy=True)
         self.assertFalse(forged_opted["ok"], "a forged legacy manifest signature was accepted")
+        # A correctly domain-signed manifest still verifies when legacy signatures are allowed.
+        self.assertTrue(B.sign_manifest(bubble, priv_path)["ok"])
+        self.assertTrue(B.verify_manifest(bubble, pub_path, allow_legacy=True)["ok"])
+        # A signature from another domain must not verify as a manifest signature.
+        wrong_domain = D.sign(self.priv, "block", manifest_bytes)
+        with open(os.path.join(bubble, "manifest.sig"), "w", encoding="utf-8") as fh:
+            fh.write(wrong_domain.hex())
+        self.assertFalse(B.verify_manifest(bubble, pub_path, allow_legacy=True)["ok"],
+                         "a block-domain signature was accepted as a manifest signature")
 
 
 if __name__ == "__main__":

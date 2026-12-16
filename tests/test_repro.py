@@ -104,11 +104,14 @@ class ReproTests(ReproBase):
         del blocks[0]["block_hash"]
         self.rewrite(blocks)
         digest = __import__("hashlib").sha256(open(self.arts["plan"], "rb").read()).hexdigest()
-        with self.assertRaises(L.SealError):
+        before = open(self.ledger, encoding="utf-8").read()
+        with self.assertRaises(L.SealError) as ctx:
             L.add_reproduction(
                 self.ledger, self.priv, stage="plan", host="8020", verdict="PASS",
-                transcript_sha256=digest, transcript_path=self.arts["plan"],
+                transcript_sha256=digest, transcript_path=self.arts["plan"], model_id="x",
             )
+        self.assertIn("block_hash", str(ctx.exception))
+        self.assertEqual(open(self.ledger, encoding="utf-8").read(), before)
 
     def test_missing_reproduction_fails(self) -> None:
         self.add_repro("build", host="8020")

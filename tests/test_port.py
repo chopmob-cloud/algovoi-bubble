@@ -66,11 +66,13 @@ class PortabilityTests(PortableBase):
         self.reproduce()
         for line in open(self.ledger, encoding="utf-8"):
             b = json.loads(line)
-            for key in ("artifact_path", "gate_log_path", "transcript_path"):
+            keys = (("artifact_path", "gate_log_path")
+                    if b.get("kind", "stage") == "stage" else ("transcript_path",))
+            for key in keys:
                 v = b.get(key)
-                if v:
-                    self.assertFalse(os.path.isabs(v), f"{key} stored absolute: {v}")
-                    self.assertNotIn("\\", v, f"{key} not normalised: {v}")
+                self.assertTrue(v, f"{key} missing from block")
+                self.assertFalse(os.path.isabs(v), f"{key} stored absolute: {v}")
+                self.assertNotIn("\\", v, f"{key} not normalised: {v}")
 
     def test_missing_transcript_still_fails_after_move(self) -> None:
         self.reproduce()
@@ -102,7 +104,7 @@ class PortabilityTests(PortableBase):
         try:
             os.symlink(outside, link)
         except (OSError, NotImplementedError):
-            return
+            self.skipTest("symlink creation is not supported on this platform")
         with self.assertRaises(L.SealError):
             L.add_reproduction(self.ledger, self.priv, stage="hack", host="8021",
                                verdict="PASS", transcript_sha256=_sha(outside),

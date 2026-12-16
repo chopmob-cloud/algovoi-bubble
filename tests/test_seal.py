@@ -13,6 +13,7 @@ import shutil
 import tempfile
 import unittest
 
+import sats_domain as D
 import sats_seal as L
 
 STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
@@ -103,9 +104,20 @@ class SealTests(SealBase):
     def test_reordered_stages_fail(self) -> None:
         blocks = self.lines()
         blocks[1], blocks[2] = blocks[2], blocks[1]
+        prev = "0" * 128
+        for i, blk in enumerate(blocks):
+            blk["index"] = i
+            blk["prev_hash"] = prev
+            claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+            canonical = L._canonical_bytes(claim)
+            sig = D.sign(self.priv, "block", canonical)
+            blk["sig"] = sig.hex()
+            blk["block_hash"] = L._sha512_hex(bytes.fromhex(prev) + canonical + sig)
+            prev = blk["block_hash"]
         self.rewrite(blocks)
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("Stage order invalid" in x for x in r["reasons"]), r["reasons"])
 
     def test_wrong_key_fails(self) -> None:
         other = os.path.join(self.dir, "other")
@@ -468,14 +480,20 @@ class HardeningTests(SealBase):
         self.assertIsNone(L._resolve_path(["x"], self.ledger))  # type: ignore[arg-type]
 
     def test_add_reproduction_refuses_non_object_ledger_line(self) -> None:
+        import hashlib
         led = os.path.join(self.dir, "scalar-ledger.jsonl")
         with open(led, "w", encoding="utf-8") as fh:
+            for blk in self.lines():
+                fh.write(json.dumps(blk, sort_keys=True) + "\n")
             fh.write("5\n")
-        digest = __import__("hashlib").sha256(open(self.ledger, "rb").read()).hexdigest()
-        with self.assertRaises(L.SealError):
+        digest = hashlib.sha256(open(self.artifacts["plan"], "rb").read()).hexdigest()
+        with self.assertRaises(L.SealError) as ctx:
             L.add_reproduction(led, self.priv, stage="plan", host="8020",
                                verdict="PASS", transcript_sha256=digest,
-                               transcript_path=self.ledger)
+                               transcript_path=self.artifacts["plan"], model_id="x")
+        self.assertTrue("not a JSON object" in str(ctx.exception)
+                        or "top level JSON value must be an object" in str(ctx.exception),
+                        str(ctx.exception))
 
     def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:
         import hashlib
@@ -556,15 +574,12 @@ class HardeningTests(SealBase):
         with open(log, "w", encoding="utf-8") as fh:
             fh.write("shared transcript\n")
         digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
-        for host in ("8020", "8021"):
-            L.add_reproduction(self.ledger, self.priv, stage="plan", host=host,
-                               verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        for stage in STAGES:
+            for host in ("8020", "8021"):
+                L.add_reproduction(self.ledger, self.priv, stage=stage, host=host,
+                                   verdict="PASS", transcript_sha256=digest, transcript_path=log)
         r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
-        self.assertFalse(r["ok"])
-        self.assertFalse(any("stage 'plan' has 1 distinct-host" in x for x in r["reasons"]),
-                         r["reasons"])
-        self.assertTrue(any("stage 'build' has 0 distinct-host" in x for x in r["reasons"]),
-                        r["reasons"])
+        self.assertTrue(r["ok"], r["reasons"])
 
     def test_a_reproduction_from_the_stage_host_is_not_counted(self) -> None:
         import hashlib
