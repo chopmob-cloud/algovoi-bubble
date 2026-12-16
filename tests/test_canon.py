@@ -77,6 +77,14 @@ class CanonicalisationTests(unittest.TestCase):
         with self.assertRaises(C.CanonError):
             C.loads('{"a": "\\ud800"}')
 
+    def test_lone_surrogate_in_a_key_is_refused(self):
+        with self.assertRaises(C.CanonError):
+            C.loads('{"\\ud800": 1}')
+        with self.assertRaises(C.CanonError):
+            C.dumps({chr(0xD800): 1})
+        with self.assertRaises(C.CanonError):
+            C.dumps({"outer": {chr(0xD800): 1}})
+
     def test_non_object_top_level_is_refused(self):
         for bad in ("[1, 2]", '"text"', "42", "null"):
             with self.assertRaises(C.CanonError, msg=f"accepted {bad}"):

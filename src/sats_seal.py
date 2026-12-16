@@ -146,18 +146,31 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
     """
     if stored is None:
         return None
-    # The stored string is attacker-controlled data from the ledger. Rule it out before it reaches
-    # the filesystem: traversal, drive letters, device names, over-long segments. Current limits
-    # reject absolute stored forms, so the isabs branch is legacy-only and unreachable unless the
-    # limits are relaxed.
-    try:
-        LIM.check_path(stored)
-    except LIM.LimitError:
-        return None
     root = _ledger_root(ledger_path)
     if os.path.isabs(stored):
+        # Legacy blocks may carry an absolute path. Keep the same root confinement, but apply
+        # limits to the root-relative suffix because a real temporary root can exceed the
+        # stored-relative 260-character budget on its own.
+        if len(stored) > 4096 or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in stored):
+            return None
         abs_path = os.path.abspath(stored)
+        if not (abs_path == root or abs_path.startswith(root + os.sep)):
+            return None
+        rel = os.path.relpath(abs_path, root)
+        if rel in (".", ""):
+            return None
+        try:
+            LIM.check_path(Path(rel).as_posix())
+        except LIM.LimitError:
+            return None
     else:
+        # The stored string is attacker-controlled data from the ledger. Rule it out before it
+        # reaches the filesystem: traversal, absolute forms, drive letters, device names,
+        # over-long segments.
+        try:
+            LIM.check_path(stored)
+        except LIM.LimitError:
+            return None
         # stored uses forward slashes; convert to OS path before joining
         abs_path = os.path.abspath(os.path.join(root, stored))
     # Verify it stays within the root; realpath also defeats a symlink inside the root that points out.

@@ -13,8 +13,9 @@ def _check_no_surrogates(obj):
         except UnicodeEncodeError as exc:
             raise CanonError(f"invalid string encoding: {exc}") from None
     elif isinstance(obj, dict):
-        for v in obj.values():
-            _check_no_surrogates(v)
+        for key in obj:
+            _check_no_surrogates(key)
+            _check_no_surrogates(obj[key])
     elif isinstance(obj, (list, tuple)):
         for v in obj:
             _check_no_surrogates(v)

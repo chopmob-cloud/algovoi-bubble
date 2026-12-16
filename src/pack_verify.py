@@ -115,6 +115,9 @@ def check_blocks(pack: str, blocks) -> list[dict]:
             elif _sha(full) != recorded:
                 out.append(_finding("HASH_MISMATCH", rel,
                                     "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
+        else:
+            out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
+                                "block %s has unrecognised kind %r" % (idx, kind)))
     return out
 
 
@@ -211,10 +214,9 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
                     referenced.add(val.replace("\\", "/"))
 
     for rel, _full in _walk(pack):
-        top = rel.split("/")[0]
         if rel in listed or rel in FURNITURE:
             continue
-        if top == "logs" and rel in referenced:
+        if rel in referenced:
             continue
         findings.append(_finding("EXTRA_FILE", rel, "in the pack but not in the manifest or ledger"))
 
@@ -260,9 +262,10 @@ def _ledger_blocks(pack: str) -> int:
     if not os.path.isfile(ledger):
         return 0
     try:
+        LIM.check_ledger_size(os.path.getsize(ledger))
         with open(ledger, encoding="utf-8") as fh:
             return sum(1 for line in fh if line.strip())
-    except OSError:
+    except (OSError, ValueError):
         return 0
 
 

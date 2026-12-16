@@ -106,6 +106,22 @@ class ResolveTests(unittest.TestCase):
         with self.assertRaises(L.LedgerKeyError):
             L.resolve(p, [GOOD])
 
+    def test_a_verify_exception_is_a_candidate_failure_not_fatal(self) -> None:
+        from unittest import mock
+        real = S.verify
+        calls = []
+
+        def flaky(path, pub):
+            calls.append(path)
+            if len(calls) == 1:
+                raise RuntimeError("candidate failure")
+            return real(path, pub)
+
+        with mock.patch.object(L.S, "verify", side_effect=flaky):
+            r = L.resolve(LEDGER, [GOOD, GOOD])
+        self.assertTrue(r["verified"])
+        self.assertEqual(len(r["tried"]), 2)
+
 
 class DescribeTests(unittest.TestCase):
     def test_describe_names_the_key(self) -> None:

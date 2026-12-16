@@ -58,10 +58,10 @@ def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
 
         try:
             result = S.verify(ledger_path, pub)
-        except Exception as exc:
-            # Any exception raised by the verification routine means the ledger
-            # itself is malformed/unparsable.
-            raise LedgerKeyError(f"ledger verification failed for {ledger_path}: {exc}") from exc
+        except Exception:
+            # A candidate that cannot complete verification is a candidate failure: keep searching
+            # the remaining keys. Structural ledger errors are reported by the caller as findings.
+            continue
 
         if isinstance(result, dict) and result.get("ok"):
             return {

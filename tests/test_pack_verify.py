@@ -263,6 +263,31 @@ class BlockTests(unittest.TestCase):
                    "gate_log_path": "logs/build.log", "gate_log_sha256": _sha(b"gate ran\n")}]
         self.assertIn("LEDGER_INVALID", codes(P.check_blocks(pack, blocks)))
 
+    def test_an_unknown_block_kind_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        found = P.check_blocks(pack, [{"index": 0, "kind": "forged"}])
+        self.assertIn("LEDGER_INVALID", codes(found))
+        self.assertTrue(any("unrecognised kind" in f["detail"] for f in found), found)
+
+    def test_a_referenced_transcript_outside_logs_is_not_an_extra_file(self) -> None:
+        tmp = tempfile.mkdtemp()
+        pack = make_ledger_pack(tmp)
+        priv = S.load_priv(os.path.join(tmp, "ledger-keys", "key.priv.pem"))
+        tr_dir = os.path.join(pack, "transcripts")
+        os.makedirs(tr_dir, exist_ok=True)
+        tr = os.path.join(tr_dir, "plan.json")
+        with open(tr, "wb") as fh:
+            fh.write(b'{"stage": "plan"}\n')
+        S.add_reproduction(
+            os.path.join(pack, "ledger.jsonl"), priv, stage="plan", host="8020",
+            verdict="PASS", transcript_sha256=_sha(b'{"stage": "plan"}\n'),
+            transcript_path=tr, model_id="fixture",
+        )
+        r = _verify(pack)
+        self.assertTrue(r["ok"], r["findings"])
+        self.assertNotIn("EXTRA_FILE", codes(r["findings"]))
+        self.assertNotIn("transcripts/plan.json", [f["file"] for f in r["findings"]])
+
     def test_a_reproduction_without_a_hash_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
@@ -514,6 +539,17 @@ class JsonTests(unittest.TestCase):
     def test_a_pack_without_a_ledger_counts_zero_blocks(self):
         doc = json.loads(self._run(make_pack(tempfile.mkdtemp()), ["--json"])[1])
         self.assertEqual(doc["counts"]["ledger_blocks"], 0)
+
+    def test_block_count_does_not_scan_an_oversized_ledger(self):
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "ledger.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write("x" * 100 + "\n")
+        old = P.LIM.MAX_LEDGER_BYTES
+        P.LIM.MAX_LEDGER_BYTES = 10
+        try:
+            self.assertEqual(P._ledger_blocks(pack), 0)
+        finally:
+            P.LIM.MAX_LEDGER_BYTES = old
 
     def test_the_exit_code_does_not_change_with_the_format(self):
         clean = make_pack(tempfile.mkdtemp())

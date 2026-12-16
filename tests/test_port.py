@@ -14,6 +14,7 @@ import shutil
 import tempfile
 import unittest
 
+import sats_domain as D
 import sats_seal as L
 
 STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
@@ -91,19 +92,37 @@ class PortabilityTests(PortableBase):
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertFalse(r["ok"], "ledger accepted a transcript outside its root")
 
+    def _rewrite_last_repro_absolute(self, abs_path: str) -> None:
+        blocks = [json.loads(x) for x in open(self.ledger, encoding="utf-8") if x.strip()]
+        b = blocks[-1]
+        self.assertEqual(b["kind"], "reproduction")
+        b["transcript_path"] = abs_path
+        claim = {k: v for k, v in b.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        sig = D.sign(self.priv, "block", canonical)
+        b["sig"] = sig.hex()
+        b["block_hash"] = L._sha512_hex(bytes.fromhex(b["prev_hash"]) + canonical + sig)
+        with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
+            for blk in blocks:
+                fh.write(json.dumps(blk, sort_keys=True) + "\n")
+
     def test_legacy_absolute_path_verifies(self) -> None:
         self.reproduce()
-        # rewrite one reproduction to an absolute path and re-sign it the honest way
-        blocks = [json.loads(x) for x in open(self.ledger, encoding="utf-8") if x.strip()]
-        self.assertEqual(blocks[-1]["kind"], "reproduction")
-        blocks.pop()
-        with open(self.ledger, "w", encoding="utf-8") as fh:
-            for b in blocks:
-                fh.write(json.dumps(b, sort_keys=True) + "\n")
-        log = os.path.join(self.dir, "logs", "bench.log")
-        L.add_reproduction(self.ledger, self.priv, stage="bench", host="8020", verdict="PASS",
-                           transcript_sha256=_sha(log), transcript_path=log, model_id="x")
-        self.assertTrue(L.verify(self.ledger, self.pub, require_reproductions=True)["ok"])
+        log = os.path.abspath(os.path.join(self.dir, "logs", "bench.log"))
+        self.assertTrue(os.path.isabs(log))
+        self._rewrite_last_repro_absolute(log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True)
+        self.assertTrue(r["ok"], r["reasons"])
+
+    def test_legacy_absolute_path_outside_root_is_refused(self) -> None:
+        self.reproduce()
+        outside = os.path.abspath(os.path.join(self.root, "outside.log"))
+        with open(outside, "w", encoding="utf-8") as fh:
+            fh.write("outside\n")
+        self._rewrite_last_repro_absolute(outside)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("escapes ledger root" in x for x in r["reasons"]), r["reasons"])
 
     def test_reproductions_survive_move(self) -> None:
         self.reproduce()

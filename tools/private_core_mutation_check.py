@@ -123,11 +123,32 @@ MUTANTS = [
         ["tests/test_seal.py"],
     ),
     (
-        "P16-pack-logs-referenced-only",
+        "P16-pack-referenced-files-skipped",
         "pack_verify.py",
-        '        if top == "logs" and rel in referenced:\n            continue',
-        '        if top == "logs":\n            continue',
+        "        if rel in referenced:\n            continue",
+        "        if False:\n            continue",
         ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P17-pack-unknown-kind-refused",
+        "pack_verify.py",
+        '        else:\n            out.append(_finding("LEDGER_INVALID", "ledger.jsonl",\n                                "block %s has unrecognised kind %r" % (idx, kind)))',
+        "        else:\n            pass",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P18-canon-key-surrogates",
+        "sats_canon.py",
+        "        for key in obj:\n            _check_no_surrogates(key)\n            _check_no_surrogates(obj[key])",
+        "        for key in obj:\n            _check_no_surrogates(obj[key])",
+        ["tests/test_canon.py"],
+    ),
+    (
+        "P19-ledger-key-verify-exception",
+        "ledger_key.py",
+        "        except Exception:\n            # A candidate that cannot complete verification is a candidate failure: keep searching\n            # the remaining keys. Structural ledger errors are reported by the caller as findings.\n            continue",
+        "        except Exception as exc:\n            raise LedgerKeyError(str(exc))",
+        ["tests/test_ledger_key.py"],
     ),
 ]
 
