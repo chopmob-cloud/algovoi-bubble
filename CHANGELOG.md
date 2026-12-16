@@ -24,6 +24,12 @@ All notable changes to this project are recorded here. The format follows
   are enabled on the repository.
 
 ### Fixed
+- `migration_window.py`: a `MigrationWindow` constructed with
+  `open_window=False` and `conformance_ok=False` now raises
+  `ConformanceRequired` instead of starting closed and bypassing the P4
+  conformance gate; `open_window=False` remains allowed after conformance.
+  Two regression tests cover both paths and the harness adds mutant
+  `MW02-closed-window-constructor-bypass`.
 - `bubble_kat.py` / `kat/bubble_kat.py`: an attempted ML-KEM-768 VAL
   decapsulation that returns the wrong shared secret or raises now increments a
   `failed` counter and fails the KAT gate rather than being counted as
@@ -44,7 +50,7 @@ All notable changes to this project are recorded here. The format follows
   protocol-relative `Location` inherits the base scheme and is followed;
   `QueuedTransport.flush` re-queues every undelivered statement in order after
   a transport failure.
-- CI: the suite step runs `pytest -q tests test_sats.py` (771 tests, including
+- CI: the suite step runs `pytest -q tests test_sats.py` (773 tests, including
   the 35 plain-class KEM-binding tests and the 25 root SATS tests that
   `unittest discover` did not collect); `compileall` includes the root SATS
   files; the mutation step now runs the merge-gate, CRL, CRL-fetch, root-custody,

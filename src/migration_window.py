@@ -42,6 +42,12 @@ class MigrationWindow:
         self.old = old
         self.new = new
         self.conformance_ok = conformance_ok
+        # A window must not be constructed already closed before conformance
+        # has passed: that would bypass close()'s conformance gate entirely.
+        if not open_window and not conformance_ok:
+            raise ConformanceRequired(
+                "a window cannot start closed before conformance has "
+                "passed on the new algorithm")
         self.open = open_window
         self.closed_at_era: int | None = None
 
