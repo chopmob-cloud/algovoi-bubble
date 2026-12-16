@@ -5,10 +5,16 @@ from typing import List
 
 CUSTODY_MODE = 0o600
 
-# A PEM private-key block header, with the optional algorithm prefix. The bare words "PRIVATE KEY"
-# appear in prose, in this file, and in tests, so matching the phrase flags the scanner's own source
-# and makes the check unusable as a precondition.
-_PEM_PRIVATE = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----", re.IGNORECASE)
+# A PEM private-key block header, with an optional bounded algorithm prefix. The bare words
+# "PRIVATE KEY" appear in prose, in this file, and in tests, so matching the phrase flags the
+# scanner's own source and makes the check unusable as a precondition. The prefix bound keeps the
+# longest possible match (11 + 31 + 1 + 16 = 59 bytes) shorter than _SCAN_OVERLAP, so a header
+# straddling a chunk boundary is never lost.
+_PEM_PREFIX_MAX = 31
+_PEM_PRIVATE = re.compile(
+    rb"-----BEGIN (?:[A-Z0-9 ]{1," + str(_PEM_PREFIX_MAX).encode("ascii") + rb"} )?PRIVATE KEY-----",
+    re.IGNORECASE,
+)
 _SCAN_CHUNK = 1 << 20
 _SCAN_OVERLAP = 64
 
@@ -86,10 +92,10 @@ def scan_for_key_material(root: str):
     if not os.path.isdir(root):
         raise CustodyError("scan root is not a directory")
     hits = []
-    walk_errors: List[str] = []
+    scan_errors: List[str] = []
 
     def _on_walk_error(exc: OSError) -> None:
-        walk_errors.append(str(exc))
+        scan_errors.append(str(exc))
 
     for dirpath, _, filenames in os.walk(root, onerror=_on_walk_error):
         for fname in filenames:
@@ -108,12 +114,13 @@ def scan_for_key_material(root: str):
                             break
                         carry = window[-_SCAN_OVERLAP:]
             except OSError as exc:
-                raise CustodyError(f"cannot read file during key scan: {fpath}: {exc}") from exc
+                scan_errors.append(f"cannot read file during key scan: {fpath}: {exc}")
+                continue
             if hit:
                 rel = os.path.relpath(fpath, root)
                 hits.append(rel)
-    if walk_errors:
-        raise CustodyError("could not scan every directory: " + "; ".join(walk_errors))
+    if scan_errors:
+        raise CustodyError("key scan incomplete: " + "; ".join(scan_errors))
     return {"ok": not hits, "hits": hits}
 
 def load_signing_key(key_path, work_tree, platform=None):

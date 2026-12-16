@@ -198,6 +198,28 @@ class SealTests(SealBase):
         with open(ledger, encoding="utf-8") as fh:
             self.assertEqual(len([ln for ln in fh if ln.strip()]), 1)
 
+    def test_ledger_lock_times_out_when_held(self) -> None:
+        import threading
+        from unittest import mock
+
+        errors: list = []
+
+        def second() -> None:
+            try:
+                with L._ledger_lock(self.ledger):
+                    errors.append(RuntimeError("lock acquired while already held"))
+            except BaseException as exc:
+                errors.append(exc)
+
+        with mock.patch.object(L, "LEDGER_LOCK_TIMEOUT", 0.2):
+            with L._ledger_lock(self.ledger):
+                thread = threading.Thread(target=second, daemon=True)
+                thread.start()
+                thread.join(5)
+                self.assertFalse(thread.is_alive(), "second lock waited past the timeout")
+        self.assertEqual(len(errors), 1)
+        self.assertIsInstance(errors[0], L.SealError)
+
     def test_failed_gate_fails(self) -> None:
         ledger2 = os.path.join(self.dir, "ledger2.jsonl")
         for i, st in enumerate(STAGES):

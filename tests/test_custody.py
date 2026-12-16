@@ -262,6 +262,25 @@ class ScanTests(unittest.TestCase):
             self.assertEqual(res["ok"], expect, f"{name}: {res['hits']}")
             os.remove(path)
 
+    def test_max_prefix_pem_header_straddling_chunk_is_detected(self) -> None:
+        header = b"-----BEGIN " + b"A" * 31 + b" PRIVATE KEY-----\nMIIB\n"
+        pad = (1 << 20) - 20
+        path = os.path.join(self.tmp, "max-prefix-straddle.bin")
+        with open(path, "wb") as fh:
+            fh.write(b"x" * pad + header)
+        res = CU.scan_for_key_material(self.tmp)
+        self.assertFalse(res["ok"])
+        self.assertIn("max-prefix-straddle.bin", res["hits"])
+        os.remove(path)
+
+    def test_unreadable_file_is_refused_not_ignored(self) -> None:
+        path = os.path.join(self.tmp, "unreadable.bin")
+        with open(path, "wb") as fh:
+            fh.write(b"x\n")
+        with mock.patch("builtins.open", side_effect=PermissionError("denied")):
+            with self.assertRaises(CU.CustodyError):
+                CU.scan_for_key_material(self.tmp)
+
     def test_missing_scan_root_is_refused(self) -> None:
         with self.assertRaises(CU.CustodyError):
             CU.scan_for_key_material(os.path.join(self.tmp, "does-not-exist"))

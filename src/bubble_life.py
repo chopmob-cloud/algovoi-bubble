@@ -132,6 +132,23 @@ class Policy:
     destroy_after_days: int | None = None
     retains_past: bool = False
 
+    def __post_init__(self) -> None:
+        if self.name not in ("death", "dormancy"):
+            raise LifeError("unknown policy")
+        if (not isinstance(self.stale_after_days, int) or isinstance(self.stale_after_days, bool)
+                or self.stale_after_days < 0):
+            raise LifeError("stale_after_days must be a non‑negative integer")
+        if self.destroy_after_days is not None:
+            if (not isinstance(self.destroy_after_days, int)
+                    or isinstance(self.destroy_after_days, bool) or self.destroy_after_days < 0):
+                raise LifeError("destroy_after_days must be a non‑negative integer")
+            if self.destroy_after_days < self.stale_after_days:
+                raise LifeError("destroy_after_days must be >= stale_after_days")
+        elif self.name == "dormancy":
+            raise LifeError("dormancy requires destroy_after_days")
+        if self.name == "death" and self.retains_past:
+            raise LifeError("death policy cannot retain past epochs")
+
 def death(*, stale_after_days: int = 2) -> Policy:
     """
     Policy with no dormant tail. Only the current epoch is openable.

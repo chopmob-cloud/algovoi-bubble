@@ -158,7 +158,17 @@ def _ledger_lock(ledger_path: str):
                     pass
         else:
             import fcntl
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            deadline = time.monotonic() + LEDGER_LOCK_TIMEOUT
+            while True:
+                try:
+                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError as exc:
+                    if time.monotonic() >= deadline:
+                        raise SealError("timed out waiting for the ledger lock") from exc
+                    time.sleep(0.05)
+                except OSError as exc:
+                    raise SealError("failed to acquire the ledger lock") from exc
             try:
                 yield
             finally:

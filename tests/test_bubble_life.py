@@ -155,6 +155,18 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(BL.LifeError):
             BL.dormancy(stale_after_days=90, destroy_after_days=30)
 
+    def test_direct_policy_construction_enforces_the_invariants(self) -> None:
+        with self.assertRaises(BL.LifeError):
+            BL.Policy(name="dormancy", stale_after_days=90, destroy_after_days=10, retains_past=True)
+        with self.assertRaises(BL.LifeError):
+            BL.Policy(name="bogus", stale_after_days=1)
+        with self.assertRaises(BL.LifeError):
+            BL.Policy(name="dormancy", stale_after_days=1, destroy_after_days=None, retains_past=True)
+        with self.assertRaises(BL.LifeError):
+            BL.Policy(name="death", stale_after_days=1, destroy_after_days=1, retains_past=True)
+        self.assertEqual(BL.Policy(name="dormancy", stale_after_days=30, destroy_after_days=90).name,
+                         "dormancy")
+
     def test_death_refuses_every_epoch_but_the_current_one(self) -> None:
         p = BL.death(stale_after_days=2)
         self.assertTrue(BL.openable(p, blob_epoch=5, current_epoch=5, days_idle=0))

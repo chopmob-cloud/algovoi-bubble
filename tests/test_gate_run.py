@@ -289,9 +289,9 @@ class SecurityTests(unittest.TestCase):
                 self.closed = True
 
         stream = Tracked()
-        sink = []
-        G._read_capped(stream, 7, sink)
-        self.assertEqual(sink, [data[:7]])
+        capture = G._Capture()
+        G._read_capped(stream, 7, capture)
+        self.assertEqual(capture.snapshot(), data[:7])
         self.assertEqual(stream.bytes_read, len(data), "excess output was not drained")
         self.assertTrue(stream.closed)
 

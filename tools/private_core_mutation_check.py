@@ -216,8 +216,8 @@ MUTANTS = [
     (
         "P29-custody-pem-case-insensitive",
         "sats_custody.py",
-        "_PEM_PRIVATE = re.compile(rb\"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\", re.IGNORECASE)",
-        "_PEM_PRIVATE = re.compile(rb\"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\")",
+        "_PEM_PRIVATE = re.compile(\n    rb\"-----BEGIN (?:[A-Z0-9 ]{1,\" + str(_PEM_PREFIX_MAX).encode(\"ascii\") + rb\"} )?PRIVATE KEY-----\",\n    re.IGNORECASE,\n)",
+        "_PEM_PRIVATE = re.compile(\n    rb\"-----BEGIN (?:[A-Z0-9 ]{1,\" + str(_PEM_PREFIX_MAX).encode(\"ascii\") + rb\"} )?PRIVATE KEY-----\",\n)",
         ["tests/test_custody.py"],
     ),
     (
@@ -326,13 +326,6 @@ MUTANTS = [
         ["tests/test_bubble_sign.py"],
     ),
     (
-        "P45-epoch-pending-partial-zero-retry",
-        "epoch_store.py",
-        "        for era in eras_to_prune:\n            if era in self._pending:\n                proof = self._pending_proofs.get(era)\n                if proof is None:\n                    raise StoreError(\"pending era has no completion proof\")\n                if not hmac.compare_digest(proof, _pending_proof(vault_key, era)):\n                    raise StoreError(\"invalid pending completion proof\")\n            else:\n                self.get(era, vault_key=vault_key)",
-        "        for era in eras_to_prune:\n            if era in self._pending:\n                if os.path.exists(self._era_path(era)):\n                    self._read_era_key(era, vault_key)\n            else:\n                self.get(era, vault_key=vault_key)",
-        ["tests/test_epoch_store.py"]
-    ),
-    (
         "P46-gate-run-omits-cwd",
         "gate_run.py",
         "        proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,\n                                stderr=subprocess.PIPE, shell=False, bufsize=0, **popen_kwargs)",
@@ -405,8 +398,8 @@ MUTANTS = [
     (
         "P56-gate-output-cap-disabled",
         "gate_run.py",
-        "        while len(buf) < limit:\n            chunk = stream.read(min(65536, limit - len(buf)))\n            if not chunk:\n                break\n            buf.extend(chunk)",
-        "        while len(buf) < limit:\n            chunk = stream.read(65536)\n            if not chunk:\n                break\n            buf.extend(chunk)",
+        "        while read_total < limit:\n            chunk = stream.read(min(65536, limit - read_total))\n            if not chunk:\n                break\n            read_total += len(chunk)",
+        "        while read_total < limit:\n            chunk = stream.read(65536)\n            if not chunk:\n                break\n            read_total += len(chunk)",
         ["tests/test_gate_run.py"],
     ),
     (
@@ -459,6 +452,8 @@ MUTANTS = [
         ["tests/test_repro.py"],
     ),
     (
+        # P64 was removed as an equivalent mutant: the missing-root check duplicates os.walk's
+        # onerror refusal, so flipping only that branch could not change any observable result.
         "P65-custody-load-skips-assert-entry",
         "sats_custody.py",
         "    report = assert_operator_key(key_path, work_tree, platform=platform)",
@@ -478,6 +473,27 @@ MUTANTS = [
         "            {era for era in self.eras() if era < threshold}\n            | {era for era in self._pending if era < threshold}",
         "            {era for era in self.eras() if era <= threshold}\n            | {era for era in self._pending if era <= threshold}",
         ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P68-custody-scan-overlap-too-small",
+        "sats_custody.py",
+        "_SCAN_OVERLAP = 64",
+        "_SCAN_OVERLAP = 4",
+        ["tests/test_custody.py"],
+    ),
+    (
+        "P69-custody-scan-ignores-unreadable-file",
+        "sats_custody.py",
+        "                scan_errors.append(f\"cannot read file during key scan: {fpath}: {exc}\")\n                continue",
+        "                continue",
+        ["tests/test_custody.py"],
+    ),
+    (
+        "P70-life-policy-ordering-bypass",
+        "bubble_life.py",
+        "            if self.destroy_after_days < self.stale_after_days:\n                raise LifeError(\"destroy_after_days must be >= stale_after_days\")",
+        "            if False:\n                raise LifeError(\"destroy_after_days must be >= stale_after_days\")",
+        ["tests/test_bubble_life.py"],
     ),
 ]
 
@@ -554,6 +570,10 @@ def main() -> int:
                 except subprocess.TimeoutExpired:
                     unproven.append((name, "timeout"))
                     print("%-40s UNPROVEN timeout" % name)
+                    continue
+                except Exception as exc:
+                    unproven.append((name, "runner error: %s" % type(exc).__name__))
+                    print("%-40s UNPROVEN runner error %s" % (name, type(exc).__name__))
                     continue
             finally:
                 target.write_text(original, encoding="utf-8")

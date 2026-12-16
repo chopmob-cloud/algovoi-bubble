@@ -75,19 +75,19 @@ class _Capture:
 READER_JOIN_SECONDS = 5
 
 
-def _read_capped(stream, limit: int, sink: list, capture: _Capture | None = None) -> None:
+def _read_capped(stream, limit: int, capture: _Capture | None = None) -> None:
     """Keep at most *limit* bytes from *stream* and drain the rest without storing it.
 
     Chunks are also published to *capture* as they arrive, so the caller can keep output
     already produced even when a descendant keeps the pipe open past the reader join deadline.
     """
-    buf = bytearray()
+    read_total = 0
     try:
-        while len(buf) < limit:
-            chunk = stream.read(min(65536, limit - len(buf)))
+        while read_total < limit:
+            chunk = stream.read(min(65536, limit - read_total))
             if not chunk:
                 break
-            buf.extend(chunk)
+            read_total += len(chunk)
             if capture is not None:
                 capture.add(chunk)
         while True:
@@ -101,7 +101,6 @@ def _read_capped(stream, limit: int, sink: list, capture: _Capture | None = None
             stream.close()
         except Exception:
             pass
-    sink.append(bytes(buf))
 
 
 def _join_readers(streams, readers) -> None:
@@ -180,11 +179,10 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
         proc = subprocess.Popen(argv, cwd=workdir, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, shell=False, bufsize=0, **popen_kwargs)
         captures = [_Capture(), _Capture()]
-        sinks = ([], [])
         streams = (proc.stdout, proc.stderr)
-        for stream, sink, capture in zip(streams, sinks, captures):
+        for stream, capture in zip(streams, captures):
             reader = threading.Thread(target=_read_capped,
-                                      args=(stream, MAX_OUTPUT_BYTES + 1, sink, capture), daemon=True)
+                                      args=(stream, MAX_OUTPUT_BYTES + 1, capture), daemon=True)
             reader.start()
             readers.append(reader)
         try:
