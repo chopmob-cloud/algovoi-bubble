@@ -68,6 +68,19 @@ class ManifestSignatureTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertTrue(any("public key load failed" in x for x in r["reasons"]), r["reasons"])
 
+    def test_explicit_empty_key_path_does_not_fall_back(self) -> None:
+        from unittest import mock
+        import sats_custody as CU
+        with mock.patch.object(CU, "load_signing_key", return_value="sentinel") as load, \
+                mock.patch.object(B, "operator_key_path", side_effect=AssertionError("default path used")):
+            self.assertEqual(B.load_operator_key(""), "sentinel")
+            self.assertEqual(load.call_args.args[0], "")
+
+    def test_empty_env_override_is_not_ignored(self) -> None:
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"SATS_KEY_PATH": ""}, clear=False):
+            self.assertEqual(B.operator_key_path(), "")
+
     def test_custody_uses_the_resolved_path_when_a_symlink_is_swapped(self) -> None:
         from unittest import mock
         import sats_custody as CU

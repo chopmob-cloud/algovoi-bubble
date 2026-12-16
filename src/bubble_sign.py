@@ -7,17 +7,18 @@ from typing import Dict, List
 import sats_seal as L
 def operator_key_path() -> str:
     """Where the operator signing key lives. Outside the tree by contract; override with SATS_KEY_PATH."""
-    import os as _os
-    return _os.environ.get("SATS_KEY_PATH") or _os.path.join(
-        _os.path.expanduser("~"), "sats-custody", "key.priv.pem")
+    override = os.environ.get("SATS_KEY_PATH")
+    if override is not None:
+        return override
+    return os.path.join(os.path.expanduser("~"), "sats-custody", "key.priv.pem")
 
 
 def load_operator_key(path: str | None = None):
     """Custody-checked load. Refuses a key that resolves inside the shipped tree."""
     import sats_custody as CU
-    chosen = path or operator_key_path()
-    # load_signing_key performs the custody check and opens the resolved path, not the original
-    # symlink path, so a symlink swapped after the check cannot redirect the read.
+    chosen = operator_key_path() if path is None else path
+    # load_signing_key performs the custody checks on the resolved path and rechecks the
+    # opened descriptor, so a key path or symlink swapped before the read is refused.
     return CU.load_signing_key(chosen, CU.default_work_tree())
 
 

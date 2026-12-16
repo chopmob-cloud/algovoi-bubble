@@ -177,7 +177,7 @@ class CustodyReportTests(unittest.TestCase):
         shutil.copy2(self.priv_path, inside)
         loader = mock.Mock(side_effect=AssertionError(
             "the in-tree private key was read before the custody check"))
-        with mock.patch("sats_seal.load_priv", loader):
+        with mock.patch("sats_seal.load_priv_bytes", loader):
             with self.assertRaises(CU.CustodyError):
                 CU.load_signing_key(inside, self.tree, platform="nt")
         loader.assert_not_called()

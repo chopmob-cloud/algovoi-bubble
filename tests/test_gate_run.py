@@ -193,6 +193,22 @@ class SecurityTests(unittest.TestCase):
         time.sleep(1.8)
         self.assertFalse(os.path.exists(marker), "a timed-out gate left a descendant running")
 
+    def test_normal_exit_with_a_stalled_descendant_kills_the_tree(self) -> None:
+        if os.name != "posix":
+            self.skipTest("process-group kill test runs on POSIX")
+        from unittest import mock
+        import time
+        marker = os.path.join(tempfile.mkdtemp(), "normal-grandchild.txt")
+        grand = "import time; time.sleep(1.5); open(%r, 'w').write('x')" % marker
+        code = ("import subprocess, sys; subprocess.Popen([sys.executable, '-c', %r]); sys.exit(0)"
+                % grand)
+        with mock.patch.object(G, "READER_JOIN_SECONDS", 0.2):
+            r = G.run_gate([sys.executable, "-c", code], tmp_log())
+        self.assertFalse(r["timed_out"])
+        self.assertEqual(r["rc"], 0)
+        time.sleep(1.8)
+        self.assertFalse(os.path.exists(marker), "a normal exit left a pipe-holding descendant running")
+
     def test_timeout_is_recorded_not_raised(self) -> None:
         log = tmp_log()
         r = G.run_gate([sys.executable, "-c", "import time; time.sleep(2)"], log, timeout=0.2)
@@ -256,8 +272,10 @@ class SecurityTests(unittest.TestCase):
         proc = FakeProc()
         log = tmp_log()
         with mock.patch.object(G, "READER_JOIN_SECONDS", 0.05), \
+                mock.patch.object(G, "_kill_process_tree") as killer, \
                 mock.patch.object(G.subprocess, "Popen", return_value=proc):
             r = G.run_gate(["fake-gate"], log)
+        killer.assert_called_once_with(proc)
         text = open(log, encoding="utf-8").read()
         self.assertIn("PARTIAL-OUT", text)
         self.assertIn("PARTIAL-ERR", text)

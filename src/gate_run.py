@@ -103,10 +103,18 @@ def _read_capped(stream, limit: int, capture: _Capture | None = None) -> None:
             pass
 
 
-def _join_readers(streams, readers) -> None:
-    """Join reader threads, then close and join any that are still blocked on a held pipe."""
+def _join_readers(streams, readers, proc=None) -> bool:
+    """Join reader threads; if a reader is stalled on a held pipe, kill the process tree and close."""
+    stalled = False
+    killed = False
     for reader in readers:
         reader.join(timeout=READER_JOIN_SECONDS)
+        if reader.is_alive():
+            stalled = True
+            if proc is not None and not killed:
+                _kill_process_tree(proc)
+                killed = True
+                reader.join(timeout=1)
     for stream, reader in zip(streams, readers):
         if reader.is_alive():
             try:
@@ -114,10 +122,11 @@ def _join_readers(streams, readers) -> None:
             except Exception:
                 pass
             reader.join(timeout=1)
+    return stalled
 
 
 def _kill_process_tree(proc) -> None:
-    """Terminate the child and any descendants it spawned after a timeout."""
+    """Terminate the child and any descendants (after a timeout or a stalled pipe)."""
     if os.name == "nt":
         try:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
@@ -191,7 +200,7 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
             timed_out = True
             rc = 124
             _kill_process_tree(proc)
-        _join_readers(streams, readers)
+        _join_readers(streams, readers, proc=proc)
         stdout = captures[0].snapshot()
         stderr = pre_err + captures[1].snapshot()
     except (OSError, ValueError) as exc:

@@ -509,6 +509,20 @@ MUTANTS = [
         "            if False:\n                raise StoreError(\"era is in the future\")",
         ["tests/test_epoch_store.py"],
     ),
+    (
+        "P73-sign-empty-key-path-fallback",
+        "bubble_sign.py",
+        "    chosen = operator_key_path() if path is None else path",
+        "    chosen = path or operator_key_path()",
+        ["tests/test_bubble_sign.py"],
+    ),
+    (
+        "P74-gate-orphan-on-stalled-pipe",
+        "gate_run.py",
+        "        _join_readers(streams, readers, proc=proc)",
+        "        _join_readers(streams, readers)",
+        ["tests/test_gate_run.py"],
+    ),
 ]
 
 
