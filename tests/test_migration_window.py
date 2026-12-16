@@ -75,6 +75,19 @@ class NoSilentSwapsControls(unittest.TestCase):
                                      "conformance_ok": False,
                                      "open": True, "closed_at_era": None})
 
+    def test_a_window_cannot_start_closed_before_conformance(self):
+        with self.assertRaises(MW.ConformanceRequired):
+            MW.MigrationWindow(old="a", new="b", conformance_ok=False,
+                               open_window=False)
+
+    def test_a_closed_window_is_allowed_after_conformance(self):
+        w = MW.MigrationWindow(old="a", new="b", conformance_ok=True,
+                               open_window=False)
+        self.assertFalse(w.open)
+        self.assertEqual(w.verify("b"), "b")
+        with self.assertRaises(MW.OldAlgorithmRefused):
+            w.verify("a")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
