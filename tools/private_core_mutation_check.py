@@ -118,8 +118,8 @@ MUTANTS = [
     (
         "P15-seal-strict-gate-rc",
         "sats_seal.py",
-        "            if isinstance(gate_rc, bool) or not isinstance(gate_rc, int) or gate_rc != 0:\n                block_ok = False\n                block_reasons.append(f\"gate_rc invalid or non‑zero at index {idx}\")",
-        "            if gate_rc != 0:\n                block_ok = False\n                block_reasons.append(f\"gate_rc invalid or non‑zero at index {idx}\")",
+        "            if isinstance(gate_rc, bool) or not isinstance(gate_rc, int) or gate_rc != 0:\n                block_ok = False",
+        "            if gate_rc != 0:\n                block_ok = False",
         ["tests/test_seal.py"],
     ),
     (
