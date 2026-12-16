@@ -384,8 +384,8 @@ MUTANTS = [
     (
         "P54-epoch-era-symlink-follow",
         "epoch_store.py",
-        "    if not stat.S_ISREG(st.st_mode):\n        raise StoreError(\"era path must be a regular file\")\n    open_flags = flags | getattr(os, \"O_NOFOLLOW\", 0)",
-        "    open_flags = flags",
+        "    if not stat.S_ISREG(st.st_mode):\n        raise StoreError(\"era path must be a regular file\")\n    open_flags = flags | getattr(os, \"O_NOFOLLOW\", 0)\n    try:\n        fd = os.open(path, open_flags)\n    except OSError as exc:\n        raise StoreError(\"cannot open era file\") from exc\n    try:\n        fst = os.fstat(fd)\n        if not stat.S_ISREG(fst.st_mode):\n            raise StoreError(\"era path must be a regular file\")\n        if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):\n            raise StoreError(\"era path changed while opening\")",
+        "    open_flags = flags\n    try:\n        fd = os.open(path, open_flags)\n    except OSError as exc:\n        raise StoreError(\"cannot open era file\") from exc\n    try:\n        fst = os.fstat(fd)",
         ["tests/test_epoch_store.py"],
     ),
     (
