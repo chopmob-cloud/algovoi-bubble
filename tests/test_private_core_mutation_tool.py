@@ -10,6 +10,7 @@ import contextlib
 import importlib.util
 import io
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -71,7 +72,7 @@ class MutationHarnessTests(unittest.TestCase):
         self.assertIn("UNPROVEN anchor count 0", out)
         self.assertIn("killed=0 survived=0 unproven=1", out)
 
-    def test_a_write_error_is_unproven_not_an_uncaught_exception(self) -> None:
+    def test_an_os_error_during_write_is_unproven_not_an_uncaught_exception(self) -> None:
         root = self._fixture()
         mutants = [("M04", "sample_mod.py", "    return 1", "    return 2",
                     ["tests/test_sample_mod.py"])]
@@ -93,6 +94,81 @@ class MutationHarnessTests(unittest.TestCase):
         self.assertEqual(rc, 1, out.getvalue())
         self.assertIn("UNPROVEN write failed OSError", out.getvalue())
         self.assertIn("killed=0 survived=0 unproven=1", out.getvalue())
+
+    def test_a_baseline_failure_fails_the_gate(self) -> None:
+        root = self._fixture()
+        Path(root, "tests", "test_sample_mod.py").write_text(
+            "def test_always_fails():\n    assert False\n", encoding="utf-8"
+        )
+        mutants = [("M05", "sample_mod.py", "    return 1", "    return 2",
+                    ["tests/test_sample_mod.py"])]
+        rc, out = self._run(root, mutants)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("BASELINE FAILED", out)
+        self.assertIn("unproven=1", out)
+
+    def test_a_syntax_error_in_a_mutant_is_unproven(self) -> None:
+        root = self._fixture()
+        mutants = [("M06", "sample_mod.py", "    return 1", "    return :",
+                    ["tests/test_sample_mod.py"])]
+        rc, out = self._run(root, mutants)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("UNPROVEN mutant does not compile", out)
+        self.assertIn("killed=0 survived=0 unproven=1", out)
+
+    def test_a_restore_failure_aborts_with_a_failed_exit(self) -> None:
+        root = self._fixture()
+        mutants = [("M07", "sample_mod.py", "    return 1", "    return 2",
+                    ["tests/test_sample_mod.py"])]
+        real_write = Path.write_text
+        writes = []
+
+        def flaky_restore(path: Path, data: str, *args, **kwargs):
+            if path.name == "sample_mod.py":
+                writes.append(data)
+                if len(writes) == 2:
+                    raise OSError("simulated restore lock")
+            return real_write(path, data, *args, **kwargs)
+
+        out = io.StringIO()
+        with mock.patch.object(TOOL, "ROOT", Path(root)), \
+                mock.patch.object(TOOL, "MUTANTS", mutants), \
+                mock.patch.object(Path, "write_text", flaky_restore), \
+                contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as caught:
+                TOOL.main()
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn("RESTORE FAILED M07", out.getvalue())
+
+    def test_runner_timeout_and_error_are_unproven(self) -> None:
+        root = self._fixture()
+        mutants = [
+            ("M08", "sample_mod.py", "    return 1", "    return 2",
+             ["tests/test_sample_mod.py"]),
+            ("M09", "sample_mod.py", "UNUSED = 1", "UNUSED = 2",
+             ["tests/test_sample_mod.py"]),
+        ]
+        calls = []
+
+        def flaky_runner(work, env, tests, timeout=180):
+            calls.append(1)
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(["pytest"], 0, "1 passed\n", "")
+            if len(calls) == 2:
+                raise subprocess.TimeoutExpired("pytest", timeout)
+            raise RuntimeError("runner failed")
+
+        out = io.StringIO()
+        with mock.patch.object(TOOL, "ROOT", Path(root)), \
+                mock.patch.object(TOOL, "MUTANTS", mutants), \
+                mock.patch.object(TOOL, "_run_pytest", flaky_runner), \
+                contextlib.redirect_stdout(out):
+            rc = TOOL.main()
+        text = out.getvalue()
+        self.assertEqual(rc, 1, text)
+        self.assertIn("UNPROVEN timeout", text)
+        self.assertIn("UNPROVEN runner error RuntimeError", text)
+        self.assertIn("killed=0 survived=0 unproven=2", text)
 
 
 if __name__ == "__main__":
