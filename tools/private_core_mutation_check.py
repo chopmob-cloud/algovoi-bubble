@@ -101,6 +101,34 @@ MUTANTS = [
         "    if False:\n        body += \"\\n[output truncated at %d bytes]\\n\" % MAX_OUTPUT_BYTES",
         ["tests/test_gate_run.py"],
     ),
+    (
+        "P13-pack-stage-log-required",
+        "pack_verify.py",
+        '            if not isinstance(rel, str) or not rel:\n                out.append(_finding("LEDGER_INVALID", "ledger.jsonl",\n                                    "stage block %s records no gate log" % idx))',
+        '            if False:\n                out.append(_finding("LEDGER_INVALID", "ledger.jsonl",\n                                    "stage block %s records no gate log" % idx))',
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P14-bubblesign-legacy-default",
+        "bubble_sign.py",
+        "        if not verified and allow_legacy:",
+        "        if not verified:",
+        ["tests/test_bubble_sign.py"],
+    ),
+    (
+        "P15-seal-strict-gate-rc",
+        "sats_seal.py",
+        "            if isinstance(gate_rc, bool) or not isinstance(gate_rc, int) or gate_rc != 0:\n                block_ok = False\n                block_reasons.append(f\"gate_rc invalid or non‑zero at index {idx}\")",
+        "            if gate_rc != 0:\n                block_ok = False\n                block_reasons.append(f\"gate_rc invalid or non‑zero at index {idx}\")",
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P16-pack-logs-referenced-only",
+        "pack_verify.py",
+        '        if top == "logs" and rel in referenced:\n            continue',
+        '        if top == "logs":\n            continue',
+        ["tests/test_pack_verify.py"],
+    ),
 ]
 
 

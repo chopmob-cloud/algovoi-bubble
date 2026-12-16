@@ -273,6 +273,33 @@ class HardeningTests(SealBase):
                 with self.assertRaises(ValueError):
                     L.verify(self.ledger, self.pub, tau=bad)
 
+    def test_add_stage_rejects_non_integer_gate_rc(self) -> None:
+        for bad in (True, False, "0", 0.0, None):
+            with self.subTest(bad=bad):
+                with self.assertRaises(L.SealError):
+                    L.add_stage(
+                        os.path.join(self.dir, "bad-rc.jsonl"), self.priv, stage="plan",
+                        artifact_path=self.artifacts["plan"], gate_cmd="g", gate_rc=bad,  # type: ignore[arg-type]
+                        gate_log_path=None, model_id="m", host="h", residual_risk=0.001,
+                    )
+
+    def test_verify_rejects_bool_gate_rc(self) -> None:
+        self._resign_last(gate_rc=False)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("gate_rc" in x for x in r["reasons"]))
+
+    def test_add_stage_refuses_non_canonical_ledger_tail(self) -> None:
+        led = os.path.join(self.dir, "noncanonical.jsonl")
+        with open(led, "w", encoding="utf-8") as fh:
+            fh.write('{"block_hash": "a", "block_hash": "b"}\n')
+        with self.assertRaises(L.SealError):
+            L.add_stage(
+                led, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
+                gate_cmd="g", gate_rc=0, gate_log_path=None, model_id="m", host="h",
+                residual_risk=0.001,
+            )
+
     def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:
         log = os.path.join(self.dir, "t.log")
         with open(log, "w", encoding="utf-8") as fh:

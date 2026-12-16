@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+"""Domain-separation framing for signed artefacts.
+
+Each signed payload is framed as MAGIC || 4-byte big-endian tag length || tag || canonical data,
+with distinct tags for root, manifest, block and nonce artefacts.
+"""
 from __future__ import annotations
 
 import struct

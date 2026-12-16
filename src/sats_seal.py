@@ -108,7 +108,7 @@ def _load_last_block_hash(ledger_path: str) -> str:
                     last_line = line
             if last_line is None:
                 return genesis
-            block = json.loads(last_line)
+            block = C.loads(last_line)
             return block["block_hash"]
     except Exception as exc:
         raise SealError(f"Failed to read ledger for previous hash: {exc}") from exc
@@ -147,7 +147,9 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
     if stored is None:
         return None
     # The stored string is attacker-controlled data from the ledger. Rule it out before it reaches
-    # the filesystem: traversal, absolute forms, drive letters, device names, over-long segments.
+    # the filesystem: traversal, drive letters, device names, over-long segments. Current limits
+    # reject absolute stored forms, so the isabs branch is legacy-only and unreachable unless the
+    # limits are relaxed.
     try:
         LIM.check_path(stored)
     except LIM.LimitError:
@@ -267,6 +269,8 @@ def add_stage(
 
     if not _is_probability(residual_risk):
         raise SealError("residual_risk must be a finite number in [0, 1]")
+    if isinstance(gate_rc, bool) or not isinstance(gate_rc, int):
+        raise SealError("gate_rc must be an integer")
     if not isinstance(host, str) or not host.strip():
         raise SealError("host must be a non-empty string")
 
@@ -618,10 +622,11 @@ def verify(
                     block_ok = False
                     block_reasons.append(str(exc))
 
-            # 6. gate_rc == 0
-            if blk.get("gate_rc") != 0:
+            # 6. gate_rc == 0 (strict integer; False must not pass as zero)
+            gate_rc = blk.get("gate_rc")
+            if isinstance(gate_rc, bool) or not isinstance(gate_rc, int) or gate_rc != 0:
                 block_ok = False
-                block_reasons.append(f"gate_rc non‑zero at index {idx}")
+                block_reasons.append(f"gate_rc invalid or non‑zero at index {idx}")
 
             # 7. gate log hash if present
             gl_path_stored = blk.get("gate_log_path")

@@ -56,10 +56,13 @@ def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
     }
 
 
-def verify_manifest(bubble_dir: str, operator_pub_path: str) -> dict:
+def verify_manifest(bubble_dir: str, operator_pub_path: str, *, allow_legacy: bool = False) -> dict:
     """
     Verify that ``manifest.json`` in *bubble_dir* is signed by the public key at
     *operator_pub_path*.
+
+    Domain-separated signatures are required by default. ``allow_legacy=True`` accepts an
+    untagged pre-E2 signature explicitly; callers must not enable it for new manifests.
 
     Returns a dict with keys:
         ok (bool) – True only if a signature exists and verification succeeds,
@@ -97,13 +100,17 @@ def verify_manifest(bubble_dir: str, operator_pub_path: str) -> dict:
     # Verify signature
     try:
         pub_key = L.load_pub(operator_pub_path)
-        # E2+ signatures are domain-tagged; manifests signed before E2 are verified the legacy
-        # way because their signature files are already committed to the archive.
-        if not D.verify(pub_key, "manifest", manifest_bytes, signature):
+        verified = D.verify(pub_key, "manifest", manifest_bytes, signature)
+        if not verified and allow_legacy:
+            # Explicit opt-in only: pre-E2 manifests carried an untagged signature. Accepting
+            # this by default would let a signature from another domain stand as a manifest seal.
             try:
                 pub_key.verify(signature, manifest_bytes)
+                verified = True
             except Exception:
-                raise
+                verified = False
+        if not verified:
+            reasons.append("signature verification failed")
     except Exception as exc:
         reasons.append(f"signature verification failed: {exc}")
 

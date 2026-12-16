@@ -60,12 +60,20 @@ def check_blocks(pack: str, blocks) -> list[dict]:
             continue
         idx = b.get("index")
         kind = b.get("kind", "stage")
-        if b.get("gate_rc", 0) != 0:
-            out.append(_finding("LEDGER_INVALID", "ledger.jsonl", "block %s gate_rc=%s" % (idx, b.get("gate_rc"))))
         if kind == "stage":
+            gate_rc = b.get("gate_rc")
+            if isinstance(gate_rc, bool) or not isinstance(gate_rc, int) or gate_rc != 0:
+                out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
+                                    "block %s gate_rc=%r" % (idx, gate_rc)))
             rel = b.get("gate_log_path")
             recorded = b.get("gate_log_sha256")
-            if rel:
+            if not isinstance(rel, str) or not rel:
+                out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
+                                    "stage block %s records no gate log" % idx))
+            elif not recorded:
+                out.append(_finding("LEDGER_INVALID", rel,
+                                    "stage block %s records no gate log hash" % idx))
+            else:
                 full = _safe_join(pack, rel)
                 if full is None:
                     out.append(_finding("LEDGER_INVALID", str(rel),
@@ -81,7 +89,7 @@ def check_blocks(pack: str, blocks) -> list[dict]:
                     except LIM.LimitError as exc:
                         out.append(_finding("LIMIT", rel, str(exc)))
                     else:
-                        if recorded and _sha(full) != recorded:
+                        if _sha(full) != recorded:
                             out.append(_finding("LOG_HASH", rel,
                                                 "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
         elif kind == "reproduction":
@@ -108,6 +116,31 @@ def check_blocks(pack: str, blocks) -> list[dict]:
                 out.append(_finding("HASH_MISMATCH", rel,
                                     "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
     return out
+
+
+def _read_ledger(pack: str):
+    """Parse ledger.jsonl if present. Returns (blocks_or_None, findings)."""
+    ledger = os.path.join(pack, "ledger.jsonl")
+    if not os.path.isfile(ledger):
+        return None, []
+    if os.path.getsize(ledger) == 0:
+        return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "ledger is empty")]
+    try:
+        LIM.check_ledger_size(os.path.getsize(ledger))
+    except LIM.LimitError as exc:
+        return None, [_finding("LIMIT", "ledger.jsonl", str(exc))]
+    try:
+        with open(ledger, encoding="utf-8") as fh:
+            blocks = []
+            for line in fh:
+                if line.strip():
+                    LIM.check_block_count(len(blocks) + 1)
+                    blocks.append(json.loads(line))
+        return blocks, []
+    except LIM.LimitError as exc:
+        return None, [_finding("LIMIT", "ledger.jsonl", str(exc))]
+    except Exception as exc:
+        return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "cannot parse: %s" % exc)]
 
 
 def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
@@ -165,11 +198,25 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
                 findings.append(_finding("HASH_MISMATCH", rel, "recorded %s…, file is %s…"
                                          % (str(a["sha256"])[:12], _sha(full)[:12])))
 
+    blocks, ledger_findings = _read_ledger(pack)
+    findings.extend(ledger_findings)
+    referenced = set()
+    if blocks is not None:
+        for b in blocks:
+            if not isinstance(b, dict):
+                continue
+            for key in ("gate_log_path", "transcript_path"):
+                val = b.get(key)
+                if isinstance(val, str) and val:
+                    referenced.add(val.replace("\\", "/"))
+
     for rel, _full in _walk(pack):
         top = rel.split("/")[0]
-        if rel in listed or rel in FURNITURE or top == "logs":
+        if rel in listed or rel in FURNITURE:
             continue
-        findings.append(_finding("EXTRA_FILE", rel, "in the pack but not in the manifest"))
+        if top == "logs" and rel in referenced:
+            continue
+        findings.append(_finding("EXTRA_FILE", rel, "in the pack but not in the manifest or ledger"))
 
     if not os.path.isfile(os.path.join(pack, "manifest.sig")):
         findings.append(_finding("SIGNATURE", "manifest.sig", "the pack is not signed"))
@@ -190,37 +237,19 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
 
     key = None
     ledger = os.path.join(pack, "ledger.jsonl")
-    if os.path.isfile(ledger):
-        if os.path.getsize(ledger) == 0:
-            findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "ledger is empty"))
-        else:
-            try:
-                LIM.check_ledger_size(os.path.getsize(ledger))
-            except LIM.LimitError as exc:
-                findings.append(_finding("LIMIT", "ledger.jsonl", str(exc)))
-            if candidates is None:
-                candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
-            try:
-                import ledger_key
-                res = ledger_key.resolve(ledger, candidates)
-                key = res.get("key")
-                if not res.get("verified"):
-                    findings.append(_finding("NO_KEY", "ledger.jsonl", res.get("reason", "no candidate key verifies")))
-            except Exception as exc:
-                key = None
-                findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "key resolution failed: %s" % exc))
-            try:
-                with open(ledger, encoding="utf-8") as fh:
-                    blocks = []
-                    for line in fh:
-                        if line.strip():
-                            LIM.check_block_count(len(blocks) + 1)
-                            blocks.append(json.loads(line))
-                findings.extend(check_blocks(pack, blocks))
-            except LIM.LimitError as exc:
-                findings.append(_finding("LIMIT", "ledger.jsonl", str(exc)))
-            except Exception as exc:
-                findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "cannot parse: %s" % exc))
+    if os.path.isfile(ledger) and blocks is not None:
+        if candidates is None:
+            candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
+        try:
+            import ledger_key
+            res = ledger_key.resolve(ledger, candidates)
+            key = res.get("key")
+            if not res.get("verified"):
+                findings.append(_finding("NO_KEY", "ledger.jsonl", res.get("reason", "no candidate key verifies")))
+        except Exception as exc:
+            key = None
+            findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "key resolution failed: %s" % exc))
+        findings.extend(check_blocks(pack, blocks))
 
     return {"ok": not findings, "findings": findings, "key": key, "checked": checked}
 

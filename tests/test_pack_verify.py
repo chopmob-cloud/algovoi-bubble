@@ -78,11 +78,13 @@ def make_pack(tmp: str, *, artifacts=None, sign=True, label="clean") -> str:
     log = b"gate ran\n"
     with open(os.path.join(pack, "logs", "build.log"), "wb") as fh:
         fh.write(log)
+    entries = [{"path": n, "sha256": _sha(d), "bytes": len(d)} for n, d in sorted(arts.items())]
+    entries.append({"path": "logs/build.log", "sha256": _sha(log), "bytes": len(log)})
     manifest = {
         "epoch": 1,
-        "artifacts": [{"path": n, "sha256": _sha(d), "bytes": len(d)} for n, d in sorted(arts.items())],
-        "file_count": len(arts),
-        "total_bytes": sum(len(d) for d in arts.values()),
+        "artifacts": entries,
+        "file_count": len(entries),
+        "total_bytes": sum(e["bytes"] for e in entries),
     }
     with open(os.path.join(pack, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2, sort_keys=True)
@@ -178,6 +180,15 @@ class ArtifactTests(unittest.TestCase):
         r = _verify(make_pack(tempfile.mkdtemp()))
         self.assertNotIn("EXTRA_FILE", codes(r["findings"]))
 
+    def test_an_unlisted_file_under_logs_is_an_extra_file(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "logs", "smuggled.bin"), "wb") as fh:
+            fh.write(b"not in the manifest or ledger\n")
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("EXTRA_FILE", codes(r["findings"]))
+        self.assertIn("logs/smuggled.bin", [f["file"] for f in r["findings"]])
+
 
 class ManifestTests(unittest.TestCase):
     def test_a_missing_manifest_is_refused(self) -> None:
@@ -228,6 +239,28 @@ class BlockTests(unittest.TestCase):
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "stage", "gate_rc": 1, "gate_log_path": "logs/build.log",
                    "gate_log_sha256": _sha(b"gate ran\n")}]
+        self.assertIn("LEDGER_INVALID", codes(P.check_blocks(pack, blocks)))
+
+    def test_a_stage_block_without_gate_log_evidence_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        for block in (
+            {"index": 0, "kind": "stage", "gate_rc": 0},
+            {"index": 0, "kind": "stage", "gate_rc": 0, "gate_log_path": "logs/build.log"},
+            {"index": 0, "kind": "stage", "gate_rc": 0, "gate_log_sha256": _sha(b"gate ran\n")},
+        ):
+            with self.subTest(block=block):
+                self.assertIn("LEDGER_INVALID", codes(P.check_blocks(pack, [block])))
+        # A missing path with a recorded hash must be refused for the missing path itself,
+        # not merely fall through to a path-check error.
+        findings = P.check_blocks(pack, [{
+            "index": 0, "kind": "stage", "gate_rc": 0,
+            "gate_log_sha256": _sha(b"gate ran\n")}])
+        self.assertTrue(any("records no gate log" in f["detail"] for f in findings), findings)
+
+    def test_a_bool_gate_rc_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        blocks = [{"index": 0, "kind": "stage", "gate_rc": False,
+                   "gate_log_path": "logs/build.log", "gate_log_sha256": _sha(b"gate ran\n")}]
         self.assertIn("LEDGER_INVALID", codes(P.check_blocks(pack, blocks)))
 
     def test_a_reproduction_without_a_hash_is_refused(self) -> None:
@@ -476,7 +509,7 @@ class JsonTests(unittest.TestCase):
     def test_counted_artifacts_match_the_manifest(self):
         pack = make_pack(tempfile.mkdtemp(), artifacts={"a.txt": b"a\n", "b.txt": b"b\n", "c.txt": b"c\n"})
         doc = json.loads(self._run(pack, ["--json"])[1])
-        self.assertEqual(doc["counts"]["artifacts"], 3)
+        self.assertEqual(doc["counts"]["artifacts"], 4)
 
     def test_a_pack_without_a_ledger_counts_zero_blocks(self):
         doc = json.loads(self._run(make_pack(tempfile.mkdtemp()), ["--json"])[1])

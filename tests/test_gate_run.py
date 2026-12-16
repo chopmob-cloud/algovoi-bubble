@@ -103,13 +103,15 @@ class ContentTests(unittest.TestCase):
 
 class InterpreterTests(unittest.TestCase):
     def test_a_bare_python_is_resolved_to_this_interpreter(self) -> None:
-        self.assertTrue(G._interpreter("python -c \"print(1)\"").startswith(sys.executable))
+        argv = G._split_command('python -c "print(1)"')
+        self.assertEqual(argv[0], sys.executable)
+        self.assertEqual(argv[1], "-c")
 
     def test_python3_is_resolved_too(self) -> None:
-        self.assertTrue(G._interpreter("python3 -m unittest").startswith(sys.executable))
+        self.assertEqual(G._split_command("python3 -m unittest")[0], sys.executable)
 
     def test_other_commands_are_left_alone(self) -> None:
-        self.assertEqual(G._interpreter("pytest -q"), "pytest -q")
+        self.assertEqual(G._split_command("pytest -q"), ["pytest", "-q"])
 
 
 class CliTests(unittest.TestCase):

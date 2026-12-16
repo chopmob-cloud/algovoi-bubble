@@ -26,20 +26,6 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-def _interpreter(cmd: str) -> str:
-    """Point a leading bare `python` at the interpreter running this process.
-
-    On Windows a bare `python` can resolve to the Store stub, which exits 0 and prints nothing — the
-    transcript then records a gate that passed without running. The gate command stays readable; only
-    the leading token is resolved.
-    """
-    head = cmd.lstrip()
-    for name in ("python ", "python3 "):
-        if head.startswith(name):
-            return sys.executable + " " + head[len(name):]
-    return cmd
-
-
 def _strip_quotes(token: str) -> str:
     """Strip one matching pair of outer quotes from a Windows-style token."""
     if len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):

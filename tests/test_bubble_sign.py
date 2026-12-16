@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Domain-separation tests for manifest signing."""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+import unittest
+
+import bubble_sign as B
+import sats_domain as D
+import sats_seal as L
+
+
+class ManifestSignatureTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = tempfile.mkdtemp(prefix="bubble-sign-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.dir = os.path.join(self.root, "bubble")
+        os.makedirs(self.dir)
+        with open(os.path.join(self.dir, "manifest.json"), "wb") as fh:
+            fh.write(b'{"artifacts": [], "file_count": 0, "total_bytes": 0}\n')
+        keydir = os.path.join(self.root, "keys")
+        priv_path, pub_path = L.write_keypair(keydir)
+        self.priv = L.load_priv(priv_path)
+        self.pub_path = pub_path
+        self.priv_path = priv_path
+
+    def test_domain_tagged_signature_verifies(self) -> None:
+        self.assertTrue(B.sign_manifest(self.dir, self.priv_path)["ok"])
+        self.assertTrue(B.verify_manifest(self.dir, self.pub_path)["ok"])
+
+    def test_legacy_untagged_signature_is_refused_by_default(self) -> None:
+        manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()
+        with open(os.path.join(self.dir, "manifest.sig"), "w", encoding="utf-8") as fh:
+            fh.write(self.priv.sign(manifest).hex())
+        r = B.verify_manifest(self.dir, self.pub_path)
+        self.assertFalse(r["ok"])
+        r_legacy = B.verify_manifest(self.dir, self.pub_path, allow_legacy=True)
+        self.assertTrue(r_legacy["ok"])
+
+    def test_other_domain_signature_is_refused_even_as_legacy(self) -> None:
+        manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()
+        with open(os.path.join(self.dir, "manifest.sig"), "w", encoding="utf-8") as fh:
+            fh.write(D.sign(self.priv, "root", manifest).hex())
+        self.assertFalse(B.verify_manifest(self.dir, self.pub_path)["ok"])
+        self.assertFalse(B.verify_manifest(self.dir, self.pub_path, allow_legacy=True)["ok"])
+
+    def test_wrong_public_key_is_refused(self) -> None:
+        B.sign_manifest(self.dir, self.priv_path)
+        other_priv, other_pub = L.write_keypair(os.path.join(self.root, "other-keys"))
+        self.assertFalse(B.verify_manifest(self.dir, other_pub)["ok"])
+
+    def test_missing_signature_is_refused(self) -> None:
+        r = B.verify_manifest(self.dir, self.pub_path)
+        self.assertFalse(r["ok"])
+        self.assertFalse(r["signed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
