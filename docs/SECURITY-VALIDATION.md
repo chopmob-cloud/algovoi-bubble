@@ -38,7 +38,7 @@ Scans of commit `3aa03ba937fe5df0ae5cde707156f962614f65d0` with `gitleaks` 8.24.
 | HEAD commit diff (what CI's gitleaks-action scans on a push) | `gitleaks detect --log-opts=-1 --config .gitleaks.toml` | 0 |
 | full history | `gitleaks detect --log-opts=--all --config .gitleaks.toml` | 5 |
 
-Raw outputs: [`evidence/gitleaks-scans-20261216.txt`](../evidence/gitleaks-scans-20261216.txt).
+Raw outputs: [`evidence/gitleaks-scans-20261216.txt`](../evidence/gitleaks-scans-20261216.txt), with the redacted JSON reports in [`evidence/gitleaks-reports-20261216/`](../evidence/gitleaks-reports-20261216) and the API readbacks in [`evidence/repo-automated-security-fixes-20261216.json`](../evidence/repo-automated-security-fixes-20261216.json), [`evidence/repo-vulnerability-alerts-status-20261216.json`](../evidence/repo-vulnerability-alerts-status-20261216.json) and [`evidence/repo-secret-scanning-alerts-20261216.json`](../evidence/repo-secret-scanning-alerts-20261216.json) and [`evidence/action-tag-refs-20261216.json`](../evidence/action-tag-refs-20261216.json). `tools/check_gitleaks_config.py`, run in CI, checks the allowlist rewrite one-to-one against the base64 sample-key fixture and refuses literal key shapes in `.gitleaks.toml`; `--upstream` replay against the pinned gitleaks v8.24.3 config is recorded in the evidence file.
 
 The five historical hits were reviewed and are not credentials: four are demo era
 keys in `evidence/cleanroom-public-20261207.txt` (commit `f03a53c0f9`; redacted in

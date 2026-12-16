@@ -15,7 +15,9 @@ All notable changes to this project are recorded here. The format follows
   and the 16 pre-existing GitHub secret-scanning alerts (raised against the
   original literals) were resolved as false positives; the README and
   `docs/SECURITY-VALIDATION.md` now disclose the scan scope (working tree 0,
-  HEAD 0, full history 5 reviewed non-secrets).
+  HEAD 0, full history 5 reviewed non-secrets). The redacted scan reports, API
+  readbacks and a CI-run `.gitleaks.toml` allowlist check are committed under
+  `evidence/` and `tools/`.
 - Supply chain: every action in `.github/workflows/ci.yml` is pinned to a full
   commit SHA; `.github/dependabot.yml` adds weekly `github-actions` and `pip`
   version updates; Dependabot vulnerability alerts and automated security fixes

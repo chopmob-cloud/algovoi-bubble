@@ -25,6 +25,8 @@ jobs:
           python-version: "3.12"
       - name: install
         run: pip install -e ".[dev]"
+      - name: gitleaks config check
+        run: python tools/check_gitleaks_config.py
       - name: compile
         run: python -m compileall -q src tests examples test_sats.py sats_core.py
       - name: suite

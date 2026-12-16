@@ -47,6 +47,12 @@ Scans of that commit
    (redacted in the file at 3aa03ba). The pki_redteam_battery.py hit is a test
    expectation string naming a key type, not a credential.
 
+   The raw JSON reports from the three runs above are committed at
+   evidence/gitleaks-reports-20261216/worktree.json,
+   evidence/gitleaks-reports-20261216/head.json and
+   evidence/gitleaks-reports-20261216/full-history.json (secrets redacted by
+   --redact; the worktree and head reports are empty arrays []).
+
 Allowlist rewrite equivalence probe
 -----------------------------------
 
@@ -68,6 +74,21 @@ shaped AIza plus 35 characters not in the allowlist gives 1 finding against the
 edited .gitleaks.toml. The edited regexes therefore match the same sample
 strings and nothing else that the upstream allowlist did not.
 
+tools/check_gitleaks_config.py (run in CI) decodes the 16 upstream sample keys
+from tests/fixtures/gitleaks_upstream_sample_keys.b64 and asserts the 1:1
+allowlist match, refuses a planted key-shaped value, and refuses any literal
+Google-key shape in .gitleaks.toml.
+
+Upstream provenance: the gcp-api-key allowlist block at 890bc6e:.gitleaks.toml
+was byte-identical to the block in
+https://raw.githubusercontent.com/gitleaks/gitleaks/v8.24.3/config/gitleaks.toml
+(sha256 8f393899dbdc67e4eae580909e496acab9cf3a75aacfb6fac56b6eb16bb9e051,
+93795 bytes; 16/16 literal entries equal). Replay:
+
+  curl -s https://raw.githubusercontent.com/gitleaks/gitleaks/v8.24.3/config/gitleaks.toml -o /tmp/gitleaks-upstream.toml
+  sha256sum /tmp/gitleaks-upstream.toml   # 8f393899...e051
+  python tools/check_gitleaks_config.py --upstream /tmp/gitleaks-upstream.toml
+
 Repository settings readback (gh api, 2026-12-16)
 -------------------------------------------------
 
@@ -87,6 +108,11 @@ All 16 alerts were google_api_key detections whose locations were in
 sample-key literals byte for byte. Each alert was resolved as false_positive
 with a comment identifying the vendored-allowlist rewrite in this change.
 
+Captured API outputs are committed at:
+  evidence/repo-automated-security-fixes-20261216.json
+  evidence/repo-vulnerability-alerts-status-20261216.json
+  evidence/repo-secret-scanning-alerts-20261216.json
+
 Action pin verification (gh api, 2026-12-16)
 --------------------------------------------
 
@@ -96,3 +122,6 @@ gh api repos/<owner>/<repo>/git/ref/tags/<tag> --jq '"\(.object.type) \(.object.
    actions/setup-python      v5.6.0  -> commit a26af69be951a213d495a4c3e4e4022e16d87065
    gitleaks/gitleaks-action  v2.3.9  -> commit ff98106e4c7b2bc287b24eaf42907196329070c7
    actions/upload-artifact   v4.6.2  -> commit ea165f8d65b6e75b540449e92b4886f43607fa02
+
+Raw responses for these four tag-ref queries are committed at
+evidence/action-tag-refs-20261216.json.
