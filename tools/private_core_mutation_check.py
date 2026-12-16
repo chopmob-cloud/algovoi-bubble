@@ -379,19 +379,21 @@ def main() -> int:
         env["PYTHONPATH"] = str(work / "src")
         env["PYTHONDONTWRITEBYTECODE"] = "1"
 
-        baseline_tests = sorted({test for _n, _r, _o, _w, tests in MUTANTS for test in tests})
-        try:
-            baseline = _run_pytest(work, env, baseline_tests, timeout=300)
-        except subprocess.TimeoutExpired:
-            print("BASELINE UNPROVEN timeout")
-            print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
-            return 1
-        if baseline.returncode != 0 or "passed" not in baseline.stdout:
-            print("BASELINE FAILED rc=%d" % baseline.returncode)
-            print((baseline.stdout + baseline.stderr)[-2000:])
-            print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
-            return 1
-        print("BASELINE passed")
+        selections = sorted({tuple(tests) for _n, _r, _o, _w, tests in MUTANTS})
+        for selection in selections:
+            selected = list(selection)
+            try:
+                baseline = _run_pytest(work, env, selected, timeout=180)
+            except subprocess.TimeoutExpired:
+                print("BASELINE UNPROVEN timeout %s" % " ".join(selected))
+                print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
+                return 1
+            if baseline.returncode != 0 or "passed" not in baseline.stdout:
+                print("BASELINE FAILED rc=%d %s" % (baseline.returncode, " ".join(selected)))
+                print((baseline.stdout + baseline.stderr)[-2000:])
+                print("mutants=%d killed=0 survived=0 unproven=%d" % (len(MUTANTS), len(MUTANTS)))
+                return 1
+        print("BASELINE passed (%d selections)" % len(selections))
 
         killed = 0
         survived = []
@@ -435,7 +437,7 @@ def main() -> int:
                     print("RESTORE FAILED %s" % name)
                     return 1
             combined = (proc.stdout + proc.stderr).lower()
-            if proc.returncode == 1 and "errors during collection" not in combined:
+            if proc.returncode == 1 and "during collection" not in combined and "error collecting" not in combined:
                 killed += 1
                 print("%-40s KILLED" % name)
             elif proc.returncode == 0:
