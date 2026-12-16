@@ -588,7 +588,12 @@ def main() -> int:
                     unproven.append((name, "anchor no-op"))
                     print("%-40s UNPROVEN anchor no-op" % name)
                     continue
-                target.write_text(mutated, encoding="utf-8")
+                try:
+                    target.write_text(mutated, encoding="utf-8")
+                except OSError as exc:
+                    unproven.append((name, "write failed: %s" % type(exc).__name__))
+                    print("%-40s UNPROVEN write failed %s" % (name, type(exc).__name__))
+                    continue
                 try:
                     compile(mutated, str(target), "exec")
                 except SyntaxError:
@@ -606,10 +611,15 @@ def main() -> int:
                     print("%-40s UNPROVEN runner error %s" % (name, type(exc).__name__))
                     continue
             finally:
-                target.write_text(original, encoding="utf-8")
-                if target.read_text(encoding="utf-8") != original:
+                try:
+                    target.write_text(original, encoding="utf-8")
+                    restored = target.read_text(encoding="utf-8")
+                except OSError as exc:
+                    print("RESTORE FAILED %s: %s" % (name, type(exc).__name__))
+                    raise SystemExit(1) from exc
+                if restored != original:
                     print("RESTORE FAILED %s" % name)
-                    return 1
+                    raise SystemExit(1)
             combined = (proc.stdout + proc.stderr).lower()
             if proc.returncode == 1 and "during collection" not in combined and "error collecting" not in combined:
                 killed += 1
