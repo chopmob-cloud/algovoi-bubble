@@ -106,6 +106,9 @@ class DomainSeparationTests(unittest.TestCase):
     def test_framing_is_not_ambiguous(self):
         """A signature covers MAGIC + 4-byte big-endian tag length + tag + canonical bytes."""
         import struct
+        self.assertEqual(D.MAGIC, b"SATSD1")
+        self.assertIsInstance(D.MAGIC, bytes)
+        self.assertEqual(D.tag_for("root"), b"root")
         payload = b"manifest-payload"
         tag = D.tag_for("root")
         frame = D.MAGIC + struct.pack(">I", len(tag)) + tag + payload

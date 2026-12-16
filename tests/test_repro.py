@@ -133,10 +133,13 @@ class ReproTests(ReproBase):
     def test_tampered_repro_transcript_fails(self) -> None:
         self.reproduce_all()
         blocks = self.lines()
-        blocks[-1]["transcript_sha256"] = "d" * 64
-        self.rewrite(blocks)
+        repro = [b for b in blocks if b.get("kind") == "reproduction"][0]
+        transcript = os.path.join(self.dir, repro["transcript_path"])
+        with open(transcript, "ab") as fh:
+            fh.write(b"tampered\n")
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("transcript hash mismatch" in x for x in r["reasons"]), r["reasons"])
 
     def test_repro_for_unknown_stage_is_refused(self) -> None:
         # refusing at write time is the defence; nothing may be appended
@@ -164,6 +167,9 @@ class ReproTests(ReproBase):
         self.rewrite(ordered)
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertFalse(r["ok"])
+        # A hash chain cannot bind a reproduction to a later stage block without changing the
+        # stage hash, so a re-chained pre-stage reproduction must fail both binding and counting.
+        self.assertTrue(any("subject_block mismatch" in x for x in r["reasons"]), r["reasons"])
         self.assertTrue(any("stage 'bench' has 0 distinct-host" in x for x in r["reasons"]),
                         r["reasons"])
 

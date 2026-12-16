@@ -82,11 +82,16 @@ class SealTests(SealBase):
 
     def test_tampered_claim_fails(self) -> None:
         blocks = self.lines()
-        blocks[2]["gate_rc"] = 0
-        blocks[2]["stage"] = "validate"
+        blk = blocks[-1]
+        blk["residual_risk"] = 0.002
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        old_sig = bytes.fromhex(blk["sig"])
+        blk["block_hash"] = L._sha512_hex(bytes.fromhex(blk["prev_hash"]) + canonical + old_sig)
         self.rewrite(blocks)
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("signature verification failed" in x for x in r["reasons"]), r["reasons"])
 
     def test_dropped_stage_fails(self) -> None:
         blocks = self.lines()
@@ -304,16 +309,27 @@ class HardeningTests(SealBase):
                     )
 
     def test_verify_rejects_signed_out_of_range_residual_risk(self) -> None:
-        self._resign_last(residual_risk=-1.0)
-        r = L.verify(self.ledger, self.pub)
-        self.assertFalse(r["ok"])
-        self.assertTrue(any("invalid residual_risk" in x for x in r["reasons"]))
+        for bad in (-1.0, 1.5, True, "0.5"):
+            with self.subTest(bad=bad):
+                self._resign_last(residual_risk=bad)
+                r = L.verify(self.ledger, self.pub)
+                self.assertFalse(r["ok"])
+                self.assertTrue(any("invalid residual_risk" in x for x in r["reasons"]), r["reasons"])
 
     def test_verify_rejects_signed_string_residual_risk(self) -> None:
         self._resign_last(residual_risk="-inf")
         r = L.verify(self.ledger, self.pub)
         self.assertFalse(r["ok"])
         self.assertTrue(any("invalid residual_risk" in x for x in r["reasons"]))
+
+    def test_verify_rejects_a_non_finite_residual_risk_literal(self) -> None:
+        raw = open(self.ledger, encoding="utf-8").read().replace('"residual_risk": 0.001',
+                                                                   '"residual_risk": NaN', 1)
+        with open(self.ledger, "w", encoding="utf-8", newline="") as fh:
+            fh.write(raw)
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("non-canonical" in x for x in r["reasons"]), r["reasons"])
 
     def test_verify_rejects_bad_tau(self) -> None:
         for bad in (-0.1, 1.1, float("nan"), "0.05", True):
@@ -533,6 +549,62 @@ class HardeningTests(SealBase):
         r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
         self.assertFalse(r["ok"])
         self.assertTrue(any("stage 'plan' has 1 distinct-host" in x for x in r["reasons"]))
+
+    def test_two_hosts_sharing_one_transcript_count_as_two(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "shared.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("shared transcript\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        for host in ("8020", "8021"):
+            L.add_reproduction(self.ledger, self.priv, stage="plan", host=host,
+                               verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=2)
+        self.assertFalse(r["ok"])
+        self.assertFalse(any("stage 'plan' has 1 distinct-host" in x for x in r["reasons"]),
+                         r["reasons"])
+        self.assertTrue(any("stage 'build' has 0 distinct-host" in x for x in r["reasons"]),
+                        r["reasons"])
+
+    def test_a_reproduction_from_the_stage_host_is_not_counted(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "same-host.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("same host\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="plan", host="cg66",
+                           verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("stage 'plan' has 0 distinct-host" in x for x in r["reasons"]),
+                        r["reasons"])
+
+    def test_a_failed_or_unknown_verdict_is_not_counted(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "verdict.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("verdict\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                           verdict="FAIL", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("stage 'plan' has 0 distinct-host" in x for x in r["reasons"]),
+                        r["reasons"])
+        self.assertFalse(any("invalid verdict" in x for x in r["reasons"]), r["reasons"])
+
+    def test_verify_refuses_a_signed_unknown_verdict(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "unknown-verdict.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("reproduced\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                           verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        self._resign_last(verdict="MAYBE")
+        r = L.verify(self.ledger, self.pub)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("invalid verdict" in x for x in r["reasons"]), r["reasons"])
 
 
 if __name__ == "__main__":

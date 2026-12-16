@@ -87,7 +87,8 @@ class PortabilityTests(PortableBase):
             fh.write(b"Ran gate\nOK\n")
         self.reproduce()
         before = open(self.ledger, encoding="utf-8").read()
-        relative = os.path.join(self.dir, "..", "outside.bin")
+        relative = os.path.relpath(outside, self.dir)
+        self.assertFalse(os.path.isabs(relative))
         for path in (outside, relative):
             with self.subTest(path=path):
                 with self.assertRaises(L.SealError) as ctx:

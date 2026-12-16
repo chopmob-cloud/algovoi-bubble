@@ -145,6 +145,18 @@ class DomainWiringTests(unittest.TestCase):
         self.assertTrue(verdict["checks"], "the legacy block produced no check entry")
         self.assertTrue(verdict["checks"][0]["ok"],
                         f"a pre-E2 block no longer verifies: {verdict['reasons'][:2]}")
+        # An untagged block with a forged signature must still fail its own check.
+        bad_sig = self.priv.sign(b"not the block claim")
+        bad_block = dict(block, sig=bad_sig.hex(),
+                         block_hash=L._sha512_hex(bytes.fromhex(prev_hash) + canonical + bad_sig))
+        legacy_bad = os.path.join(self.src, "legacy-bad.jsonl")
+        with open(legacy_bad, "w", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps(bad_block, sort_keys=True) + "\n")
+        bad_verdict = L.verify(legacy_bad, self.pub)
+        self.assertFalse(bad_verdict["checks"][0]["ok"],
+                         "a legacy block with a forged signature passed its check")
+        self.assertTrue(any("signature verification failed" in r for r in bad_verdict["reasons"]),
+                        bad_verdict["reasons"])
 
     def test_legacy_signature_cannot_be_relabelled_as_domain_signed(self):
         """The attack this wiring closes: take an untagged signature, claim it was domain-signed."""
@@ -196,6 +208,12 @@ class DomainWiringTests(unittest.TestCase):
         self.assertFalse(default["ok"], "an untagged manifest signature passed by default")
         opted = B.verify_manifest(bubble, pub_path, allow_legacy=True)
         self.assertTrue(opted["ok"], opted.get("reasons"))
+        # allow_legacy accepts a correct untagged signature, never a forged one.
+        forged = self.priv.sign(b"tampered manifest")
+        with open(os.path.join(bubble, "manifest.sig"), "w", encoding="utf-8") as fh:
+            fh.write(forged.hex())
+        forged_opted = B.verify_manifest(bubble, pub_path, allow_legacy=True)
+        self.assertFalse(forged_opted["ok"], "a forged legacy manifest signature was accepted")
 
 
 if __name__ == "__main__":
