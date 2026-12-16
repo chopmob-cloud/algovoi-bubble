@@ -150,6 +150,13 @@ MUTANTS = [
         "        except Exception as exc:\n            raise LedgerKeyError(str(exc))",
         ["tests/test_ledger_key.py"],
     ),
+    (
+        "P20-bubblesign-resolved-custody-path",
+        "bubble_sign.py",
+        "    return CU.load_signing_key(chosen, CU.default_work_tree())",
+        "    CU.assert_operator_key(chosen)\n    return L.load_priv(chosen)",
+        ["tests/test_bubble_sign.py"],
+    ),
 ]
 
 

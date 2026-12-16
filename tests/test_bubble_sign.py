@@ -56,6 +56,39 @@ class ManifestSignatureTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertFalse(r["signed"])
 
+    def test_custody_uses_the_resolved_path_when_a_symlink_is_swapped(self) -> None:
+        from unittest import mock
+        import sats_custody as CU
+        tree = os.path.join(self.root, "worktree")
+        os.makedirs(tree, exist_ok=True)
+        outside_priv, outside_pub = L.write_keypair(os.path.join(self.root, "outside-keys"))
+        inside_priv, inside_pub = L.write_keypair(os.path.join(self.root, "inside-keys"))
+        in_tree = os.path.join(tree, "inside.pem")
+        with open(inside_priv, "rb") as src, open(in_tree, "wb") as dst:
+            dst.write(src.read())
+        link = os.path.join(self.root, "operator.pem")
+        try:
+            os.symlink(outside_priv, link)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest("symlinks unavailable: %s" % exc)
+        original = CU.check_key_custody
+
+        def swap_after_check(key_path, work_tree, platform=None):
+            report = original(key_path, work_tree, platform)
+            os.remove(link)
+            os.symlink(in_tree, link)
+            return report
+
+        with mock.patch.object(CU, "default_work_tree", return_value=tree), \
+                mock.patch.object(CU, "check_key_custody", side_effect=swap_after_check):
+            res = B.sign_manifest(self.dir, link)
+        self.assertTrue(res["ok"])
+        sig = bytes.fromhex(open(os.path.join(self.dir, "manifest.sig"), encoding="utf-8").read())
+        manifest = open(os.path.join(self.dir, "manifest.json"), "rb").read()
+        self.assertTrue(D.verify(L.load_pub(outside_pub), "manifest", manifest, sig),
+                        "the key loaded was not the one the custody check validated")
+        self.assertFalse(D.verify(L.load_pub(inside_pub), "manifest", manifest, sig))
+
 
 if __name__ == "__main__":
     unittest.main()

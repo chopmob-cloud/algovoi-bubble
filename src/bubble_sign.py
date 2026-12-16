@@ -16,8 +16,9 @@ def load_operator_key(path: str | None = None):
     """Custody-checked load. Refuses a key that resolves inside the shipped tree."""
     import sats_custody as CU
     chosen = path or operator_key_path()
-    CU.assert_operator_key(chosen)
-    return L.load_priv(chosen)
+    # load_signing_key performs the custody check and opens the resolved path, not the original
+    # symlink path, so a symlink swapped after the check cannot redirect the read.
+    return CU.load_signing_key(chosen, CU.default_work_tree())
 
 
 def sign_manifest(bubble_dir: str, operator_priv_path: str) -> dict:
