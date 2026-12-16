@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import os
 import re
+import stat
 from typing import List
 
 CUSTODY_MODE = 0o600
@@ -124,11 +125,36 @@ def scan_for_key_material(root: str):
     return {"ok": not hits, "hits": hits}
 
 def load_signing_key(key_path, work_tree, platform=None):
-    """Load a private key after custody verification."""
+    """Load a private key after custody verification, rechecking the opened descriptor."""
     report = assert_operator_key(key_path, work_tree, platform=platform)
-    # If we reach here, custody is satisfied
-    from sats_seal import load_priv
-    return load_priv(report["path"])
+    resolved = report["path"]
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(resolved, flags)
+    except FileNotFoundError as exc:
+        raise CustodyError("key file does not exist") from exc
+    except OSError as exc:
+        raise CustodyError(f"cannot open key file: {exc}") from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise CustodyError("key path must be a regular file")
+        if report.get("mode_enforced"):
+            check_mode(st.st_mode & 0o777)
+        size = st.st_size
+        if size <= 0 or size > (1 << 20):
+            raise CustodyError("key file size invalid")
+        handle = os.fdopen(fd, "rb")
+        fd = -1
+        with handle:
+            data = handle.read(size + 1)
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(data) != size:
+        raise CustodyError("key file changed while being read")
+    from sats_seal import load_priv_bytes
+    return load_priv_bytes(data, resolved)
 
 
 # --------------------------------------------------------------------------- #

@@ -109,6 +109,11 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.store.get(8, vault_key=VAULT, current=10), bytes([8]) * 32)
         self.assertEqual(self.store.get(7, vault_key=VAULT, current=10), bytes([7]) * 32)
 
+    def test_a_future_era_is_refused(self) -> None:
+        with self.assertRaises(ES.StoreError):
+            self.store.get(10, vault_key=VAULT, current=9)
+        self.assertEqual(self.store.get(10, vault_key=VAULT, current=10), bytes([10]) * 32)
+
     def test_prune_destroys_exactly_the_eras_below_the_window(self) -> None:
         destroyed = self.store.prune(10, vault_key=VAULT)
         self.assertEqual(destroyed, [1, 2, 3, 4, 5, 6])
@@ -308,6 +313,26 @@ class PruneAuthenticationTests(unittest.TestCase):
             self.store.prune(10, vault_key=OTHER_VAULT)
         self.assertEqual(self.store.eras(), list(range(1, 11)))
         self.assertEqual(self.store.get(1, vault_key=VAULT), bytes([1]) * 32)
+
+    def test_opening_a_swapped_target_is_refused(self) -> None:
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as tmp:
+            first = os.path.join(tmp, "first")
+            second = os.path.join(tmp, "second")
+            with open(first, "wb") as fh:
+                fh.write(b"first\n")
+            with open(second, "wb") as fh:
+                fh.write(b"second\n")
+            real_open = os.open
+
+            def swapped(path, flags, *args, **kwargs):
+                if os.path.abspath(path) == os.path.abspath(first):
+                    return real_open(second, flags, *args, **kwargs)
+                return real_open(path, flags, *args, **kwargs)
+
+            with mock.patch("os.open", side_effect=swapped):
+                with self.assertRaises(ES.StoreError):
+                    ES._open_regular_file(first, os.O_RDONLY)
 
     def test_corrupt_era_file_aborts_prune_without_deleting_anything(self) -> None:
         path = os.path.join(self.tmp, f"{2:012d}")

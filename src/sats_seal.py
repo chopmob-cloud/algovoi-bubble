@@ -245,6 +245,8 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
             return None
         # stored uses forward slashes; convert to OS path before joining
         abs_path = os.path.abspath(os.path.join(root, stored))
+        if abs_path == root:
+            return None
     # Verify it stays within the root at resolution time; realpath defeats a symlink inside
     # the root that points out. Callers that must resist a concurrent local filesystem racer
     # swapping a symlink between this check and open need descriptor-level confinement; the
@@ -254,6 +256,8 @@ def _resolve_path(stored: Optional[str], ledger_path: str) -> Optional[str]:
     real_root = os.path.realpath(root)
     real_path = os.path.realpath(abs_path)
     if not (real_path == real_root or real_path.startswith(real_root + os.sep)):
+        return None
+    if real_path == real_root:
         return None
     return abs_path
 
@@ -319,16 +323,20 @@ def write_keypair(dirpath: str) -> Tuple[str, str]:
     return str(priv_path), str(pub_path)
 
 
-def load_priv(path: str) -> mldsa.MLDSA87PrivateKey:
-    """Load a private key from a PEM file."""
-    data = _read_file_bytes(path)
+def load_priv_bytes(data: bytes, source: str = "<memory>") -> mldsa.MLDSA87PrivateKey:
+    """Load a private key from PEM bytes already read under custody checks."""
     try:
         key = ser.load_pem_private_key(data, password=None)
         if not isinstance(key, mldsa.MLDSA87PrivateKey):
             raise TypeError("Loaded key is not MLDSA87PrivateKey")
         return key
     except Exception as exc:
-        raise SealError(f"Failed to load private key from '{path}': {exc}") from exc
+        raise SealError(f"Failed to load private key from '{source}': {exc}") from exc
+
+
+def load_priv(path: str) -> mldsa.MLDSA87PrivateKey:
+    """Load a private key from a PEM file."""
+    return load_priv_bytes(_read_file_bytes(path), path)
 
 
 def load_pub(path: str) -> mldsa.MLDSA87PublicKey:

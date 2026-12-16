@@ -104,6 +104,10 @@ def verify_manifest(bubble_dir: str, operator_pub_path: str, *, allow_legacy: bo
     # Verify signature
     try:
         pub_key = L.load_pub(operator_pub_path)
+    except Exception as exc:
+        reasons.append(f"public key load failed: {exc}")
+        return {"ok": False, "reasons": reasons, "signed": signed}
+    try:
         verified = D.verify(pub_key, "manifest", manifest_bytes, signature)
         if not verified and allow_legacy:
             # Explicit opt-in only: pre-E2 manifests carried an untagged signature. Accepting

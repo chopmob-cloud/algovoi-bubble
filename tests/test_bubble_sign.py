@@ -62,6 +62,12 @@ class ManifestSignatureTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertFalse(r["signed"])
 
+    def test_missing_public_key_has_a_distinct_reason(self) -> None:
+        B.sign_manifest(self.dir, self.priv_path)
+        r = B.verify_manifest(self.dir, os.path.join(self.root, "missing-pub.pem"))
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("public key load failed" in x for x in r["reasons"]), r["reasons"])
+
     def test_custody_uses_the_resolved_path_when_a_symlink_is_swapped(self) -> None:
         from unittest import mock
         import sats_custody as CU

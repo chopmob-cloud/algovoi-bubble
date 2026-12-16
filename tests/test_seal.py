@@ -198,6 +198,11 @@ class SealTests(SealBase):
         with open(ledger, encoding="utf-8") as fh:
             self.assertEqual(len([ln for ln in fh if ln.strip()]), 1)
 
+    def test_a_root_relative_or_empty_stored_path_is_refused(self) -> None:
+        for stored in (".", "", "sub/.."):
+            with self.subTest(stored=stored):
+                self.assertIsNone(L._resolve_path(stored, self.ledger))
+
     def test_ledger_lock_times_out_when_held(self) -> None:
         import threading
         from unittest import mock

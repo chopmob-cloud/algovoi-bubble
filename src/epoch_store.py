@@ -44,6 +44,8 @@ def _open_regular_file(path: str, flags: int):
         fst = os.fstat(fd)
         if not stat.S_ISREG(fst.st_mode):
             raise StoreError("era path must be a regular file")
+        if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
+            raise StoreError("era path changed while opening")
     except Exception:
         os.close(fd)
         raise
@@ -204,6 +206,8 @@ class EpochStore:
         if era in self._pending:
             raise StoreError("era destruction is pending")
         if current is not None:
+            if era > current:
+                raise StoreError("era is in the future")
             if era < current - self.window:
                 raise StoreError("era outside retained window")
 

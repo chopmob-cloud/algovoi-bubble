@@ -314,8 +314,8 @@ MUTANTS = [
     (
         "P43-custody-load-before-check",
         "sats_custody.py",
-        "    report = assert_operator_key(key_path, work_tree, platform=platform)\n    # If we reach here, custody is satisfied\n    from sats_seal import load_priv\n    return load_priv(report[\"path\"])",
-        "    from sats_seal import load_priv\n    load_priv(key_path)\n    report = assert_operator_key(key_path, work_tree, platform=platform)\n    return load_priv(report[\"path\"])",
+        "    report = assert_operator_key(key_path, work_tree, platform=platform)\n    resolved = report[\"path\"]",
+        "    from sats_seal import load_priv_bytes\n    load_priv_bytes(b\"\", key_path)\n    report = assert_operator_key(key_path, work_tree, platform=platform)\n    resolved = report[\"path\"]",
         ["tests/test_custody.py"],
     ),
     (
@@ -494,6 +494,20 @@ MUTANTS = [
         "            if self.destroy_after_days < self.stale_after_days:\n                raise LifeError(\"destroy_after_days must be >= stale_after_days\")",
         "            if False:\n                raise LifeError(\"destroy_after_days must be >= stale_after_days\")",
         ["tests/test_bubble_life.py"],
+    ),
+    (
+        "P71-bubblesign-conflates-pubkey-load-error",
+        "bubble_sign.py",
+        "        reasons.append(f\"public key load failed: {exc}\")",
+        "        reasons.append(f\"signature verification failed: {exc}\")",
+        ["tests/test_bubble_sign.py"],
+    ),
+    (
+        "P72-epoch-get-future-era",
+        "epoch_store.py",
+        "            if era > current:\n                raise StoreError(\"era is in the future\")",
+        "            if False:\n                raise StoreError(\"era is in the future\")",
+        ["tests/test_epoch_store.py"],
     ),
 ]
 
