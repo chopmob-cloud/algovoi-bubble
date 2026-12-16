@@ -104,12 +104,17 @@ class DomainSeparationTests(unittest.TestCase):
 
     # ---- framing ------------------------------------------------------------------------
     def test_framing_is_not_ambiguous(self):
-        """Tag boundaries must be unambiguous: concatenating tag and payload without a length
-        would let `root`+`x` collide with `rootx`."""
-        a = D.sign(self.priv, "root", b"manifest-payload")
-        b = D.sign(self.priv, "root", b"manifest-payload-2")
-        self.assertNotEqual(a, b)
-        self.assertFalse(D.verify(self.pub, "root", b"manifest-payload-2", a))
+        """A signature covers MAGIC + 4-byte big-endian tag length + tag + canonical bytes."""
+        import struct
+        payload = b"manifest-payload"
+        tag = D.tag_for("root")
+        frame = D.MAGIC + struct.pack(">I", len(tag)) + tag + payload
+        sig = self.priv.sign(frame)
+        self.assertTrue(D.verify(self.pub, "root", payload, sig))
+        self.assertFalse(D.verify(self.pub, "manifest", payload, sig))
+        # Plain tag+payload without MAGIC or the length prefix must not verify.
+        unframed = self.priv.sign(tag + payload)
+        self.assertFalse(D.verify(self.pub, "root", payload, unframed))
 
     def test_signature_verifies_with_a_freshly_loaded_key(self):
         priv_path = os.path.join(self.tmp, "keys", "key.priv.pem")

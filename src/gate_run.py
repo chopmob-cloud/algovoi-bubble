@@ -49,6 +49,8 @@ def _split_command(cmd) -> list[str]:
         argv = [str(x) for x in cmd]
     if not argv:
         raise ValueError("empty command")
+    if os.name == "nt" and argv[0].lower().endswith((".bat", ".cmd")):
+        raise ValueError("batch launchers are refused on Windows (the OS routes them through cmd.exe)")
     if argv[0] in ("python", "python3"):
         argv[0] = sys.executable
     return argv
@@ -108,7 +110,9 @@ def run_gate(cmd, log_path: str, *, cwd: str | None = None, timeout: float | Non
 
     Commands are always executed as an argv list with ``shell=False``. A string command is split with
     shlex (Windows tokens have outer quotes stripped); shell metacharacters such as ``&`` are passed
-    literally and never interpreted, so an untrusted command cannot inject a second command.
+    literally and never interpreted, so an untrusted command cannot inject a second command. On
+    Windows, ``.bat`` and ``.cmd`` launchers are refused because the OS would route them through
+    cmd.exe even with ``shell=False``.
     """
     split_error = None
     try:

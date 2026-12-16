@@ -75,7 +75,7 @@ def key_at(seed: bytes, epoch: int) -> bytes:
     return key
 
 # Seal / Open
-def _make_aad(epoch: int, habitat: bytes) -> bytes:
+def _make_aad(epoch: int, habitat: bytes | bytearray) -> bytes:
     """
     Construct AAD that binds both epoch and habitat (including habitat length).
     """
@@ -83,13 +83,14 @@ def _make_aad(epoch: int, habitat: bytes) -> bytes:
         raise LifeError("epoch must be an integer in [1, MAX_EPOCH] for AAD")
     if not isinstance(habitat, (bytes, bytearray)):
         raise LifeError("habitat must be bytes")
+    habitat = bytes(habitat)
     if len(habitat) > 0xFFFFFFFF:
         raise LifeError("habitat is too long for AAD")
     epoch_bytes = struct.pack(">Q", epoch)          # 8‑byte big endian
     length_bytes = struct.pack(">I", len(habitat))  # 4‑byte length
     return epoch_bytes + length_bytes + habitat
 
-def seal(key: bytes, plaintext: bytes, *, epoch: int, habitat: bytes) -> bytes:
+def seal(key: bytes, plaintext: bytes, *, epoch: int, habitat: bytes | bytearray) -> bytes:
     """
     Encrypt ``plaintext`` with ``key`` using AES‑GCM.
     Returns ``nonce || ciphertext || tag``.
@@ -103,7 +104,7 @@ def seal(key: bytes, plaintext: bytes, *, epoch: int, habitat: bytes) -> bytes:
     ciphertext = aesgcm.encrypt(nonce, plaintext, aad)  # includes tag
     return nonce + ciphertext
 
-def open_(key: bytes, blob: bytes, *, epoch: int, habitat: bytes) -> bytes:
+def open_(key: bytes, blob: bytes, *, epoch: int, habitat: bytes | bytearray) -> bytes:
     """
     Decrypt ``blob`` (nonce || ciphertext || tag) with ``key``.
     Raises LifeError on any problem (truncated, tampered, wrong AAD, etc.).

@@ -95,6 +95,11 @@ class HabitatTests(unittest.TestCase):
         with self.assertRaises(BL.LifeError):
             BL.open_(key, blob, epoch=5, habitat=HABITAT)
 
+    def test_a_bytearray_habitat_is_accepted_as_bytes(self) -> None:
+        key = BL.key_at(SEED, 2)
+        blob = BL.seal(key, b"payload", epoch=2, habitat=bytearray(HABITAT))
+        self.assertEqual(BL.open_(key, blob, epoch=2, habitat=HABITAT), b"payload")
+
     def test_invalid_epoch_values_raise_life_error(self) -> None:
         key = BL.key_at(SEED, 2)
         for epoch in (-1, 0, True, False, BL.MAX_EPOCH + 1, 1 << 64):
@@ -146,6 +151,7 @@ class PolicyTests(unittest.TestCase):
         p = BL.death(stale_after_days=2)
         self.assertTrue(BL.openable(p, blob_epoch=5, current_epoch=5, days_idle=0))
         self.assertFalse(BL.openable(p, blob_epoch=4, current_epoch=5, days_idle=0))
+        self.assertFalse(BL.openable(p, blob_epoch=6, current_epoch=5, days_idle=0))
 
     def test_dormancy_survives_neglect_within_the_window(self) -> None:
         p = BL.dormancy(stale_after_days=30, destroy_after_days=90)
@@ -159,6 +165,8 @@ class PolicyTests(unittest.TestCase):
                         "an epoch at the window edge was refused")
         self.assertFalse(BL.openable(p, blob_epoch=109, current_epoch=200, days_idle=0),
                          "an epoch one past the window was still openable")
+        self.assertFalse(BL.openable(p, blob_epoch=201, current_epoch=200, days_idle=0),
+                         "a future blob epoch was accepted")
 
     def test_nothing_opens_once_dead(self) -> None:
         for p in (BL.death(stale_after_days=2), BL.dormancy(stale_after_days=30, destroy_after_days=90)):

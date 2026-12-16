@@ -134,6 +134,14 @@ class InterpreterTests(unittest.TestCase):
             self.skipTest("Windows quoting semantics only")
         self.assertEqual(G._split_command("echo 'foo'"), ["echo", "'foo'"])
 
+    def test_batch_launchers_are_refused_on_windows(self) -> None:
+        if os.name != "nt":
+            self.skipTest("Windows batch launcher semantics only")
+        with self.assertRaises(ValueError):
+            G._split_command("evil.cmd /c calc")
+        with self.assertRaises(ValueError):
+            G._split_command(["evil.BAT"])
+
 
 class CliTests(unittest.TestCase):
     def test_the_cli_returns_the_gate_rc(self) -> None:
@@ -229,6 +237,8 @@ class SecurityTests(unittest.TestCase):
         code = ("import sys; sys.stdout.write('o' * %d); sys.stderr.write('e' * %d)"
                 % (G.MAX_OUTPUT_BYTES, G.MAX_OUTPUT_BYTES))
         r = G.run_gate([sys.executable, "-c", code], tmp_log())
+        self.assertEqual(r["rc"], 0)
+        self.assertFalse(r["timed_out"])
         self.assertLessEqual(r["bytes"], G.MAX_OUTPUT_BYTES + 4096)
         self.assertIn("[output truncated", open(r["log_path"], encoding="utf-8").read())
 

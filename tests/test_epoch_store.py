@@ -38,11 +38,14 @@ class RoundTripTests(unittest.TestCase):
         self.assertEqual(self.store.get(1, vault_key=VAULT), KEY)
 
     def test_the_key_is_not_on_disk_in_the_clear(self) -> None:
+        import base64
         self.store.put(1, KEY, vault_key=VAULT)
+        encoded = (KEY.hex().encode(), base64.b64encode(KEY), base64.urlsafe_b64encode(KEY))
         for root, _dirs, files in os.walk(self.tmp):
             for f in files:
                 body = open(os.path.join(root, f), "rb").read()
-                self.assertNotIn(KEY, body, f"{f} contains the era key verbatim")
+                for variant in (KEY, *encoded):
+                    self.assertNotIn(variant, body, f"{f} contains the era key verbatim or encoded")
 
     def test_the_wrong_vault_key_opens_nothing(self) -> None:
         self.store.put(1, KEY, vault_key=VAULT)
@@ -70,12 +73,16 @@ class ValidationTests(unittest.TestCase):
             self.store.put(1, b"short", vault_key=VAULT)
 
     def test_an_era_must_be_positive(self) -> None:
-        with self.assertRaises(ES.StoreError):
-            self.store.put(0, KEY, vault_key=VAULT)
+        for era in (0, -1):
+            with self.subTest(era=era):
+                with self.assertRaises(ES.StoreError):
+                    self.store.put(era, KEY, vault_key=VAULT)
 
     def test_a_window_below_one_is_refused(self) -> None:
-        with self.assertRaises(ES.StoreError):
-            ES.EpochStore(tempfile.mkdtemp(), window=0)
+        for window in (0, -1):
+            with self.subTest(window=window):
+                with self.assertRaises(ES.StoreError):
+                    ES.EpochStore(tempfile.mkdtemp(), window=window)
 
     def test_writing_the_same_era_twice_is_refused(self) -> None:
         self.store.put(1, KEY, vault_key=VAULT)
