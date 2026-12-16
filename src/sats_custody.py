@@ -36,9 +36,11 @@ def check_key_location(key_path: str, work_tree: str) -> str:
     _ensure_str(key_path, "key_path")
     _ensure_str(work_tree, "work_tree")
     real_key = os.path.realpath(key_path)
-    real_tree = os.path.realpath(work_tree.rstrip(os.sep))
+    # abspath (not rstrip) preserves a filesystem root such as "/" or "C:\\".
+    real_tree = os.path.realpath(os.path.abspath(work_tree))
+    prefix = real_tree if real_tree.endswith(os.sep) else real_tree + os.sep
     # key inside tree?
-    if real_key == real_tree or real_key.startswith(real_tree + os.sep):
+    if real_key == real_tree or real_key.startswith(prefix):
         raise CustodyError("key resides inside the work tree")
     return real_key
 

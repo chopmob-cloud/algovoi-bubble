@@ -109,6 +109,12 @@ class LocationTests(unittest.TestCase):
         with self.assertRaises(CU.CustodyError):
             CU.check_key_location(key, variant)
 
+    def test_filesystem_root_node_contains_every_absolute_key(self):
+        root = os.path.abspath(os.sep)
+        key = self._touch(os.path.join(self.vault, "key.priv.pem"))
+        with self.assertRaises(CU.CustodyError):
+            CU.check_key_location(key, root)
+
     def test_symlink_from_outside_into_the_tree_is_refused(self):
         target = self._touch(os.path.join(self.tree, "sats", "keys", "key.priv.pem"))
         link = os.path.join(self.vault, "key.priv.pem")

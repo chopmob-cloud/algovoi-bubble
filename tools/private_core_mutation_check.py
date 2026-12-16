@@ -199,6 +199,13 @@ MUTANTS = [
         "                pass",
         ["tests/test_epoch_store.py"],
     ),
+    (
+        "P27-custody-root-containment",
+        "sats_custody.py",
+        "    real_tree = os.path.realpath(os.path.abspath(work_tree))\n    prefix = real_tree if real_tree.endswith(os.sep) else real_tree + os.sep\n    # key inside tree?\n    if real_key == real_tree or real_key.startswith(prefix):",
+        "    real_tree = os.path.realpath(work_tree.rstrip(os.sep))\n    prefix = real_tree + os.sep\n    # key inside tree?\n    if False:",
+        ["tests/test_custody.py"],
+    ),
 ]
 
 
