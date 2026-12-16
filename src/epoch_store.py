@@ -94,6 +94,7 @@ class EpochStore:
         os.makedirs(self.root, mode=0o700, exist_ok=True)
         if os.path.islink(self.root):
             raise StoreError("store root must not be a symlink")
+        os.chmod(self.root, 0o700)
         self._index_path = os.path.join(self.root, "index.json")
         self._load_index()
 

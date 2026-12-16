@@ -62,6 +62,16 @@ class RoundTripTests(unittest.TestCase):
         self.assertEqual(reopened.get(2, vault_key=VAULT), KEY)
         self.assertEqual(reopened.eras(), [2])
 
+    def test_an_existing_broad_store_directory_is_tightened(self) -> None:
+        if os.name != "posix":
+            self.skipTest("POSIX mode bits only")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "store")
+            os.mkdir(root, 0o777)
+            os.chmod(root, 0o777)
+            ES.EpochStore(root, window=3)
+            self.assertEqual(os.stat(root).st_mode & 0o777, 0o700)
+
 
 class ValidationTests(unittest.TestCase):
     def setUp(self) -> None:
