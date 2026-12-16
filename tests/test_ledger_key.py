@@ -112,6 +112,23 @@ class ResolveTests(unittest.TestCase):
             with self.assertRaises(L.LedgerKeyError):
                 L.resolve(LEDGER, [GOOD])
 
+    def test_the_first_valid_candidate_is_returned(self) -> None:
+        other = os.path.join(PACK, "later-valid.pub.pem")
+        shutil.copyfile(GOOD, other)
+        r = L.resolve(LEDGER, [GOOD, other])
+        self.assertTrue(r["verified"])
+        self.assertEqual(os.path.normcase(r["key"]), os.path.normcase(GOOD))
+        self.assertEqual([os.path.normcase(p) for p in r["tried"]], [os.path.normcase(GOOD)])
+
+    def test_all_verify_exceptions_are_a_verified_false_result(self) -> None:
+        from unittest import mock
+        with mock.patch.object(L.S, "verify", side_effect=RuntimeError("last candidate failed")):
+            r = L.resolve(LEDGER, [GOOD])
+        self.assertFalse(r["verified"])
+        self.assertIsNone(r["key"])
+        self.assertTrue(r["reason"].strip())
+        self.assertEqual(len(r["tried"]), 1)
+
     def test_a_verify_exception_is_a_candidate_failure_not_fatal(self) -> None:
         from unittest import mock
         real = S.verify
