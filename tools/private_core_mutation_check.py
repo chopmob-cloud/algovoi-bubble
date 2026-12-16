@@ -167,8 +167,8 @@ MUTANTS = [
     (
         "P22-pack-repro-size-limit",
         "pack_verify.py",
-        "            else:\n                try:\n                    LIM.check_artefact_size(os.path.getsize(full))\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    if _sha(full) != recorded:",
-        "            else:\n                try:\n                    pass\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    if _sha(full) != recorded:",
+        "                try:\n                    LIM.check_artefact_size(os.path.getsize(full))\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    actual = _sha(full)\n                    if actual is None:\n                        out.append(_finding(\"UNREADABLE\", rel,\n                                            \"cannot read transcript for block %s\" % idx))\n                    elif actual != recorded:",
+        "                try:\n                    pass\n                except LIM.LimitError as exc:\n                    out.append(_finding(\"LIMIT\", rel, str(exc)))\n                else:\n                    actual = _sha(full)\n                    if actual is None:\n                        out.append(_finding(\"UNREADABLE\", rel,\n                                            \"cannot read transcript for block %s\" % idx))\n                    elif actual != recorded:",
         ["tests/test_pack_verify.py"],
     ),
     (
@@ -338,6 +338,27 @@ MUTANTS = [
         "proc = subprocess.Popen(argv, cwd=workdir, stdout=out_f, stderr=err_f,",
         "proc = subprocess.Popen(argv, cwd=None, stdout=out_f, stderr=err_f,",
         ["tests/test_gate_run.py"],
+    ),
+    (
+        "P47-ledger-unreadable-check",
+        "ledger_key.py",
+        "    try:\n        with open(path, \"rb\") as fh:\n            if not fh.read(1):\n                raise LedgerKeyError(f\"ledger is empty: {path}\")\n    except OSError as exc:\n        raise LedgerKeyError(f\"cannot read ledger {path}: {exc}\") from exc",
+        "    pass",
+        ["tests/test_ledger_key.py"],
+    ),
+    (
+        "P48-pack-sha-unreadable-raises",
+        "pack_verify.py",
+        "    except OSError:\n        return None\n    return h.hexdigest()",
+        "    except OSError:\n        raise\n    return h.hexdigest()",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P49-pack-ledger-blocks-decode",
+        "pack_verify.py",
+        "    except (OSError, UnicodeDecodeError, LIM.LimitError):\n        return 0",
+        "    except (OSError, LIM.LimitError):\n        return 0",
+        ["tests/test_pack_verify.py"],
     ),
 ]
 

@@ -45,11 +45,14 @@ def _furniture_path(pack: str, name: str):
     return full if _within_root(pack, full) else None
 
 
-def _sha(path: str) -> str:
+def _sha(path: str):
     h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError:
+        return None
     return h.hexdigest()
 
 
@@ -106,9 +109,14 @@ def check_blocks(pack: str, blocks) -> list[dict]:
                     except LIM.LimitError as exc:
                         out.append(_finding("LIMIT", rel, str(exc)))
                     else:
-                        if _sha(full) != recorded:
+                        actual = _sha(full)
+                        if actual is None:
+                            out.append(_finding("UNREADABLE", rel,
+                                                "cannot read gate log recorded by block %s" % idx))
+                        elif actual != recorded:
                             out.append(_finding("LOG_HASH", rel,
-                                                "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
+                                                "block %s records %s…, file is %s…"
+                                                % (idx, str(recorded)[:12], actual[:12])))
         elif kind == "reproduction":
             verdict = b.get("verdict")
             if verdict != "PASS":
@@ -139,9 +147,14 @@ def check_blocks(pack: str, blocks) -> list[dict]:
                 except LIM.LimitError as exc:
                     out.append(_finding("LIMIT", rel, str(exc)))
                 else:
-                    if _sha(full) != recorded:
+                    actual = _sha(full)
+                    if actual is None:
+                        out.append(_finding("UNREADABLE", rel,
+                                            "cannot read transcript for block %s" % idx))
+                    elif actual != recorded:
                         out.append(_finding("HASH_MISMATCH", rel,
-                                            "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
+                                            "block %s records %s…, file is %s…"
+                                            % (idx, str(recorded)[:12], actual[:12])))
         else:
             out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
                                 "block %s has unrecognised kind %r" % (idx, kind)))
@@ -231,9 +244,13 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             if not a.get("sha256"):
                 findings.append(_finding("ARTIFACT_UNHASHED", rel,
                                          "manifest records no sha256 for this artifact, so its bytes cannot be checked"))
-            elif _sha(full) != a["sha256"]:
-                findings.append(_finding("HASH_MISMATCH", rel, "recorded %s…, file is %s…"
-                                         % (str(a["sha256"])[:12], _sha(full)[:12])))
+            else:
+                actual = _sha(full)
+                if actual is None:
+                    findings.append(_finding("UNREADABLE", rel, "listed artifact cannot be read"))
+                elif actual != a["sha256"]:
+                    findings.append(_finding("HASH_MISMATCH", rel, "recorded %s…, file is %s…"
+                                             % (str(a["sha256"])[:12], actual[:12])))
 
     blocks, ledger_findings = _read_ledger(pack)
     findings.extend(ledger_findings)
@@ -307,7 +324,7 @@ def _ledger_blocks(pack: str) -> int:
         LIM.check_ledger_size(os.path.getsize(ledger))
         with open(ledger, encoding="utf-8") as fh:
             return sum(1 for line in fh if line.strip())
-    except (OSError, LIM.LimitError):
+    except (OSError, UnicodeDecodeError, LIM.LimitError):
         return 0
 
 

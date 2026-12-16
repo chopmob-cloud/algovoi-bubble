@@ -26,6 +26,12 @@ def _check_ledger(path: str) -> None:
         raise LedgerKeyError(f"cannot access ledger {path}: {exc}") from exc
     if size == 0:
         raise LedgerKeyError(f"ledger is empty: {path}")
+    try:
+        with open(path, "rb") as fh:
+            if not fh.read(1):
+                raise LedgerKeyError(f"ledger is empty: {path}")
+    except OSError as exc:
+        raise LedgerKeyError(f"cannot read ledger {path}: {exc}") from exc
 
 
 def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:

@@ -13,7 +13,8 @@ verify, and a ledger no shipped key can attribute.
     main(argv) -> int          # 0 clean, 1 findings, 2 usage/not a directory; prints one line per finding
 
 Finding codes: MISSING_MANIFEST, MANIFEST_INVALID, HASH_MISMATCH, ARTIFACT_UNHASHED, EXTRA_FILE,
-EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_TRUST_ANCHOR, NO_KEY, LIMIT, LEDGER_INVALID.
+EMPTY_FILE, LOG_HASH, REPRO_UNHASHED, SIGNATURE, NO_TRUST_ANCHOR, NO_KEY, LIMIT, LEDGER_INVALID,
+UNREADABLE.
 """
 
 from __future__ import annotations
@@ -664,6 +665,53 @@ class JsonTests(unittest.TestCase):
         missing = os.path.join(tempfile.mkdtemp(), "nope")
         self.assertEqual(self._run(missing)[0], 2)
         self.assertEqual(self._run(missing, ["--json"])[0], 2)
+
+
+class UnreadableFileTests(unittest.TestCase):
+    def _deny_open_for(self, name):
+        from unittest import mock
+        real_open = open
+
+        def deny(path, *args, **kwargs):
+            if os.path.normcase(os.path.basename(str(path))) == os.path.normcase(name):
+                raise PermissionError("simulated unreadable file")
+            return real_open(path, *args, **kwargs)
+
+        return mock.patch("builtins.open", side_effect=deny)
+
+    def test_an_unreadable_artifact_is_a_finding(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with self._deny_open_for("a.txt"):
+            r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("UNREADABLE", codes(r["findings"]))
+        self.assertIn("a.txt", [f["file"] for f in r["findings"]])
+
+    def test_an_unreadable_gate_log_or_transcript_is_a_finding(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        blocks = [
+            {"index": 0, "kind": "stage", "gate_rc": 0, "gate_log_path": "logs/build.log",
+             "gate_log_sha256": "0" * 64},
+            {"index": 1, "kind": "reproduction", "verdict": "PASS",
+             "transcript_path": "logs/build.log", "transcript_sha256": "0" * 64},
+        ]
+        with self._deny_open_for("build.log"):
+            out = P.check_blocks(pack, blocks)
+        self.assertEqual([f["code"] for f in out], ["UNREADABLE", "UNREADABLE"])
+        self.assertTrue(all(f["detail"].startswith("cannot read") for f in out))
+
+    def test_invalid_utf8_ledger_still_prints_json_in_json_mode(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "ledger.jsonl"), "wb") as fh:
+            fh.write(b"\xff\xfe\n")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = _main([pack, "--json"])
+        self.assertEqual(rc, 1)
+        doc = json.loads(buf.getvalue())
+        self.assertFalse(doc["ok"])
+        self.assertEqual(doc["counts"]["ledger_blocks"], 0)
+        self.assertIn("LEDGER_INVALID", codes(doc["findings"]))
 
 
 class CliTests(unittest.TestCase):

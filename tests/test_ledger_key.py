@@ -106,6 +106,12 @@ class ResolveTests(unittest.TestCase):
         with self.assertRaises(L.LedgerKeyError):
             L.resolve(p, [GOOD])
 
+    def test_an_unreadable_ledger_is_refused_loudly(self) -> None:
+        from unittest import mock
+        with mock.patch("builtins.open", side_effect=PermissionError("denied")):
+            with self.assertRaises(L.LedgerKeyError):
+                L.resolve(LEDGER, [GOOD])
+
     def test_a_verify_exception_is_a_candidate_failure_not_fatal(self) -> None:
         from unittest import mock
         real = S.verify
