@@ -60,11 +60,23 @@ def _finding(code: str, file: str, detail: str) -> dict:
     return {"code": code, "file": file, "detail": detail}
 
 
+def _canonical_rel(rel: str) -> str:
+    """Canonical pack-relative key: OS-aware separators and redundant segments, forward slashes."""
+    normalized = os.path.normpath(rel)
+    if os.sep != "/":
+        normalized = normalized.replace(os.sep, "/")
+    return normalized
+
+
+def _walk_rel(pack: str, full: str) -> str:
+    return _canonical_rel(os.path.relpath(full, pack))
+
+
 def _walk(pack: str, errors=None):
     def _onerror(exc):
         if errors is not None:
             name = exc.filename if exc.filename else pack
-            rel = os.path.relpath(name, pack).replace("\\", "/")
+            rel = _walk_rel(pack, name)
             errors.append(_finding("UNREADABLE", rel, "cannot list directory: %s" % exc))
 
     for dirpath, dirs, names in os.walk(pack, onerror=_onerror):
@@ -72,10 +84,10 @@ def _walk(pack: str, errors=None):
             full = os.path.join(dirpath, d)
             if os.path.islink(full):
                 dirs.remove(d)
-                yield os.path.relpath(full, pack).replace("\\", "/"), full
+                yield _walk_rel(pack, full), full
         for name in names:
             full = os.path.join(dirpath, name)
-            yield os.path.relpath(full, pack).replace("\\", "/"), full
+            yield _walk_rel(pack, full), full
 
 
 def check_blocks(pack: str, blocks) -> list[dict]:
@@ -174,7 +186,8 @@ def _read_ledger(pack: str):
     if ledger is None:
         return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "ledger path escapes the pack")]
     if not os.path.isfile(ledger):
-        return None, []
+        return None, [_finding("LEDGER_INVALID", "ledger.jsonl",
+                                "ledger.jsonl is missing or not a regular file")]
     if os.path.getsize(ledger) == 0:
         return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "ledger is empty")]
     try:
@@ -236,7 +249,7 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
         if full is None:
             findings.append(_finding("MANIFEST_INVALID", rel, "artifact path escapes the pack"))
             continue
-        listed.add(rel)
+        listed.add(_canonical_rel(rel))
         checked += 1
         if not os.path.isfile(full):
             findings.append(_finding("HASH_MISMATCH", rel, "listed in the manifest but absent from the pack"))
@@ -274,7 +287,7 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             else:
                 continue
             if isinstance(val, str) and val:
-                referenced.add(val.replace("\\", "/"))
+                referenced.add(_canonical_rel(val))
 
     walk_errors: list[dict] = []
     for rel, _full in _walk(pack, walk_errors):
@@ -312,19 +325,23 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
 
     key = None
     ledger = _furniture_path(pack, "ledger.jsonl")
-    if ledger is not None and os.path.isfile(ledger) and blocks is not None:
-        if candidates is None:
-            candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
-        try:
-            import ledger_key
-            res = ledger_key.resolve(ledger, candidates)
-            key = res.get("key")
-            if not res.get("verified"):
-                findings.append(_finding("NO_KEY", "ledger.jsonl", res.get("reason", "no candidate key verifies")))
-        except Exception as exc:
-            key = None
-            findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "key resolution failed: %s" % exc))
-        findings.extend(check_blocks(pack, blocks))
+    if blocks is not None:
+        if ledger is None or not os.path.isfile(ledger):
+            findings.append(_finding("LEDGER_INVALID", "ledger.jsonl",
+                                     "ledger disappeared or is not a regular file"))
+        else:
+            if candidates is None:
+                candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
+            try:
+                import ledger_key
+                res = ledger_key.resolve(ledger, candidates)
+                key = res.get("key")
+                if not res.get("verified"):
+                    findings.append(_finding("NO_KEY", "ledger.jsonl", res.get("reason", "no candidate key verifies")))
+            except Exception as exc:
+                key = None
+                findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "key resolution failed: %s" % exc))
+            findings.extend(check_blocks(pack, blocks))
 
     return {"ok": not findings, "findings": findings, "key": key, "checked": checked}
 

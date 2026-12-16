@@ -149,10 +149,12 @@ class LimitWiringTests(unittest.TestCase):
         with mock.patch("builtins.open", side_effect=counting_open):
             verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"])
-        self.assertTrue(any("refused at line 10001" in r for r in verdict["reasons"]), verdict["reasons"])
+        self.assertTrue(any(f"refused at line {LIM.MAX_BLOCKS + 1}" in r for r in verdict["reasons"]), verdict["reasons"])
 
     # ---- hostile stored paths -----------------------------------------------------------
     def _valid_block_with_path(self, stored_path: str) -> dict:
+        if os.path.exists(self.ledger):
+            os.remove(self.ledger)
         art = self._stage("plan")
         blk = L.add_stage(self.ledger, self.priv, stage="plan", artifact_path=art,
                           gate_cmd="g", gate_rc=0, gate_log_path=os.path.join(self.src, "logs", "plan.log"),

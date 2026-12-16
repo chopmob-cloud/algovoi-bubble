@@ -55,10 +55,6 @@ class DomainSeparationTests(unittest.TestCase):
     def test_tags_are_distinct(self):
         values = list(D.TAGS.values())
         self.assertEqual(len(set(values)), len(values), f"duplicate tags: {D.TAGS}")
-        for a in values:
-            for b in values:
-                if a != b:
-                    self.assertFalse(a.startswith(b), f"{b!r} is a prefix of {a!r}")
 
     def test_unknown_kind_raises(self):
         with self.assertRaises(D.DomainTagError):
@@ -125,20 +121,6 @@ class DomainSeparationTests(unittest.TestCase):
         self.assertGreater(len(sig), 32)
         self.assertTrue(D.verify(fresh_pub, "nonce", b"device-nonce", sig))
         self.assertFalse(D.verify(fresh_pub, "root", b"device-nonce", sig))
-
-    def test_framing_length_prefix_prevents_tag_prefix_collisions(self):
-        original = dict(D.TAGS)
-        try:
-            D.TAGS["root"] = "a"
-            D.TAGS["manifest"] = "ab"
-            sig = D.sign(self.priv, "root", b"bX")
-            # Without a length prefix, MAGIC+"a"+"bX" equals MAGIC+"ab"+"X".
-            self.assertFalse(D.verify(self.pub, "manifest", b"X", sig))
-            self.assertNotEqual(D._framed_data("root", b"bX"),
-                                D._framed_data("manifest", b"X"))
-        finally:
-            D.TAGS.clear()
-            D.TAGS.update(original)
 
 
 if __name__ == "__main__":

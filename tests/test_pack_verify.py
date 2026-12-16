@@ -44,7 +44,7 @@ def _estate() -> str:
     return here
 
 
-sys.path.append(_estate())   # the job's own file must win the import
+sys.path.insert(0, _estate())   # the job's own file must win the import
 
 import pack_verify as P   # noqa: E402
 import sats_seal as S     # noqa: E402
@@ -92,6 +92,14 @@ def make_pack(tmp: str, *, artifacts=None, sign=True, label="clean") -> str:
     keydir = os.path.join(tmp, "keys-" + label)   # the private key never goes in the pack
     priv, pub = S.write_keypair(keydir)
     shutil.copyfile(pub, os.path.join(pack, "key.pub.pem"))
+    stage_artifact = os.path.join(pack, "a.txt") if "a.txt" in arts else os.path.join(pack, "logs", "build.log")
+    for stage_name in S.REQUIRED_STAGES:
+        S.add_stage(
+            os.path.join(pack, "ledger.jsonl"), S.load_priv(priv), stage=stage_name,
+            artifact_path=stage_artifact, gate_cmd="gate-" + stage_name, gate_rc=0,
+            gate_log_path=os.path.join(pack, "logs", "build.log"),
+            model_id="fixture", host="fixture", residual_risk=0.001,
+        )
     if sign:
         import bubble_sign
         res = bubble_sign.sign_manifest(pack, priv)
@@ -622,6 +630,8 @@ class PathTraversalTests(unittest.TestCase):
             manifest = json.load(fh)
         manifest["artifacts"].append({"path": "link.txt", "sha256": _sha(b"outside target\n"),
                                       "bytes": len(b"outside target\n")})
+        manifest["file_count"] = len(manifest["artifacts"])
+        manifest["total_bytes"] = sum(a["bytes"] for a in manifest["artifacts"])
         with open(os.path.join(pack, "manifest.json"), "w", encoding="utf-8") as fh:
             json.dump(manifest, fh, indent=2, sort_keys=True)
         import bubble_sign
@@ -629,6 +639,8 @@ class PathTraversalTests(unittest.TestCase):
         r = _verify(pack)
         self.assertFalse(r["ok"])
         self.assertIn("MANIFEST_INVALID", codes(r["findings"]))
+        self.assertTrue(any(f["file"] == "link.txt" and "escapes the pack" in f["detail"]
+                            for f in r["findings"]), r["findings"])
 
 
 class EmptyLedgerTests(unittest.TestCase):
@@ -649,6 +661,49 @@ class EmptyLedgerTests(unittest.TestCase):
         self.assertIn("LEDGER_INVALID", codes(r["findings"]))
         self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
         self.assertTrue(any("ledger is empty" in f["detail"] for f in r["findings"]), r["findings"])
+
+    def test_a_missing_ledger_is_refused_instead_of_treated_as_absent(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        os.remove(os.path.join(pack, "ledger.jsonl"))
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("LEDGER_INVALID", codes(r["findings"]))
+        self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
+
+    def test_a_ledger_that_is_not_a_regular_file_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        ledger = os.path.join(pack, "ledger.jsonl")
+        os.remove(ledger)
+        os.makedirs(ledger)
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("LEDGER_INVALID", codes(r["findings"]))
+        self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
+
+
+class PathKeyTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "backslash is a filename character only on POSIX")
+    def test_a_backslash_filename_is_not_collapsed_with_a_slash_path(self) -> None:
+        tmp = tempfile.mkdtemp()
+        pack = make_pack(tmp)
+        os.makedirs(os.path.join(pack, "a"), exist_ok=True)
+        with open(os.path.join(pack, "a", "b.txt"), "wb") as fh:
+            fh.write(b"slash\n")
+        with open(os.path.join(pack, "a\\b.txt"), "wb") as fh:
+            fh.write(b"backslash\n")
+        manifest_path = os.path.join(pack, "manifest.json")
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        manifest["artifacts"].append({"path": "a/b.txt", "sha256": _sha(b"slash\n"), "bytes": 6})
+        manifest["file_count"] = len(manifest["artifacts"])
+        manifest["total_bytes"] = sum(a["bytes"] for a in manifest["artifacts"])
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(manifest, fh, indent=2, sort_keys=True)
+        import bubble_sign
+        bubble_sign.sign_manifest(pack, os.path.join(tmp, "keys-clean", "key.priv.pem"))
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("a\\b.txt", [f["file"] for f in r["findings"]])
 
 
 class ManifestShapeTests(unittest.TestCase):
@@ -699,7 +754,9 @@ class JsonTests(unittest.TestCase):
         self.assertEqual(doc["counts"]["artifacts"], 4)
 
     def test_a_pack_without_a_ledger_counts_zero_blocks(self):
-        doc = json.loads(self._run(make_pack(tempfile.mkdtemp()), ["--json"])[1])
+        pack = make_pack(tempfile.mkdtemp())
+        os.remove(os.path.join(pack, "ledger.jsonl"))
+        doc = json.loads(self._run(pack, ["--json"])[1])
         self.assertEqual(doc["counts"]["ledger_blocks"], 0)
 
     def test_block_count_does_not_scan_an_oversized_ledger(self):

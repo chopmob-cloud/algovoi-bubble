@@ -125,6 +125,15 @@ class InterpreterTests(unittest.TestCase):
     def test_other_commands_are_left_alone(self) -> None:
         self.assertEqual(G._split_command("pytest -q"), ["pytest", "-q"])
 
+    def test_strip_quotes_strips_only_double_quotes(self) -> None:
+        self.assertEqual(G._strip_quotes('"quoted"'), "quoted")
+        self.assertEqual(G._strip_quotes("'single'"), "'single'")
+
+    def test_apostrophes_are_preserved_on_windows(self) -> None:
+        if os.name != "nt":
+            self.skipTest("Windows quoting semantics only")
+        self.assertEqual(G._split_command("echo 'foo'"), ["echo", "'foo'"])
+
 
 class CliTests(unittest.TestCase):
     def test_the_cli_returns_the_gate_rc(self) -> None:

@@ -35,7 +35,7 @@ def _estate() -> str:
 
 
 import sys
-sys.path.append(_estate())   # the job's own file must win the import
+sys.path.insert(0, _estate())   # the job's own file must win the import
 
 import ledger_key as L   # noqa: E402
 import sats_seal as S    # noqa: E402
@@ -133,6 +133,7 @@ class DescribeTests(unittest.TestCase):
     def test_describe_names_the_key(self) -> None:
         line = L.describe(LEDGER, [GOOD])
         self.assertIn("verified under", line)
+        self.assertIn(os.path.basename(GOOD), line)
         self.assertNotIn("not verified", line.lower())
 
     def test_describe_reports_the_successful_position_with_duplicate_candidates(self) -> None:

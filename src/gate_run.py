@@ -28,8 +28,8 @@ def _now() -> str:
 
 
 def _strip_quotes(token: str) -> str:
-    """Strip one matching pair of outer quotes from a Windows-style token."""
-    if len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):
+    """Strip one matching pair of outer double quotes from a Windows-style token."""
+    if len(token) >= 2 and token[0] == token[-1] and token[0] == '"':
         return token[1:-1]
     return token
 

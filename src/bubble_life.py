@@ -79,8 +79,8 @@ def _make_aad(epoch: int, habitat: bytes) -> bytes:
     """
     Construct AAD that binds both epoch and habitat (including habitat length).
     """
-    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 0 or epoch > MAX_EPOCH:
-        raise LifeError("epoch must be an integer in [0, MAX_EPOCH] for AAD")
+    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 1 or epoch > MAX_EPOCH:
+        raise LifeError("epoch must be an integer in [1, MAX_EPOCH] for AAD")
     if not isinstance(habitat, (bytes, bytearray)):
         raise LifeError("habitat must be bytes")
     if len(habitat) > 0xFFFFFFFF:
@@ -177,8 +177,11 @@ def openable(policy: Policy, *, blob_epoch: int, current_epoch: int, days_idle: 
     Pure function: can a blob from ``blob_epoch`` be opened under ``policy``
     given the current epoch and idle days?
     """
-    if not (isinstance(blob_epoch, int) and isinstance(current_epoch, int)):
-        raise LifeError("epoch arguments must be integers")
+    if (not isinstance(blob_epoch, int) or isinstance(blob_epoch, bool)
+            or not isinstance(current_epoch, int) or isinstance(current_epoch, bool)
+            or blob_epoch < 1 or blob_epoch > MAX_EPOCH
+            or current_epoch < 1 or current_epoch > MAX_EPOCH):
+        raise LifeError("epoch arguments must be integers in [1, MAX_EPOCH]")
     if blob_epoch > current_epoch:
         return False  # future blobs are never openable
     state = health(policy, days_idle=days_idle)
@@ -198,6 +201,8 @@ def advance(current_epoch: int) -> int:
     """
     Move forward exactly one epoch.
     """
-    if not isinstance(current_epoch, int) or current_epoch <= 0:
+    if not isinstance(current_epoch, int) or isinstance(current_epoch, bool) or current_epoch < 1:
         raise LifeError("current_epoch must be a positive integer")
+    if current_epoch >= MAX_EPOCH:
+        raise LifeError("current_epoch cannot advance past MAX_EPOCH")
     return current_epoch + 1

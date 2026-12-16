@@ -97,7 +97,7 @@ class HabitatTests(unittest.TestCase):
 
     def test_invalid_epoch_values_raise_life_error(self) -> None:
         key = BL.key_at(SEED, 2)
-        for epoch in (-1, True, False, BL.MAX_EPOCH + 1, 1 << 64):
+        for epoch in (-1, 0, True, False, BL.MAX_EPOCH + 1, 1 << 64):
             with self.subTest(epoch=epoch):
                 with self.assertRaises(BL.LifeError):
                     BL.seal(key, b"payload", epoch=epoch, habitat=HABITAT)
@@ -173,8 +173,19 @@ class PolicyTests(unittest.TestCase):
 
     def test_advance_moves_exactly_one_epoch(self) -> None:
         self.assertEqual(BL.advance(7), 8)
+        self.assertEqual(BL.advance(BL.MAX_EPOCH - 1), BL.MAX_EPOCH)
         with self.assertRaises(BL.LifeError):
             BL.advance(0)
+        with self.assertRaises(BL.LifeError):
+            BL.advance(BL.MAX_EPOCH)
+
+    def test_openable_refuses_epochs_outside_the_supported_range(self) -> None:
+        p = BL.death(stale_after_days=2)
+        for blob_epoch, current_epoch in ((0, 1), (1, 0), (-1, 1), (1, BL.MAX_EPOCH + 1),
+                                          (BL.MAX_EPOCH + 1, BL.MAX_EPOCH + 1)):
+            with self.subTest(blob_epoch=blob_epoch, current_epoch=current_epoch):
+                with self.assertRaises(BL.LifeError):
+                    BL.openable(p, blob_epoch=blob_epoch, current_epoch=current_epoch, days_idle=0)
 
     def test_the_policy_reports_its_own_name(self) -> None:
         self.assertEqual(BL.death().name, "death")

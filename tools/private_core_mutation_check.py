@@ -188,7 +188,7 @@ MUTANTS = [
     (
         "P25-pack-symlink-directory-walk",
         "pack_verify.py",
-        "            if os.path.islink(full):\n                dirs.remove(d)\n                yield os.path.relpath(full, pack).replace(\"\\\\\", \"/\"), full",
+        "            if os.path.islink(full):\n                dirs.remove(d)\n                yield _walk_rel(pack, full), full",
         "            if False:\n                pass",
         ["tests/test_pack_verify.py"],
     ),
@@ -398,8 +398,8 @@ MUTANTS = [
     (
         "P55-life-aad-epoch-bounds",
         "bubble_life.py",
-        "    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 0 or epoch > MAX_EPOCH:\n        raise LifeError(\"epoch must be an integer in [0, MAX_EPOCH] for AAD\")",
-        "    if not isinstance(epoch, int) or epoch < 0:\n        raise LifeError(\"epoch must be an integer in [0, MAX_EPOCH] for AAD\")",
+        "    if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 1 or epoch > MAX_EPOCH:\n        raise LifeError(\"epoch must be an integer in [1, MAX_EPOCH] for AAD\")",
+        "    if not isinstance(epoch, int) or epoch < 1:\n        raise LifeError(\"epoch must be an integer in [1, MAX_EPOCH] for AAD\")",
         ["tests/test_bubble_life.py"],
     ),
     (
