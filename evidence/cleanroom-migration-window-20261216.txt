@@ -1,0 +1,60 @@
+Bubble migration-window constructor gate, 2026-12-16
+Container: fresh python:3.12-slim container on VM2 (Python 3.12.16), cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0
+Gated tree: 5875da0f8a953ca7799b442ff2b1da27b9a4aa68 (commit caf727408292a59e171ac35381450e36fd0ce724)
+
+=== compileall ===
+compileall rc=0
+=== pytest (tests + test_sats.py) ===
+773 passed, 54 subtests passed in 3.59s
+pytest rc=0
+=== unittest ===
+Ran 713 tests in 2.853s
+OK
+=== demo (module) ===
+RESULT: 174/174 checks passed
+=== demo (documented path) ===
+RESULT: 174/174 checks passed
+=== conformance ===
+vectors: 86/86 matched
+overall: PASS
+=== KAT (liboqs absent in this container) ===
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+KAT PASS lanes: 7
+=== mutation_harness ===
+mutants=43 killed=42 survived=0 unproven=1 errors=0 score=97.7%
+UNPROVEN (covering test skipped in this toolchain; not counted as killed): FALCON01-verify-fail-open
+MW02-closed-window-constructor-bypass: KILLED by test_a_window_cannot_start_closed_before_conformance
+=== mutation batteries ===
+--- pki
+SUMMARY: 39/39 caught; missed/unapplied=[]
+--- crl
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- crl_fetch
+SUMMARY: 7/7 caught; missed/unapplied=[]
+--- root_custody
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- authority
+SUMMARY: 14/14 caught; missed/unapplied=[]
+--- kem_binding
+SUMMARY: mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+--- merge_gate
+SUMMARY: 47/47 caught; missed/unapplied=[]
+=== PKI red-team battery ===
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+=== fault injection ===
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+=== generated documents and benchmark ===
+unchanged: docs/CHAIN-COVERAGE.md
+unchanged: docs/primitive-surface-and-interoperability.md
+unchanged: docs/CHAIN-CATALOGUE.md
+CHECK-OK
+
+Every mutation battery restored its mutated source byte-identically after the run.
+Raw log: VM2 /root/bubble-fix/logs/cleanroom-caf727408292a59e171ac35381450e36fd0ce724.log
+Raw log sha256: 37dd3ab8e1940d18233acff1c7d77e100624bcdf6a930e29eb1183c8d3192682

@@ -1,5 +1,34 @@
 # Security validation
 
+## Migration-window validation record (2026-12-16)
+
+Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0) against tree
+`5875da0f8a953ca7799b442ff2b1da27b9a4aa68` (commit
+`caf727408292a59e171ac35381450e36fd0ce724`). Raw log:
+[`evidence/cleanroom-migration-window-20261216.txt`](../evidence/cleanroom-migration-window-20261216.txt).
+
+| measure | result |
+|---|---|
+| test suite | 773 passed, 54 subtests passed |
+| unittest | Ran 713 tests, OK |
+| demo (module and documented path) | 174 / 174 checks passed |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 PASS lanes (liboqs absent in the clean room) |
+| `mutation_harness.py` | 43 mutants: 42 killed, 0 survived, 1 unproven (FALCON01), 0 errors, score 97.7%; MW02-closed-window-constructor-bypass KILLED |
+| PKI mutation battery | 39 / 39 caught |
+| CRL mutation battery | 6 / 6 caught |
+| CRL fetch mutation battery | 7 / 7 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| KEM binding mutation battery | 18 / 18 killed |
+| merge gate mutation battery | 47 / 47 caught |
+| PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
+| generated-document checks | `gen_chain_table.py --check` and `gen_chain_catalogue.py --check` unchanged; benchmark CHECK-OK |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
 ## Audit-remediation validation record (2026-12-15)
 
 Run in a fresh VM2 clean-room container (`bubble-cleanroom-592eb9c`, `python:3.12-slim`,
