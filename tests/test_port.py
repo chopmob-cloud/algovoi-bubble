@@ -86,14 +86,27 @@ class PortabilityTests(PortableBase):
         with open(outside, "wb") as fh:
             fh.write(b"Ran gate\nOK\n")
         self.reproduce()
+        before = open(self.ledger, encoding="utf-8").read()
+        relative = os.path.join(self.dir, "..", "outside.bin")
+        for path in (outside, relative):
+            with self.subTest(path=path):
+                with self.assertRaises(L.SealError) as ctx:
+                    L.add_reproduction(self.ledger, self.priv, stage="hack", host="8021",
+                                       verdict="PASS", transcript_sha256=_sha(outside),
+                                       transcript_path=path, model_id="x")
+                self.assertIn("outside ledger root", str(ctx.exception))
+                self.assertEqual(open(self.ledger, encoding="utf-8").read(), before,
+                                 "refused reproduction modified the ledger")
+        link = os.path.join(self.dir, "link-outside.bin")
         try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError):
+            return
+        with self.assertRaises(L.SealError):
             L.add_reproduction(self.ledger, self.priv, stage="hack", host="8021",
                                verdict="PASS", transcript_sha256=_sha(outside),
-                               transcript_path=outside, model_id="x")
-        except Exception:
-            return  # refused at write time: acceptable
-        r = L.verify(self.ledger, self.pub, require_reproductions=True)
-        self.assertFalse(r["ok"], "ledger accepted a transcript outside its root")
+                               transcript_path=link, model_id="x")
+        self.assertEqual(open(self.ledger, encoding="utf-8").read(), before)
 
     def _rewrite_last_repro_absolute(self, abs_path: str) -> None:
         blocks = [json.loads(x) for x in open(self.ledger, encoding="utf-8") if x.strip()]

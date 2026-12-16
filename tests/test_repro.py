@@ -23,6 +23,7 @@ import shutil
 import tempfile
 import unittest
 
+import sats_domain as D
 import sats_seal as L
 
 STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
@@ -140,19 +141,46 @@ class ReproTests(ReproBase):
     def test_repro_for_unknown_stage_is_refused(self) -> None:
         # refusing at write time is the defence; nothing may be appended
         before = len(self.lines())
-        with self.assertRaises(Exception):
+        with self.assertRaises(ValueError):
             self.add_repro("deploy", host="8021")
         self.assertEqual(len(self.lines()), before)
 
     def test_repro_before_stages_fails(self) -> None:
-        # take a well-formed reproduction, then move it ahead of the stage sequence
+        # Build a validly re-chained and re-signed ledger whose reproduction comes before the stages.
         self.reproduce_all()
         blocks = self.lines()
         repro = blocks.pop()
-        blocks.insert(0, repro)
+        ordered = [repro] + blocks
+        prev = "0" * 128
+        for index, blk in enumerate(ordered):
+            blk["index"] = index
+            blk["prev_hash"] = prev
+            claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+            canonical = L._canonical_bytes(claim)
+            sig = D.sign(self.priv, "block", canonical)
+            blk["sig"] = sig.hex()
+            blk["block_hash"] = L._sha512_hex(bytes.fromhex(prev) + canonical + sig)
+            prev = blk["block_hash"]
+        self.rewrite(ordered)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("stage 'bench' has 0 distinct-host" in x for x in r["reasons"]),
+                        r["reasons"])
+
+    def test_reproduction_must_reference_its_stage_block_hash(self) -> None:
+        self.reproduce_all()
+        blocks = self.lines()
+        blk = blocks[-1]
+        blk["subject_block"] = "0" * 128
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+        canonical = L._canonical_bytes(claim)
+        sig = D.sign(self.priv, "block", canonical)
+        blk["sig"] = sig.hex()
+        blk["block_hash"] = L._sha512_hex(bytes.fromhex(blk["prev_hash"]) + canonical + sig)
         self.rewrite(blocks)
         r = L.verify(self.ledger, self.pub, require_reproductions=True)
         self.assertFalse(r["ok"])
+        self.assertTrue(any("subject_block mismatch" in x for x in r["reasons"]), r["reasons"])
 
     def test_malformed_block_fails_not_raises(self) -> None:
         blocks = self.lines()

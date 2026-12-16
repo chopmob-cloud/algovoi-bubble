@@ -347,13 +347,14 @@ class HardeningTests(SealBase):
     def test_add_stage_refuses_non_canonical_ledger_tail(self) -> None:
         led = os.path.join(self.dir, "noncanonical.jsonl")
         with open(led, "w", encoding="utf-8") as fh:
-            fh.write('{"block_hash": "a", "block_hash": "b"}\n')
-        with self.assertRaises(L.SealError):
+            fh.write('{"block_hash": "%s", "block_hash": "%s"}\n' % ("a" * 128, "b" * 128))
+        with self.assertRaises(L.SealError) as ctx:
             L.add_stage(
                 led, self.priv, stage="plan", artifact_path=self.artifacts["plan"],
                 gate_cmd="g", gate_rc=0, gate_log_path=None, model_id="m", host="h",
                 residual_risk=0.001,
             )
+        self.assertIn("duplicate key", str(ctx.exception))
 
     def test_add_stage_refuses_malformed_previous_block_hash(self) -> None:
         led = os.path.join(self.dir, "bad-prev.jsonl")
@@ -380,6 +381,23 @@ class HardeningTests(SealBase):
     def test_store_path_rejects_a_path_verify_would_refuse(self) -> None:
         with self.assertRaises(L.SealError):
             L._store_path(os.path.join(self.dir, "bad\nname"), self.ledger)
+        outside_dir = tempfile.mkdtemp(prefix="seal-outside-")
+        self.addCleanup(shutil.rmtree, outside_dir, True)
+        outside = os.path.join(outside_dir, "victim.txt")
+        with open(outside, "w", encoding="utf-8") as fh:
+            fh.write("outside\n")
+        with self.assertRaises(L.SealError):
+            L._store_path(outside, self.ledger)
+        with self.assertRaises(L.SealError):
+            L._store_path(os.path.join(outside_dir, "..", os.path.basename(outside_dir),
+                                       "victim.txt"), self.ledger)
+        link = os.path.join(self.dir, "link.txt")
+        try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError):
+            return
+        with self.assertRaises(L.SealError):
+            L._store_path(link, self.ledger)
 
     def test_add_reproduction_requires_the_complete_stage_sequence(self) -> None:
         led = os.path.join(self.dir, "partial.jsonl")
@@ -444,20 +462,51 @@ class HardeningTests(SealBase):
                                transcript_path=self.ledger)
 
     def test_add_reproduction_requires_a_transcript_file_and_full_hash(self) -> None:
+        import hashlib
         log = os.path.join(self.dir, "t.log")
         with open(log, "w", encoding="utf-8") as fh:
             fh.write("evidence\n")
-        with self.assertRaises(ValueError):
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        with self.assertRaises(ValueError) as ctx:
             L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
-                               verdict="PASS", transcript_sha256="a" * 64)
-        with self.assertRaises(ValueError):
+                               verdict="PASS", transcript_sha256=digest)
+        self.assertIn("transcript_path is required", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
             L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
                                verdict="PASS", transcript_sha256="ab",
                                transcript_path=log)
-        with self.assertRaises(ValueError):
+        self.assertIn("64 lowercase hex", str(ctx.exception))
+        with self.assertRaises(ValueError) as ctx:
             L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
-                               verdict="PASS", transcript_sha256="A" * 64,
+                               verdict="PASS", transcript_sha256=digest.upper(),
                                transcript_path=log)
+        self.assertIn("64 lowercase hex", str(ctx.exception))
+
+    def test_verify_accepts_reproductions_from_distinct_hosts(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "repro-ok.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("reproduced evidence\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        for index, stage in enumerate(STAGES):
+            L.add_reproduction(self.ledger, self.priv, stage=stage, host=f"verifier-{index}",
+                               verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=1)
+        self.assertTrue(r["ok"], r["reasons"])
+
+    def test_verify_refuses_a_tampered_reproduction_transcript(self) -> None:
+        import hashlib
+        log = os.path.join(self.dir, "repro-tamper.log")
+        with open(log, "w", encoding="utf-8") as fh:
+            fh.write("reproduced evidence\n")
+        digest = hashlib.sha256(open(log, "rb").read()).hexdigest()
+        L.add_reproduction(self.ledger, self.priv, stage="plan", host="8020",
+                           verdict="PASS", transcript_sha256=digest, transcript_path=log)
+        with open(log, "ab") as fh:
+            fh.write(b"tampered\n")
+        r = L.verify(self.ledger, self.pub, require_reproductions=True, min_reproductions=1)
+        self.assertFalse(r["ok"])
+        self.assertTrue(any("transcript hash mismatch" in x for x in r["reasons"]), r["reasons"])
 
     def test_verify_refuses_a_signed_reproduction_with_no_transcript_path(self) -> None:
         import hashlib
