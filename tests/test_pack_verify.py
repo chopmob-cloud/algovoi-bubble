@@ -346,6 +346,11 @@ class BlockTests(unittest.TestCase):
                 found = P.check_blocks(pack, [block])
                 self.assertIn(expected, codes(found))
                 self.assertTrue(all(isinstance(f["file"], str) for f in found), found)
+                self.assertTrue(any(f["file"] == "ledger.jsonl" for f in found), found)
+                if expected == "LEDGER_INVALID":
+                    self.assertTrue(any("names no transcript" in f["detail"] for f in found), found)
+                else:
+                    self.assertTrue(any("no transcript hash" in f["detail"] for f in found), found)
 
     def test_an_unused_ledger_path_does_not_exempt_an_extra_file(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
