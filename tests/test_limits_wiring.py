@@ -174,9 +174,10 @@ class LimitWiringTests(unittest.TestCase):
         for hostile in ("../../etc/passwd", "/etc/passwd", "a/../../b", "C:/windows/win.ini",
                         "artifacts/CON", "artifacts/plan.txt" + "\x00"):
             self._valid_block_with_path(hostile)
+            self.assertIsNone(L._resolve_path(hostile, self.ledger), hostile)
             verdict = L.verify(self.ledger, self.pub)
             self.assertFalse(verdict["ok"], f"a signed block with artifact_path={hostile!r} verified")
-            self.assertTrue(any("escape" in r or "path" in r for r in verdict["reasons"]),
+            self.assertTrue(any("artifact_path escapes ledger root" in r for r in verdict["reasons"]),
                             f"{hostile!r}: {verdict['reasons']}")
 
     def test_resolve_path_refuses_hostile_strings_and_keeps_legitimate_ones(self):

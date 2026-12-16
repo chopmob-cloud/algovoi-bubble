@@ -69,8 +69,10 @@ class ValidationTests(unittest.TestCase):
         self.store = ES.EpochStore(self.tmp, window=3)
 
     def test_an_era_key_must_be_thirty_two_bytes(self) -> None:
-        with self.assertRaises(ES.StoreError):
-            self.store.put(1, b"short", vault_key=VAULT)
+        for key in (b"short", b"x" * 31, b"x" * 33):
+            with self.subTest(length=len(key)):
+                with self.assertRaises(ES.StoreError):
+                    self.store.put(1, key, vault_key=VAULT)
 
     def test_an_era_must_be_positive(self) -> None:
         for era in (0, -1):
@@ -100,6 +102,8 @@ class WindowTests(unittest.TestCase):
     def test_an_era_older_than_the_window_is_refused_before_any_prune(self) -> None:
         with self.assertRaises(ES.StoreError):
             self.store.get(1, vault_key=VAULT, current=10)
+        with self.assertRaises(ES.StoreError):
+            self.store.get(7, vault_key=VAULT, current=10)
 
     def test_an_era_inside_the_window_is_served(self) -> None:
         self.assertEqual(self.store.get(8, vault_key=VAULT, current=10), bytes([8]) * 32)
@@ -147,15 +151,20 @@ class WindowTests(unittest.TestCase):
     def test_a_partial_zero_overwrite_still_retries_to_completion(self) -> None:
         from unittest import mock
         real_remove = os.remove
+        observed_zeroed = []
 
         def flaky(path):
             if path.endswith(f"{2:012d}"):
+                data = open(path, "rb").read()
+                observed_zeroed.append(len(data) > 0 and data == b"\x00" * len(data))
                 raise OSError("simulated deletion failure")
             return real_remove(path)
 
         with mock.patch("os.remove", side_effect=flaky):
             with self.assertRaises(ES.StoreError):
                 self.store.prune(10, vault_key=VAULT)
+        self.assertTrue(observed_zeroed and all(observed_zeroed),
+                        "era file was not zero-overwritten before removal")
         era2 = os.path.join(self.tmp, f"{2:012d}")
         self.assertTrue(os.path.exists(era2))
         # Simulate a crash part-way through the zero-overwrite: a tombstoned file that is no
@@ -256,10 +265,17 @@ class WindowTests(unittest.TestCase):
         """After a prune the era-3 ciphertext file is gone from disk, not merely hidden by the index."""
         path = os.path.join(self.tmp, f"{3:012d}")
         self.assertTrue(os.path.exists(path), "precondition: era 3 is stored on disk")
+        ciphertext = open(path, "rb").read()
+        self.assertGreater(len(ciphertext), 12)
         self.store.prune(10, vault_key=VAULT)
         self.assertEqual(self.store.eras(), [8, 9, 10])
         self.assertFalse(os.path.exists(path), "destroyed era file survived on disk")
         self.assertEqual([n for _root, _dirs, files in os.walk(self.tmp) for n in files if n == f"{3:012d}"], [])
+        for root, _dirs, files in os.walk(self.tmp):
+            for name in files:
+                body = open(os.path.join(root, name), "rb").read()
+                self.assertNotIn(ciphertext, body,
+                                 f"destroyed ciphertext found in {name}")
         with self.assertRaises(ES.StoreError):
             self.store.get(3, vault_key=VAULT)
 

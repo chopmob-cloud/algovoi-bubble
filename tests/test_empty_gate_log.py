@@ -10,6 +10,7 @@ both the writer and the reader guard the boundary. A null gate_log_path (no log
 recorded at all) is unchanged behaviour.
 """
 
+import json
 import os
 import shutil
 import tempfile
@@ -61,6 +62,10 @@ class EmptyGateLogTests(unittest.TestCase):
         msg = str(cm.exception)
         self.assertIn("gate log is empty", msg)
         self.assertIn("security", msg)
+        after = [json.loads(ln) for ln in open(self.ledger, encoding="utf-8") if ln.strip()]
+        self.assertEqual(len(after), STAGES.index("security"),
+                         "the refused empty stage still appended a block")
+        self.assertFalse(any(b.get("stage") == "security" for b in after))
 
     def test_missing_gate_log_is_refused(self) -> None:
         # The sibling boundary: a gate_log_path that does not exist is refused too.
@@ -81,6 +86,8 @@ class EmptyGateLogTests(unittest.TestCase):
                 residual_risk=0.005,
             )
         self.assertIn("gate log does not exist", str(cm.exception))
+        self.assertFalse(os.path.exists(self.ledger),
+                         "a refused missing gate log still created the ledger")
 
     def test_non_empty_gate_logs_still_pass(self) -> None:
         """The control: the same ledger with every log carrying bytes."""

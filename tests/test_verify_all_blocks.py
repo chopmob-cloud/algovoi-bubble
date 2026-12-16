@@ -151,6 +151,13 @@ class AllBlocksVerifiedTests(unittest.TestCase):
         write_blocks(self.ledger, blocks)
         return L.verify(self.ledger, self.pub)
 
+    def test_resigning_without_changes_keeps_the_ledger_valid(self) -> None:
+        try:
+            normal = self.mutate_signed(len(self.pristine) - 1, "host", self.pristine[-1]["host"])
+            self.assertTrue(normal["ok"], normal["reasons"])
+        finally:
+            write_blocks(self.ledger, self.pristine)
+
     def test_semantic_mutations_with_valid_signatures_still_fail(self):
         """Targeted semantic guards refuse a re-signed ledger for their own reason."""
         cases = [
@@ -174,10 +181,12 @@ class AllBlocksVerifiedTests(unittest.TestCase):
         verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"], "an incomplete stage sequence was accepted")
 
-    def test_reproduction_policy_still_applies(self):
+    def test_reproduction_policy_still_applies(self) -> None:
         """Turning reproductions on must still require them: a stage-only ledger fails."""
         blocks = [b for b in self.pristine if b.get("kind") != "reproduction"]
         write_blocks(self.ledger, blocks)
+        self.assertTrue(L.verify(self.ledger, self.pub)["ok"],
+                        "the stage-only ledger no longer passes by default")
         self.assertFalse(L.verify(self.ledger, self.pub, require_reproductions=True)["ok"],
                          "a ledger with no reproductions passed with require_reproductions=True")
         write_blocks(self.ledger, self.pristine)
