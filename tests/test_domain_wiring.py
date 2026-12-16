@@ -19,6 +19,8 @@ import shutil
 import tempfile
 import unittest
 
+from cryptography.exceptions import InvalidSignature
+
 import bubble_sign as B
 import sats_domain as D
 import sats_seal as L
@@ -69,8 +71,16 @@ class DomainWiringTests(unittest.TestCase):
 
     # ---- new blocks are tagged ----------------------------------------------------------
     def test_new_stage_blocks_carry_the_block_domain(self):
-        for blk in self._blocks():
+        blocks = self._blocks()
+        for blk in blocks:
             self.assertEqual(blk.get("sig_domain"), D.TAGS["block"], "a new block was sealed untagged")
+        first = blocks[0]
+        claim = {k: v for k, v in first.items() if k not in ("sig", "block_hash")}
+        canonical = _canonical(claim)
+        sig = bytes.fromhex(first["sig"])
+        with self.assertRaises(InvalidSignature):
+            self.pub.verify(sig, canonical)
+        self.assertTrue(D.verify(self.pub, "block", canonical, sig))
 
     def test_new_reproduction_blocks_carry_the_block_domain(self):
         tr = os.path.join(self.src, "transcripts", "plan.json")
@@ -82,6 +92,12 @@ class DomainWiringTests(unittest.TestCase):
                                  verdict="PASS", transcript_sha256=digest,
                                  transcript_path=tr, model_id="fixture")
         self.assertEqual(blk.get("sig_domain"), D.TAGS["block"])
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
+        canonical = _canonical(claim)
+        sig = bytes.fromhex(blk["sig"])
+        with self.assertRaises(InvalidSignature):
+            self.pub.verify(sig, canonical)
+        self.assertTrue(D.verify(self.pub, "block", canonical, sig))
 
     def test_sealed_ledger_verifies(self):
         verdict = L.verify(self.ledger, self.pub)
@@ -134,7 +150,7 @@ class DomainWiringTests(unittest.TestCase):
         """The attack this wiring closes: take an untagged signature, claim it was domain-signed."""
         blocks = self._blocks()
         blk = blocks[0]
-        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash", "sig_domain")}
+        claim = {k: v for k, v in blk.items() if k not in ("sig", "block_hash")}
         canonical = _canonical(claim)
         legacy_sig = self.priv.sign(canonical)          # signed without the tag
         blk["sig"] = legacy_sig.hex()
@@ -143,6 +159,8 @@ class DomainWiringTests(unittest.TestCase):
         self._write_blocks(blocks)
         verdict = L.verify(self.ledger, self.pub)
         self.assertFalse(verdict["ok"], "an untagged signature passed as domain-signed")
+        self.assertTrue(any("domain signature verification failed" in r for r in verdict["reasons"]),
+                        verdict["reasons"])
 
     # ---- cross-artefact, at the real APIs ------------------------------------------------
     def test_root_signature_is_not_a_block_signature(self):

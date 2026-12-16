@@ -291,7 +291,7 @@ class BlockTests(unittest.TestCase):
     def test_a_reproduction_without_a_hash_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
-                   "verdict": "reproduced", "transcript_path": "logs/build.log"}]
+                   "verdict": "PASS", "transcript_path": "logs/build.log"}]
         f = P.check_blocks(pack, blocks)
         self.assertIn("REPRO_UNHASHED", codes(f),
                       "a transcript nobody hashed cannot be checked, and must not be counted")
@@ -299,14 +299,27 @@ class BlockTests(unittest.TestCase):
     def test_a_reproduction_with_a_matching_hash_passes(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
-                   "verdict": "reproduced", "transcript_path": "logs/build.log",
+                   "verdict": "PASS", "transcript_path": "logs/build.log",
                    "transcript_sha256": _sha(b"gate ran\n")}]
         self.assertEqual(P.check_blocks(pack, blocks), [])
+
+    def test_a_reproduction_with_a_non_pass_verdict_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        for verdict in (None, "FAIL", "reproduced"):
+            block = {"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
+                     "transcript_path": "logs/build.log",
+                     "transcript_sha256": _sha(b"gate ran\n")}
+            if verdict is not None:
+                block["verdict"] = verdict
+            with self.subTest(verdict=verdict):
+                f = P.check_blocks(pack, [block])
+                self.assertIn("LEDGER_INVALID", codes(f))
+                self.assertTrue(any("verdict" in x["detail"] for x in f), f)
 
     def test_a_reproduction_with_a_stale_hash_is_named(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         blocks = [{"index": 0, "kind": "reproduction", "stage": "build", "host": "8020",
-                   "verdict": "reproduced", "transcript_path": "logs/build.log",
+                   "verdict": "PASS", "transcript_path": "logs/build.log",
                    "transcript_sha256": _sha(b"the transcript as it was before regeneration\n")}]
         f = P.check_blocks(pack, blocks)
         self.assertIn("HASH_MISMATCH", codes(f))
@@ -404,6 +417,24 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("SIGNATURE", codes(r["findings"]))
         self.assertIn("NO_KEY", codes(r["findings"]))
+
+    def test_a_recorded_failed_reproduction_fails_pack_verification(self) -> None:
+        tmp = tempfile.mkdtemp()
+        pack = make_ledger_pack(tmp)
+        priv = S.load_priv(os.path.join(tmp, "ledger-keys", "key.priv.pem"))
+        tr_dir = os.path.join(pack, "transcripts")
+        os.makedirs(tr_dir, exist_ok=True)
+        tr = os.path.join(tr_dir, "fail.txt")
+        with open(tr, "wb") as fh:
+            fh.write(b"reproduction failed\n")
+        S.add_reproduction(
+            os.path.join(pack, "ledger.jsonl"), priv, stage="plan", host="other",
+            verdict="FAIL", transcript_sha256=_sha(b"reproduction failed\n"),
+            transcript_path=tr, model_id="fixture",
+        )
+        r = _verify(pack)
+        self.assertFalse(r["ok"], "a pack recording a failed reproduction verified clean")
+        self.assertIn("LEDGER_INVALID", codes(r["findings"]))
 
 
 class TrustAnchorTests(unittest.TestCase):
@@ -535,6 +566,16 @@ class EmptyLedgerTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("LEDGER_INVALID", codes(r["findings"]))
         self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
+
+    def test_a_whitespace_only_ledger_is_refused_as_empty(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "ledger.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write("\n   \n\t\n")
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("LEDGER_INVALID", codes(r["findings"]))
+        self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
+        self.assertTrue(any("ledger is empty" in f["detail"] for f in r["findings"]), r["findings"])
 
 
 class ManifestShapeTests(unittest.TestCase):

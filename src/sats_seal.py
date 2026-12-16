@@ -24,6 +24,7 @@ import hashlib
 import math
 import os
 import re
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -223,23 +224,32 @@ def write_keypair(dirpath: str) -> Tuple[str, str]:
         format=ser.PublicFormat.SubjectPublicKeyInfo,
     )
 
+    # On POSIX the private key is written to a fresh private temporary inode (mkstemp creates
+    # it 0600) in the same directory, fsynced, and atomically renamed over key.priv.pem. An
+    # existing path — even a permissive 0644 file or a symlink planted at key.priv.pem — is
+    # replaced rather than written through, so the private key is never readable by group or
+    # other even for an instant and a symlink cannot redirect the write. On Windows the mode
+    # argument and chmod only carry read-only semantics; ACL hardening is inherited from the
+    # operator's profile directory. os.replace over an existing file closes the old inode
+    # rather than following it.
     priv_path = dir_path / "key.priv.pem"
     pub_path = dir_path / "key.pub.pem"
 
-    # On POSIX the private key is created 0600 in the same call that writes it, so it is never
-    # readable by group or other even for an instant. Writing then chmod'ing leaves a window, and
-    # a default umask of 022 leaves the file world-readable for good — which is how the operator
-    # key ended up at 0644 in the first place. On Windows the mode argument and chmod only carry
-    # read-only semantics; ACL hardening is inherited from the operator's profile directory.
-    # O_BINARY: on Windows the CRT defaults to text mode, so os.write turns every LF into
-    # CRLF and a 178-byte shard lands as 179 bytes.
-    fd = os.open(str(priv_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0), 0o600)
+    fd, tmp_name = tempfile.mkstemp(prefix=".key.priv.", suffix=".tmp", dir=str(dir_path))
     try:
-        os.write(fd, priv_bytes)
-    finally:
-        os.close(fd)
-    if os.name == "posix":
-        os.chmod(priv_path, 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(priv_bytes)
+            fh.flush()
+            os.fsync(fh.fileno())
+        if os.name == "posix":
+            os.chmod(tmp_name, 0o600)
+        os.replace(tmp_name, str(priv_path))
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
     pub_path.write_bytes(pub_bytes)
 
     return str(priv_path), str(pub_path)

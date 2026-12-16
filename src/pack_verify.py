@@ -110,6 +110,10 @@ def check_blocks(pack: str, blocks) -> list[dict]:
                             out.append(_finding("LOG_HASH", rel,
                                                 "block %s records %s…, file is %s…" % (idx, str(recorded)[:12], _sha(full)[:12])))
         elif kind == "reproduction":
+            verdict = b.get("verdict")
+            if verdict != "PASS":
+                out.append(_finding("LEDGER_INVALID", "ledger.jsonl",
+                                    "reproduction block %s has verdict %r, not 'PASS'" % (idx, verdict)))
             rel = b.get("transcript_path")
             recorded = b.get("transcript_sha256") or b.get("transcript_hash")
             if not recorded:
@@ -164,6 +168,8 @@ def _read_ledger(pack: str):
                 if line.strip():
                     LIM.check_block_count(len(blocks) + 1)
                     blocks.append(json.loads(line))
+        if not blocks:
+            return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "ledger is empty")]
         return blocks, []
     except LIM.LimitError as exc:
         return None, [_finding("LIMIT", "ledger.jsonl", str(exc))]

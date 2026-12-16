@@ -290,6 +290,27 @@ MUTANTS = [
         "    if False:\n        raise ValueError(\"transcript_sha256 does not match the transcript file\")",
         ["tests/test_repro.py"],
     ),
+    (
+        "P40-seal-write-keypair-atomic-replace",
+        "sats_seal.py",
+        "        os.replace(tmp_name, str(priv_path))",
+        "        Path(priv_path).write_bytes(Path(tmp_name).read_bytes()); os.unlink(tmp_name)",
+        ["tests/test_seal.py"],
+    ),
+    (
+        "P41-pack-whitespace-only-ledger",
+        "pack_verify.py",
+        "        if not blocks:\n            return None, [_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"ledger is empty\")]",
+        "        if False:\n            return None, [_finding(\"LEDGER_INVALID\", \"ledger.jsonl\", \"ledger is empty\")]",
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P42-pack-reproduction-verdict",
+        "pack_verify.py",
+        "            if verdict != \"PASS\":",
+        "            if False:",
+        ["tests/test_pack_verify.py"],
+    ),
 ]
 
 

@@ -108,6 +108,41 @@ class SealTests(SealBase):
         r = L.verify(self.ledger, L.load_pub(os.path.join(other, "key.pub.pem")))
         self.assertFalse(r["ok"])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permission and symlink semantics")
+    def test_write_keypair_replaces_existing_permissive_private_key(self) -> None:
+        d = os.path.join(self.dir, "existing-keys")
+        os.makedirs(d)
+        p = os.path.join(d, "key.priv.pem")
+        with open(p, "wb") as fh:
+            fh.write(b"old material")
+        os.chmod(p, 0o644)
+        old_ino = os.stat(p).st_ino
+        priv, pub = L.write_keypair(d)
+        st = os.stat(priv)
+        self.assertNotEqual(st.st_ino, old_ino,
+                            "write_keypair wrote through the existing inode instead of replacing it")
+        self.assertEqual(st.st_mode & 0o777, 0o600)
+        L.load_priv(priv)
+        L.load_pub(pub)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission and symlink semantics")
+    def test_write_keypair_does_not_write_through_symlink(self) -> None:
+        d = os.path.join(self.dir, "symlink-keys")
+        os.makedirs(d)
+        victim = os.path.join(self.dir, "victim.txt")
+        with open(victim, "wb") as fh:
+            fh.write(b"do not touch")
+        os.chmod(victim, 0o644)
+        os.symlink(victim, os.path.join(d, "key.priv.pem"))
+        priv, pub = L.write_keypair(d)
+        self.assertFalse(os.path.islink(priv))
+        with open(victim, "rb") as fh:
+            self.assertEqual(fh.read(), b"do not touch")
+        self.assertEqual(os.stat(victim).st_mode & 0o777, 0o644)
+        self.assertEqual(os.stat(priv).st_mode & 0o777, 0o600)
+        L.load_priv(priv)
+        L.load_pub(pub)
+
     def test_failed_gate_fails(self) -> None:
         ledger2 = os.path.join(self.dir, "ledger2.jsonl")
         for i, st in enumerate(STAGES):
