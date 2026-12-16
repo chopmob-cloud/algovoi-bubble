@@ -264,6 +264,14 @@ class BlockTests(unittest.TestCase):
                    "gate_log_path": "logs/build.log", "gate_log_sha256": _sha(b"gate ran\n")}]
         self.assertIn("LEDGER_INVALID", codes(P.check_blocks(pack, blocks)))
 
+    def test_a_stage_block_without_gate_rc_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        blocks = [{"index": 0, "kind": "stage", "gate_log_path": "logs/build.log",
+                   "gate_log_sha256": _sha(b"gate ran\n")}]
+        found = P.check_blocks(pack, blocks)
+        self.assertIn("LEDGER_INVALID", codes(found))
+        self.assertTrue(any("gate_rc" in f["detail"] for f in found), found)
+
     def test_an_unknown_block_kind_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
         found = P.check_blocks(pack, [{"index": 0, "kind": "forged"}])
@@ -432,6 +440,20 @@ class LedgerTests(unittest.TestCase):
         self.assertIsNotNone(r["key"], "the report must name the key that sealed the ledger")
         self.assertEqual(os.path.basename(r["key"]), "key.pub.pem")
 
+    def test_verify_refuses_an_oversized_ledger(self) -> None:
+        pack = make_pack(tempfile.mkdtemp())
+        with open(os.path.join(pack, "ledger.jsonl"), "w", encoding="utf-8") as fh:
+            fh.write("x" * 100 + "\n")
+        old = P.LIM.MAX_LEDGER_BYTES
+        P.LIM.MAX_LEDGER_BYTES = 10
+        try:
+            r = _verify(pack)
+        finally:
+            P.LIM.MAX_LEDGER_BYTES = old
+        self.assertFalse(r["ok"])
+        self.assertIn("LIMIT", codes(r["findings"]))
+        self.assertIn("ledger.jsonl", [f["file"] for f in r["findings"]])
+
     def test_a_pack_whose_key_does_not_seal_its_ledger_is_refused(self) -> None:
         tmp = tempfile.mkdtemp()
         pack = os.path.join(tmp, "swapped")
@@ -510,7 +532,7 @@ class PathTraversalTests(unittest.TestCase):
         with open(os.path.join(pack, "manifest.json"), "w", encoding="utf-8") as fh:
             json.dump({"epoch": 1, "artifacts": [
                 {"path": "../outside.txt", "sha256": _sha(b"outside\n"), "bytes": 8}
-            ]}, fh)
+            ], "file_count": 1, "total_bytes": 8}, fh)
         priv, pub = S.write_keypair(os.path.join(tmp, "keys"))
         shutil.copyfile(pub, os.path.join(pack, "key.pub.pem"))
         import bubble_sign
@@ -518,6 +540,7 @@ class PathTraversalTests(unittest.TestCase):
         r = _verify(pack)
         self.assertFalse(r["ok"])
         self.assertIn("MANIFEST_INVALID", codes(r["findings"]))
+        self.assertTrue(any("artifact path escapes the pack" in f["detail"] for f in r["findings"]), r["findings"])
 
     def test_gate_log_path_escaping_the_pack_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())

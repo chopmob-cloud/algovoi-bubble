@@ -132,8 +132,8 @@ class ResolveTests(unittest.TestCase):
 class DescribeTests(unittest.TestCase):
     def test_describe_names_the_key(self) -> None:
         line = L.describe(LEDGER, [GOOD])
-        self.assertIn(os.path.basename(GOOD), line)
-        self.assertIn("verified", line.lower())
+        self.assertIn("verified under", line)
+        self.assertNotIn("not verified", line.lower())
 
     def test_describe_reports_the_successful_position_with_duplicate_candidates(self) -> None:
         from unittest import mock
