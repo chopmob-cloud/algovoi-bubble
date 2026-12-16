@@ -424,8 +424,13 @@ def main() -> int:
     try:
         shutil.copytree(ROOT / "src", work / "src")
         shutil.copytree(ROOT / "tests", work / "tests")
+        for config_name in ("pyproject.toml", "pytest.ini", "setup.cfg", "tox.ini", "conftest.py"):
+            config = ROOT / config_name
+            if config.is_file():
+                shutil.copy2(config, work / config_name)
         env = dict(os.environ)
-        env["PYTHONPATH"] = str(work / "src")
+        prior_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = str(work / "src") + (os.pathsep + prior_pythonpath if prior_pythonpath else "")
         env["PYTHONDONTWRITEBYTECODE"] = "1"
 
         selections = sorted({tuple(tests) for _n, _r, _o, _w, tests in MUTANTS})
