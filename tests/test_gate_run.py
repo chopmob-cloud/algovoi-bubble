@@ -93,8 +93,16 @@ class ContentTests(unittest.TestCase):
 
     def test_the_working_directory_is_honoured(self) -> None:
         d = tempfile.mkdtemp()
-        r = G.run_gate([sys.executable, "-c", "import os; print(os.getcwd())"], tmp_log(), cwd=d)
+        log = tmp_log()
+        r = G.run_gate([sys.executable, "-c", "import os; print('CHILD_CWD=' + os.getcwd())"], log, cwd=d)
         self.assertEqual(os.path.normcase(r["cwd"]), os.path.normcase(d))
+        child_lines = [ln for ln in open(log, encoding="utf-8").read().splitlines()
+                       if ln.startswith("CHILD_CWD=")]
+        self.assertEqual(len(child_lines), 1, "the child printed no working directory")
+        printed = child_lines[0].split("=", 1)[1]
+        self.assertEqual(os.path.normcase(os.path.realpath(printed)),
+                         os.path.normcase(os.path.realpath(d)),
+                         "the child did not actually run in the requested directory")
 
     def test_the_log_directory_is_created(self) -> None:
         log = tmp_log()

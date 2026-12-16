@@ -69,7 +69,7 @@ MUTANTS = [
     (
         "P08-epoch-prune-auth",
         "epoch_store.py",
-        "        for era in eras_to_prune:\n            if era in self._pending:\n                path = self._era_path(era)\n                if os.path.exists(path) and not self._era_file_is_zeroed(path):\n                    self._read_era_key(era, vault_key)\n            else:\n                self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            if era not in self._pending:\n                self.get(era, vault_key=vault_key)",
         "        for era in eras_to_prune:\n            pass",
         ["tests/test_epoch_store.py"],
     ),
@@ -324,6 +324,20 @@ MUTANTS = [
         "    return CU.load_signing_key(chosen, CU.default_work_tree())",
         "    return L.load_priv(chosen)",
         ["tests/test_bubble_sign.py"],
+    ),
+    (
+        "P45-epoch-pending-partial-zero-retry",
+        "epoch_store.py",
+        "        for era in eras_to_prune:\n            if era not in self._pending:\n                self.get(era, vault_key=vault_key)",
+        "        for era in eras_to_prune:\n            if era in self._pending:\n                if os.path.exists(self._era_path(era)):\n                    self._read_era_key(era, vault_key)\n            else:\n                self.get(era, vault_key=vault_key)",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P46-gate-run-omits-cwd",
+        "gate_run.py",
+        "proc = subprocess.Popen(argv, cwd=workdir, stdout=out_f, stderr=err_f,",
+        "proc = subprocess.Popen(argv, cwd=None, stdout=out_f, stderr=err_f,",
+        ["tests/test_gate_run.py"],
     ),
 ]
 

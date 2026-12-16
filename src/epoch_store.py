@@ -161,18 +161,6 @@ class EpochStore:
 
         return self._read_era_key(era, vault_key)
 
-    def _era_file_is_zeroed(self, path: str) -> bool:
-        try:
-            with open(path, "rb") as f:
-                while True:
-                    chunk = f.read(1 << 20)
-                    if not chunk:
-                        return True
-                    if any(chunk):
-                        return False
-        except OSError:
-            return False
-
     def _read_era_key(self, era: int, vault_key: bytes) -> bytes:
         path = self._era_path(era)
         if not os.path.exists(path):
@@ -217,14 +205,13 @@ class EpochStore:
         )
         if not eras_to_prune:
             return []
-        # Authenticate every candidate before deleting anything: a wrong vault key or a corrupt
-        # era file must fail closed with all eras intact.
+        # Authenticate every non-pending candidate before deleting anything: a wrong vault key or a
+        # corrupt era file must fail closed with all eras intact. A pending tombstone means the era
+        # was authenticated when its prune began; a crash during the zero-overwrite can leave the
+        # file partially zeroed and undecryptable, so retries finish destroying the tombstoned era
+        # instead of re-authenticating bytes that are already being erased.
         for era in eras_to_prune:
-            if era in self._pending:
-                path = self._era_path(era)
-                if os.path.exists(path) and not self._era_file_is_zeroed(path):
-                    self._read_era_key(era, vault_key)
-            else:
+            if era not in self._pending:
                 self.get(era, vault_key=vault_key)
 
         destroyed_now: List[int] = []

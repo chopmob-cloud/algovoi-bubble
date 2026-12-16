@@ -36,6 +36,10 @@ def ratchet(dek: bytes, epoch: int) -> bytes:
     """
     Derive the key for ``epoch`` from ``dek`` (the key of the previous epoch).
     ``epoch`` must be >= 2.
+
+    This is a forward-only ratchet step. The derivation has no inverse, so a later key cannot
+    recover an earlier one. Any holder of an earlier epoch key can derive every later epoch key
+    by calling ``ratchet`` repeatedly, so an earlier key must be protected like the seed.
     """
     _check_key(dek)
     if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 2:
@@ -54,7 +58,9 @@ def ratchet(dek: bytes, epoch: int) -> bytes:
 
 def key_at(seed: bytes, epoch: int) -> bytes:
     """
-    Deterministically compute the key for ``epoch`` starting from the seed (epoch 1).
+    Deterministically compute the key for ``epoch`` by applying the forward-only ratchet to
+    ``seed`` (epoch 1). A later epoch key cannot be walked back to an earlier epoch key; an
+    earlier epoch key can derive every later epoch key by ratcheting forward.
     """
     _check_key(seed)
     if not isinstance(epoch, int) or isinstance(epoch, bool) or epoch < 1:

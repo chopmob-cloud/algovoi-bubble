@@ -137,6 +137,30 @@ class WindowTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, f"{2:012d}")))
         self.assertEqual(reopened.eras(), [8, 9, 10])
 
+    def test_a_partial_zero_overwrite_still_retries_to_completion(self) -> None:
+        from unittest import mock
+        real_remove = os.remove
+
+        def flaky(path):
+            if path.endswith(f"{2:012d}"):
+                raise OSError("simulated deletion failure")
+            return real_remove(path)
+
+        with mock.patch("os.remove", side_effect=flaky):
+            with self.assertRaises(ES.StoreError):
+                self.store.prune(10, vault_key=VAULT)
+        era2 = os.path.join(self.tmp, f"{2:012d}")
+        self.assertTrue(os.path.exists(era2))
+        # Simulate a crash part-way through the zero-overwrite: a tombstoned file that is no
+        # longer valid ciphertext and is not all zeros.
+        with open(era2, "wb") as fh:
+            fh.write(b"\x00" * 7 + b"partially erased key material")
+        reopened = ES.EpochStore(self.tmp, window=3)
+        destroyed = reopened.prune(10, vault_key=VAULT)
+        self.assertIn(2, destroyed)
+        self.assertFalse(os.path.exists(era2))
+        self.assertEqual(reopened.eras(), [8, 9, 10])
+
     def test_out_of_range_era_is_a_store_error(self) -> None:
         with self.assertRaises(ES.StoreError):
             self.store.put(1 << 64, KEY, vault_key=VAULT)

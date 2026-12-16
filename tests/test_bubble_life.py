@@ -5,8 +5,10 @@ The estate today has no time axis beyond a 300-second device nonce and no habita
 `shard_seal` carries no AAD, no epoch and no root, so a blob opens anywhere its passphrase and shares
 go. This gate fixes the *mechanism* that makes a bubble a living thing rather than a signed rock:
 
-1. **A ratchet.** The epoch key moves forward one way; yesterday's key cannot open today's blob, and
-   today's key cannot be walked backwards to yesterday's.
+1. **A ratchet.** The epoch key moves forward one way: a later epoch key cannot be walked
+   backwards to recover an earlier key, so a compromised current key does not expose past
+   blobs. An earlier key can derive later keys by ratcheting forward, so protect every epoch
+   key as you would the seed.
 2. **A habitat.** AAD binds the blob to `epoch` and a caller-supplied habitat string, so material
    copied out of its environment does not decrypt even with the right key.
 3. **A policy.** Two candidate life cycles — `death` (no dormant tail) and `dormancy` (a bounded
@@ -71,10 +73,21 @@ class HabitatTests(unittest.TestCase):
         with self.assertRaises(BL.LifeError):
             BL.open_(key, blob, epoch=3, habitat=ELSEWHERE)
 
-    def test_yesterdays_key_cannot_open_todays_blob(self) -> None:
-        blob = BL.seal(BL.key_at(SEED, 4), b"today", epoch=4, habitat=HABITAT)
+    def test_a_later_epoch_key_cannot_open_an_earlier_blob(self) -> None:
+        key = BL.key_at(SEED, 3)
+        blob = BL.seal(key, b"yesterday", epoch=3, habitat=HABITAT)
         with self.assertRaises(BL.LifeError):
-            BL.open_(BL.key_at(SEED, 3), blob, epoch=3, habitat=HABITAT)
+            BL.open_(BL.key_at(SEED, 4), blob, epoch=3, habitat=HABITAT)
+
+    def test_an_earlier_epoch_key_derives_later_epoch_keys_forward(self) -> None:
+        """The forward ratchet is one-way backwards, not forwards: protect earlier keys."""
+        k3 = BL.key_at(SEED, 3)
+        k4 = BL.ratchet(k3, 4)
+        self.assertEqual(k4, BL.key_at(SEED, 4))
+        blob = BL.seal(k4, b"today", epoch=4, habitat=HABITAT)
+        self.assertEqual(BL.open_(k4, blob, epoch=4, habitat=HABITAT), b"today")
+        with self.assertRaises(BL.LifeError):
+            BL.open_(k3, blob, epoch=4, habitat=HABITAT)
 
     def test_the_epoch_is_bound_into_the_aad(self) -> None:
         key = BL.key_at(SEED, 4)
