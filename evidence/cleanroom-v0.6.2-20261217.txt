@@ -99,7 +99,14 @@ test_bubble_hsm.py (bb03a0a5...), test_hsm_signing_integration.py
   real -> clean, findings []; one non-blocking nit recorded for v0.6.3
   (get_mechanisms re-query outside the try in generate_key).
 - DeepSeek (deepseek-v4.1-flash via opencode-go):
-  mutant -> block (rc=1, 197.1s).
+  mutant -> block (rc=1, 197.1s);
+  real -> no verdict returned: one 40000-token attempt was cut off at
+  the 590s wrapper limit, a second 40000-token attempt did not return
+  within the 1000s wrapper limit (driver per-attempt timeout 280s),
+  and a 16000-token run answered three times with finish_reason=length
+  and no text content, then HTTP 504 (rc=2, 655.1s). The lane's mutant
+  calibration held; the two required lanes (Claude, Mistral) cleared
+  the fixed bytes.
 
 ## gitleaks
 
