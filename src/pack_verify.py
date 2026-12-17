@@ -210,7 +210,7 @@ def _read_ledger(pack: str):
         return None, [_finding("LEDGER_INVALID", "ledger.jsonl", "cannot parse: %s" % exc)]
 
 
-def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
+def verify(pack: str, candidates=None, *, trusted_pub_path=None) -> dict:
     findings: list[dict] = []
     checked = 0
     manifest_path = _furniture_path(pack, "manifest.json")
@@ -310,16 +310,16 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
         findings.append(_finding("SIGNATURE", "manifest.sig", "signature path escapes the pack"))
     elif not os.path.isfile(sig_path):
         findings.append(_finding("SIGNATURE", "manifest.sig", "the pack is not signed"))
-    elif not isinstance(trusted_key, str) or not trusted_key:
+    elif not isinstance(trusted_pub_path, str) or not trusted_pub_path:
         findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",
                                  "caller must supply a trusted operator public key to verify the manifest"))
-    elif not os.path.isfile(trusted_key):
+    elif not os.path.isfile(trusted_pub_path):
         findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",
-                                 "trusted key not found: %s" % trusted_key))
+                                 "trusted key not found: %s" % trusted_pub_path))
     else:
         try:
             import bubble_sign
-            res = bubble_sign.verify_manifest(pack, trusted_key)
+            res = bubble_sign.verify_manifest(pack, trusted_pub_path)
             if not res.get("ok"):
                 findings.append(_finding("SIGNATURE", "manifest.sig", "; ".join(res.get("reasons") or ["did not verify"])))
         except Exception as exc:
@@ -333,7 +333,7 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
                                      "ledger disappeared or is not a regular file"))
         else:
             if candidates is None:
-                candidates = [trusted_key] if isinstance(trusted_key, str) and trusted_key else []
+                candidates = [trusted_pub_path] if isinstance(trusted_pub_path, str) and trusted_pub_path else []
             try:
                 import ledger_key
                 res = ledger_key.resolve(ledger, candidates)
@@ -381,7 +381,7 @@ def main(argv) -> int:
     if not os.path.isdir(pack):
         print("not a directory: %s" % pack)
         return 2
-    r = verify(pack, trusted_key=trusted_path)
+    r = verify(pack, trusted_pub_path=trusted_path)
     if as_json:
         # One object, and the same verdict the text mode reaches: the format changes, the answer does not.
         print(json.dumps({"ok": r["ok"],

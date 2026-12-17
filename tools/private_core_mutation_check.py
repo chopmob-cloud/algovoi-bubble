@@ -55,7 +55,7 @@ MUTANTS = [
     (
         "P06-pack-trust-anchor",
         "pack_verify.py",
-        '    elif not isinstance(trusted_key, str) or not trusted_key:\n        findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",\n                                 "caller must supply a trusted operator public key to verify the manifest"))',
+        '    elif not isinstance(trusted_pub_path, str) or not trusted_pub_path:\n        findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",\n                                 "caller must supply a trusted operator public key to verify the manifest"))',
         '    elif False:\n        findings.append(_finding("NO_TRUST_ANCHOR", "manifest.sig",\n                                 "caller must supply a trusted operator public key to verify the manifest"))',
         ["tests/test_pack_verify.py"],
     ),

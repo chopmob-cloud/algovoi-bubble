@@ -7,7 +7,7 @@ accepted as evidence, a gate log whose recorded hash is of a different (or empty
 block that records a transcript but no hash to check it against, a manifest whose signature does not
 verify, and a ledger no shipped key can attribute.
 
-    verify(pack_dir, *, trusted_key=None, candidates=None) -> {"ok": bool, "findings": [{"code","file","detail"}],
+    verify(pack_dir, *, trusted_pub_path=None, candidates=None) -> {"ok": bool, "findings": [{"code","file","detail"}],
                                           "anchor": str|None, "checked": int}
     check_blocks(pack_dir, blocks) -> [finding]
     main(argv) -> int          # 0 clean, 1 findings, 2 usage/not a directory; prints one line per finding
@@ -54,7 +54,7 @@ STAGES = ["plan", "build", "test", "validate", "security", "hack", "bench"]
 
 def _verify(pack, **kw):
     """Verify with the caller-supplied trusted key (never a key discovered only inside the pack)."""
-    return P.verify(pack, trusted_key=os.path.join(pack, "key.pub.pem"), **kw)
+    return P.verify(pack, trusted_pub_path=os.path.join(pack, "key.pub.pem"), **kw)
 
 
 def _main(argv):
@@ -509,7 +509,7 @@ class LedgerTests(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         pack = make_ledger_pack(tmp)
         _other_priv, other_pub = S.write_keypair(os.path.join(tmp, "other"))
-        r = P.verify(pack, trusted_key=other_pub)
+        r = P.verify(pack, trusted_pub_path=other_pub)
         self.assertFalse(r["ok"])
         self.assertIn("SIGNATURE", codes(r["findings"]))
 
@@ -517,7 +517,7 @@ class LedgerTests(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         attacker = make_ledger_pack(os.path.join(tmp, "attacker"))
         legitimate = make_ledger_pack(os.path.join(tmp, "legitimate"))
-        r = P.verify(attacker, trusted_key=os.path.join(legitimate, "key.pub.pem"))
+        r = P.verify(attacker, trusted_pub_path=os.path.join(legitimate, "key.pub.pem"))
         self.assertFalse(r["ok"])
         self.assertIn("SIGNATURE", codes(r["findings"]))
         self.assertIn("NO_KEY", codes(r["findings"]))
@@ -549,7 +549,7 @@ class TrustAnchorTests(unittest.TestCase):
 
     def test_a_missing_trusted_key_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())
-        r = P.verify(pack, trusted_key=os.path.join(pack, "missing.pub.pem"))
+        r = P.verify(pack, trusted_pub_path=os.path.join(pack, "missing.pub.pem"))
         self.assertFalse(r["ok"])
         self.assertIn("NO_TRUST_ANCHOR", codes(r["findings"]))
 
