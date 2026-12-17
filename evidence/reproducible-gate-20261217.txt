@@ -1,0 +1,86 @@
+# AlgoVoi Bubble reproducible gate record
+
+Date: 2026-12-17 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/reproducible-gate (base 1e7143f = v0.6.3 plus the dependabot action bumps)
+Purpose: ship the clean-room gate in the repository (scripts/gate.sh,
+scripts/reproduce.sh, Dockerfile) and pin the wheel sha with SOURCE_DATE_EPOCH
+so a third party can re-run the proof on a fresh clone.
+
+## Gated bytes
+
+Staged index tree (git write-tree): 55b596a687d77ae3abf35aa66ab23eff70bc56f9
+
+Per-file sha256 (identical on the workstation and in /root/sec1/tree on VM2):
+  README.md                 ad46846ff809ffec2d8dafb47b5254189f9d751fc982ba6f14a90541b5f9fd10
+  Dockerfile                d403ac0be86408a67334060372e6cb77a8a10e779fad44f17c623df0700d3d22
+  .dockerignore             5a28fe961b97d7daa0c146f7a223f1c033992049e9d9436c0fdb03782e024f54
+  scripts/gate.sh           32b7fc78e06ad53f28a2602a2953c20b914d21eadf94185bc3c1483d6a286b67
+  scripts/reproduce.sh      3812015c37641d3210826b6aad494afb0efbcdba70836b380ccb7778ec782ee1
+
+(The evidence log itself is added after the gate run; the staged tree above is
+the tree the gate ran on, less this file.)
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile
+(cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build 1.6.1, setuptools
+80.9.0, wheel 0.47.0). SOURCE_DATE_EPOCH=1797541523 (commit timestamp of
+1e7143f).
+
+Command:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797541523 -t bubble-gate:sec1 .
+  docker run --rm bubble-gate:sec1
+
+## Gate result (run 1, GATE_EXIT=0)
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1211 passed, 11 skipped, 131 subtests passed in 22.43s
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+mutation_harness: mutants=43 killed=42 survived=0 unproven=1 errors=0 score=97.7%
+private-core battery: mutants=81 killed=81 survived=0 unproven=0
+pki battery: SUMMARY: 39/39 caught; missed/unapplied=[]
+crl battery: SUMMARY: 6/6 caught; missed/unapplied=[]
+crl_fetch battery: SUMMARY: 7/7 caught; missed/unapplied=[]
+root_custody battery: SUMMARY: 6/6 caught; missed/unapplied=[]
+authority battery: SUMMARY: 14/14 caught; missed/unapplied=[]
+kem_binding battery: SUMMARY: mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+merge_gate battery: SUMMARY: 47/47 caught; missed/unapplied=[]
+red-team battery: SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+fault injection: fault gate: PASS
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0
+crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+generated docs: unchanged
+build rc=0, wheel_install rc=0, wheel_import rc=0 (installed version 0.6.3),
+wheel_demo rc=0, RESULT: 174/174 checks passed
+WHEEL_SHA256=00346b2af81de58c48e7af71e9cf53c113fd36bc0104605b47123be6d364a73a
+py_files: 39
+
+## Reproducibility (run 2)
+
+Second `docker run --rm bubble-gate:sec1` from the same image: GATE_EXIT=0,
+RUN2_RC=0, WHEEL_SHA256=00346b2af81de58c48e7af71e9cf53c113fd36bc0104605b47123be6d364a73a
+(byte-identical to run 1).
+
+## Negative control
+
+`docker run --rm -e EXPECTED_WHEEL_SHA256=0000000000000000000000000000000000000000000000000000000000000000 bubble-gate:sec1`
+printed `WHEEL SHA MISMATCH: expected 0000...`, `FAILED_STAGES=1`, `GATE_EXIT=1`,
+and exited 1 (NEG_RC=1).
+
+## Independent review lanes
+
+Claude Code (claude.exe, --model sonnet --effort medium):
+  mutant (note() failure-count increment removed) -> block;
+  real -> clean, findings [].
+Mistral (validate_with_mistral.py, default model):
+  mutant -> block (named the removed FAIL increment);
+  real -> clean, findings [].
+Both calibrations held on the same packet bytes.
