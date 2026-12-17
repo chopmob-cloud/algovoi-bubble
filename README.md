@@ -118,7 +118,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1234 passed, 12 skipped** (1,246 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-mldsa-20261217.txt`) |
+| test suite | **1235 passed, 12 skipped** (1,247 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-mldsa-20261217.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -201,7 +201,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 40 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapters (ECDSA P-256 and ML-DSA-65), and the demo |
-| `tests/` | 60 test modules plus the 25-test root `test_sats.py`; 1,234 passed and 12 skipped in the clean room (`evidence/cleanroom-mldsa-20261217.txt`) |
+| `tests/` | 60 test modules plus the 25-test root `test_sats.py`; 1,235 passed and 12 skipped in the clean room (`evidence/cleanroom-mldsa-20261217.txt`) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

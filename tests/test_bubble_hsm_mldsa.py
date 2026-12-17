@@ -230,8 +230,14 @@ class _FakeSlot:
     def __init__(self, mechanisms):
         self.slot_id = 638017775
         self._mechanisms = mechanisms
+        self.calls = 0
+        self.fail_on_call = None
 
     def get_mechanisms(self):
+        self.calls += 1
+        if self.fail_on_call is not None and self.calls >= self.fail_on_call:
+            raise _FakePKCS11Error(
+                "CKR_DEVICE_ERROR: mechanism list unavailable")
         return set(self._mechanisms)
 
 
@@ -623,6 +629,17 @@ def test_generate_key_refuses_wrong_parameter_set_and_destroys():
     assert store.objects == []
     with pytest.raises(KeyNotFound):
         hsm.public_key("wrong-param")
+
+
+def test_generate_key_wraps_mechanism_listing_failure():
+    store = _FakeStore()
+    hsm, _store = _make_hsm(store)
+    slot = hsm._token.slot
+    slot.fail_on_call = slot.calls + 1
+    with pytest.raises(HsmUnavailable,
+                       match="could not read PKCS#11 mechanisms"):
+        hsm.generate_key(KeySpec(ML_DSA_65, "mechanisms-fail"))
+    assert store.generate_calls == []
 
 
 def test_generate_key_accepts_token_that_honoured_template_positive_control():

@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- `bubble_hsm_mldsa.generate_key` now wraps the `get_mechanisms` re-query in
+  `try/except` so a transient PKCS#11 token error raises the same wrapped
+  `HsmUnavailable` ("could not read PKCS#11 mechanisms: ...") as
+  `_probe_capabilities`, instead of leaking a raw `PKCS11Error`; one new test
+  fails against the pre-fix bytes and passes after.
 - Removed the unused `_KEY_OBJECT_CLASS_NAMES` constant from
   `bubble_hsm_pkcs11.py`.
 - The unreadable-custody destruction message now uses the same explicit
@@ -20,7 +25,7 @@ All notable changes to this project are recorded here. The format follows
 - `bubble_hsm_mldsa`: a PKCS#11 ML-DSA-65 provider for `bubble_hsm` with
   PKCS#11 v3.2 and vendor profiles (`MlDsaProfile`,
   `aws_cloudhsm_profile`), fail-closed capability probing, custody-template
-  read-back, and honest destruction outcomes. 24 unit tests.
+  read-back, and honest destruction outcomes. 25 unit tests.
 - The `hsm` extra now requires `python-pkcs11>=0.10.1`, which adds the typed
   ML-DSA members (`Mechanism.ML_DSA`, `Mechanism.ML_DSA_KEY_PAIR_GEN`,
   `KeyType.ML_DSA`, `Attribute.PARAMETER_SET`); on 0.9.4 the provider fails

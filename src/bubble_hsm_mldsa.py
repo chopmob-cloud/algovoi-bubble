@@ -457,10 +457,15 @@ class MlDsa65Pkcs11Hsm(HsmProvider):
         if existing:
             raise KeyExists(f"a PKCS#11 object already has label {label!r}")
 
-        mechanisms = {
-            int(mechanism)
-            for mechanism in self._token.slot.get_mechanisms()
-        }
+        try:
+            mechanisms = {
+                int(mechanism)
+                for mechanism in self._token.slot.get_mechanisms()
+            }
+        except Exception as exc:
+            raise HsmUnavailable(
+                f"could not read PKCS#11 mechanisms: "
+                f"{type(exc).__name__}: {exc}") from exc
         try:
             if int(self._profile.keypair_gen_mechanism) not in mechanisms:
                 raise UnsupportedOperation(
