@@ -46,7 +46,7 @@ list, not a pass.
 
 ## Mutation coverage
 
-43 single-point mutants across 15 modules, each a unique anchor killed by a
+45 single-point mutants across 16 modules, each a unique anchor killed by a
 named test. In the clean room and CI the Falcon mutant is UNPROVEN (liboqs
 absent, its covering test early-returns on the refusal path), never counted as
 killed or as a pass; the MW02 constructor mutant is killed. The operational

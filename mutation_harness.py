@@ -65,6 +65,7 @@ ALL_TESTS = [
     "tests/test_bubble_merge.py",
     "tests/test_destroy_order.py",
     "tests/test_suite_providers.py",
+    "tests/test_bubble_hsm_pkcs11.py",
 ]
 
 # (name, target_file_under_src, old, new, [covering test files])
@@ -241,6 +242,14 @@ MUTANTS = [
      "            if seed is not None:",
      "            if False:  # SUITE01: seed on a keyless suite silently ignored",
      ["tests/test_suite_providers.py"]),
+    ("HSM01-mechanism-probe-unwrapped", "bubble_hsm_pkcs11.py",
+     "        existing = self._get_objects({attribute.LABEL: label})\n        if existing:\n            raise KeyExists(f\"a PKCS#11 object already has label {label!r}\")\n\n        try:\n            mechanisms = set(self._token.slot.get_mechanisms())\n        except Exception as exc:\n            raise HsmUnavailable(\n                f\"could not read PKCS#11 mechanisms: {type(exc).__name__}: {exc}\"\n            ) from exc",
+     "        existing = self._get_objects({attribute.LABEL: label})\n        if existing:\n            raise KeyExists(f\"a PKCS#11 object already has label {label!r}\")\n\n        try:\n            mechanisms = set(self._token.slot.get_mechanisms())\n        except Exception:\n            raise  # HSM01: mechanism probe error not wrapped",
+     ["tests/test_bubble_hsm_pkcs11.py"]),
+    ("HSM02-describe-failure-honesty", "bubble_hsm_pkcs11.py",
+     "            destroyed = False\n            try:\n                self.destroy_key(label)\n                destroyed = True\n            except Exception:\n                pass\n            outcome = (\"the unverified key was destroyed rather than kept\"\n                       if destroyed else\n                       \"the unverified key could not be destroyed and \"\n                       \"remains on the token\")\n            raise HsmError(\n                f\"generated key {label!r} could not be described after \"",
+     "            destroyed = False\n            try:\n                self.destroy_key(label)\n                destroyed = False  # HSM02: destroyed outcome not recorded\n            except Exception:\n                pass\n            outcome = (\"the unverified key was destroyed rather than kept\"\n                       if destroyed else\n                       \"the unverified key could not be destroyed and \"\n                       \"remains on the token\")\n            raise HsmError(\n                f\"generated key {label!r} could not be described after \"",
+     ["tests/test_bubble_hsm_pkcs11.py"]),
 ]
 
 # Mutants whose covering path only exists when an optional backend is present.

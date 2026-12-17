@@ -66,10 +66,6 @@ _ED25519_KEY_LEN = 32
 _ECDSA_RAW_SIG_LEN = 64
 _EDDSA_SIG_LEN = 64
 
-# Classes that make up a key pair; a destroy of a label only touches these.
-_KEY_OBJECT_CLASS_NAMES = ("PUBLIC_KEY", "PRIVATE_KEY")
-
-
 def _der_integer(value: bytes) -> bytes:
     """DER INTEGER for a big-endian unsigned value, minimal two's-complement."""
     number = int.from_bytes(value, "big")
@@ -489,7 +485,8 @@ class Pkcs11Hsm(HsmProvider):
                 self.destroy_key(label)
             except Exception:
                 destroyed = False
-            suffix = ("" if destroyed else
+            suffix = ("; the unverified key was destroyed rather than kept"
+                      if destroyed else
                       "; the unverified key could not be destroyed and "
                       "remains on the token")
             raise HsmError(
