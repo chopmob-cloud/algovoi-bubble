@@ -42,6 +42,7 @@ jobs:
       - name: mutation
         run: |
           python mutation_harness.py
+          python tools/private_core_mutation_check.py
           python tools/pki_mutation_check.py
           python tools/pki_redteam_battery.py
           python tools/pki_sidechannel_fault_check.py
@@ -77,7 +78,18 @@ jobs:
           /tmp/wheelcheck/bin/pip install --no-cache-dir dist/*.whl
           /tmp/wheelcheck/bin/bubble-demo > /tmp/demo.txt
           tail -2 /tmp/demo.txt
-          /tmp/wheelcheck/bin/python -c "import era_kdf, chain_context, bubble_conform, bubble_kat; print('imports ok')"
+          /tmp/wheelcheck/bin/python - <<'PY'
+          import importlib, importlib.metadata, tomllib
+          from pathlib import Path
+          import bubble_version
+
+          metadata = importlib.metadata.version("algovoi-bubble")
+          assert metadata == bubble_version.__version__, (metadata, bubble_version.__version__)
+          modules = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["setuptools"]["py-modules"]
+          for name in modules:
+              importlib.import_module(name)
+          print(f"version {metadata}; imported {len(modules)} modules")
+          PY
       - name: upload the distributions
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

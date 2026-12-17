@@ -3,13 +3,13 @@
 SATS/1 measured 2026-12-03. Bubble re-measured 2026-12-04 after the ratchet-scaling fix
 described below. Every figure is read from the committed JSON in `evidence/`, not typed.
 The harness that produced those files, and the check that keeps these tables equal to them,
-live in the private estate under `sats/`, so this page can be checked against the shipped JSON
-but not regenerated from this repository.
+were kept in the earlier private estate under `sats/`; this page can be checked against the
+shipped JSON but not regenerated from this repository.
 
 > **What is shipped.** The recorded JSON in `evidence/` is shipped, and every figure below is
 > read from it. The harnesses that produced it (`sats/bench_bubble.py`, `sats/bench_sats.py`,
-> `sats/test_benchmarks_doc.py`) live in the private estate and are not shipped, so the
-> *Reproduce* commands require that tree.
+> `sats/test_benchmarks_doc.py`) are not shipped, so the *Reproduce* commands require that
+> earlier tree; the v0.5.0 operational core itself ships in `src/`.
 
 ## Platform
 
@@ -28,7 +28,7 @@ The host identifier in the raw JSON is an ephemeral container ID, not a machine 
 
 Source: `evidence/bench-sats-20261203.json`, produced by `sats/bench_sats.py`.
 
-> **Parameter note.** These rows measure SATS/1, the private substrate, which runs ML-KEM-1024 /
+> **Parameter note.** These rows measure the historical private SATS/1 substrate, which ran ML-KEM-1024 /
 > ML-DSA-87 (NIST Level 5) and so the operation names carry `1024` / `87`. The modules this public
 > repository ships (`suite_providers.py`, `era_kdf.py`) use **ML-KEM-768 / ML-DSA-65 (Level 3)**.
 > The figures below are faithful to the committed JSON and describe that substrate configuration,

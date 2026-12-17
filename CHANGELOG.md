@@ -4,7 +4,31 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-17
+
+### Added
+- The operational core now ships in `src/` with its tests: `bubble_life.py`,
+  `bubble_sign.py`, `epoch_store.py`, `exposure.py`, `gate_run.py`, `ledger_key.py`,
+  `pack_verify.py`, `sats_canon.py`, `sats_custody.py`, `sats_domain.py`,
+  `sats_limits.py` and `sats_seal.py`, bringing the distribution to 37 Python modules.
+- `tools/private_core_mutation_check.py`: 81 single-point mutants over the
+  operational core, each anchored to a named test; the VM2 clean-room gate reports
+  81 killed, 0 survived, 0 unproven.
+- Regression coverage for ledger append byte accounting, canonical era names,
+  empty pack manifests, path containment, gate logging and destruction behaviour
+  (`tests/test_limits_wiring.py`, `tests/test_pack_verify.py`,
+  `tests/test_gate_run.py`, `tests/test_epoch_store.py`, `tests/test_seal.py` and
+  the other new core test modules).
+
+### Fixed
+- `sats_seal.py`: ledger append writes now force `newline="\n"`, so the byte count
+  budgeted by `_check_append_limits` is exactly the number of bytes written on
+  Windows as well as POSIX.
+- `pack_verify.py` / `ledger_key.py`: the public-key result field and parameter are
+  named `anchor` and `trusted_pub_path`; this clears the CodeQL
+  `py/clear-text-logging-sensitive-data` false positive without suppression.
+- Large-era enumeration and prospective append limits in `sats_seal.py` are
+  bounded and canonical (`f"{era:012d}"` names).
 
 ### Security
 - The `v0.1.0` tag and release were withdrawn on 2026-12-15 because v0.1.0
@@ -60,20 +84,23 @@ All notable changes to this project are recorded here. The format follows
   resolves).
 
 ### Changed
-- `README.md`: the primitive list now names only what `src/` implements
-  (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA,
-  SHA-256) and states that X448 and the Shamir threshold split are private-estate
-  and not shipped in this edition.
-- `README.md`: replaced the clean-room citation to the absent tree `7eb37354`
-  with the committed `evidence/cleanroom-public-20261215.txt` (tree `d2a5ddf`,
-  commit `eab4d0a`); the 2026-12-07 log is labelled historical.
-- `README.md`: the wheel contains the 25 modules and dist-info only; the
+- The public edition now ships the operational core; `README.md`, `NOTICE`,
+  `docs/claims.md`, `docs/PRIVATE-CORE-INTERFACE.md`, `docs/BUBBLE-CHARTER.md`
+  and `docs/BUBBLE-INVARIANTS.md` describe the shipped core and its tests. X448,
+  the Shamir threshold split and Stage 4 live wiring remain unshipped or on HOLD.
+- `README.md`: the wheel contains the 37 modules and dist-info only; the
   conformance and KAT gates require a repository clone for `vectors/` and
-  `kat/cavp`.
+  `kat/cavp`; the v0.5.0 clean-room log is
+  `evidence/cleanroom-v0.5.0-20261217.txt`.
+- `README.md`: the clean-room citation now uses `evidence/cleanroom-public-20261215.txt`
+  (tree `d2a5ddf`, commit `eab4d0a`); the 2026-12-07 log is labelled historical.
+- `README.md`, `NOTICE` and the docs: the primitive list names only what `src/`
+  implements (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519,
+  secp256k1/ECDSA, SHA-256); X448 and the Shamir threshold split remain unshipped.
 - `docs/ROOT-KEY-CUSTODY-DESIGN.md`: status updated to say the sandbox
   root-custody module and tests ship (6/6 mutation battery) and the
   crypto-agility wiring ships with F22, while live custody/HSM/Shamir remain
-  private and unshipped.
+  unshipped.
 - `docs/PKI-THREAT-MODEL.md`: corrected the Shamir grep note to match the
   rewritten README (no Shamir code in `src/`).
 - `README.md`, `docs/BUBBLE-CHARTER.md` and `docs/BUBBLE-INVARIANTS.md`:
