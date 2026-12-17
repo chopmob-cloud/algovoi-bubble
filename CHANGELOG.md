@@ -4,6 +4,34 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-17
+
+Honesty release: two findings from the v0.6.1 review cycle (a DeepSeek-lane
+observation and a Claude Code review finding on the v0.6.1 bytes), each fixed
+with a test that fails against the pre-fix code and passes after.
+
+### Fixed
+
+- `_verify_custody_attributes` now catches `(pkcs11.PKCS11Error, HsmError)`
+  around the custody-attribute verification, attempts destruction of the
+  unverified key, and raises a wrapped error whose message honestly states
+  whether the key was destroyed or could not be destroyed and remains on the
+  token (finding F4). Previously a `PKCS#11Error` on the attribute reads, or
+  an `HsmError` (including `KeyNotFound`) from the object lookup, escaped
+  unwrapped and left the unverified key on the token.
+- The custody-template violation branch no longer reports a completed
+  destruction when `destroy_key` refused: the outcome text varies with
+  whether destruction succeeded ("destroyed rather than kept" vs "could not
+  be destroyed and remains on the token") (finding F5).
+
+### Notes
+
+- Non-blocking nit recorded for v0.6.3 (Mistral lane): the `get_mechanisms`
+  re-query in `generate_key` sits outside the `try`, unlike the identical call
+  in `_probe_capabilities`.
+- AI cross-validation is a strong cross-validation, not a substitute for a
+  professional audit; the external audit engagement remains open.
+
 ## [0.6.1] - 2026-12-17
 
 Hardening release: three findings from an independent security review of the

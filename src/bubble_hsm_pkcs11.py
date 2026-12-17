@@ -459,22 +459,44 @@ class Pkcs11Hsm(HsmProvider):
                 label, pkcs11.ObjectClass.PRIVATE_KEY, "private key")
             sensitive = private[attribute.SENSITIVE]
             extractable = private[attribute.EXTRACTABLE]
-        except pkcs11.PKCS11Error as exc:
-            raise HsmError(
-                f"could not verify the custody attributes of generated key "
-                f"{label!r}: {type(exc).__name__}: {exc}") from exc
-        if sensitive is not True or extractable is not False:
-            # The key does not meet the custody contract: destroy it rather
-            # than keep an extractable key and report success.
+        except (pkcs11.PKCS11Error, HsmError) as exc:
+            # The token will not describe the key in a verifiable form:
+            # the read-back raised PKCS11Error, or the lookup failed
+            # (KeyNotFound / ambiguous label raises HsmError).  Never keep
+            # an unverified key: attempt destruction - destroy_key itself
+            # refuses ambiguous or half-visible labels, so that refusal
+            # wins - then report honestly whether the key was destroyed.
+            destroyed = True
             try:
                 self.destroy_key(label)
             except Exception:
+                destroyed = False
+            suffix = ("" if destroyed else
+                      "; the unverified key could not be destroyed and "
+                      "remains on the token")
+            raise HsmError(
+                f"could not verify the custody attributes of generated key "
+                f"{label!r}: {type(exc).__name__}: {exc}{suffix}") from exc
+        if sensitive is not True or extractable is not False:
+            # The key does not meet the custody contract: destroy it rather
+            # than keep an extractable key and report success. Report
+            # honestly whether the destruction actually happened: destroy_key
+            # may refuse (ambiguous pair, half-visible key), and a refusal
+            # must not be dressed up as a completed destruction.
+            destroyed = False
+            try:
+                self.destroy_key(label)
+                destroyed = True
+            except Exception:
                 pass
+            outcome = ("the unverified key was destroyed rather than kept"
+                       if destroyed else
+                       "the unverified key could not be destroyed and "
+                       "remains on the token")
             raise HsmError(
                 f"token did not honour the custody template for {label!r} "
                 f"(CKA_SENSITIVE={sensitive!r}, "
-                f"CKA_EXTRACTABLE={extractable!r}); the unverified key was "
-                "destroyed rather than kept")
+                f"CKA_EXTRACTABLE={extractable!r}); {outcome}")
 
     def destroy_key(self, key_id: str) -> None:
         key_id = check_key_id(key_id)
