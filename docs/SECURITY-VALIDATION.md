@@ -1,6 +1,35 @@
 # Security validation
 
-## Migration-window validation record (2026-12-16)
+## v0.5.0 release validation record (2026-12-17)
+
+Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0) against the v0.5.0 release
+tree. Raw log:
+[`evidence/cleanroom-v0.5.0-20261217.txt`](../evidence/cleanroom-v0.5.0-20261217.txt).
+
+| measure | result |
+|---|---|
+| test suite | 1178 passed, 4 skipped, 131 subtests passed |
+| unittest | Ran 1122 tests, OK (skipped=4) |
+| demo (module and documented path) | 174 / 174 checks passed |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 families passed with documented unreachable cases |
+| `mutation_harness.py` | 43 mutants: 42 killed, 0 survived, 1 unproven (FALCON01, liboqs absent), 0 errors |
+| private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
+| PKI mutation battery | 39 / 39 caught |
+| CRL mutation battery | 6 / 6 caught |
+| CRL fetch mutation battery | 7 / 7 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| KEM binding mutation battery | 18 / 18 killed |
+| merge gate mutation battery | 47 / 47 caught |
+| PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
+| wheel build / install / import | RC_wheel=0, RC_wheel_install=0, RC_wheel_import=0; size and sha256 recorded in the evidence log |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
+## Migration-window validation record (2026-12-16, historical)
 
 Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0) against tree
@@ -102,7 +131,7 @@ Supply chain:
   `cbor2>=5`), CI installs without hashes, and the build backend (`setuptools>=77`)
   is a floor.
 
-## v0.4.1 validation record (2026-12-15, current)
+## v0.4.1 validation record (2026-12-15, historical)
 
 Run in a fresh VM2 clean-room container (`bubble-v041-fresh`, `python:3.12-slim`,
 Python 3.12.16, `cryptography` 51.0.1, pytest 9.2.0) against the committed tree
