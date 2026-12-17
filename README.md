@@ -43,11 +43,11 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.6.0/algovoi_bubble-0.6.0-py3-none-any.whl
+pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.6.1/algovoi_bubble-0.6.1-py3-none-any.whl
 bubble-demo
 ```
 
-The v0.6.0 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
+The v0.6.1 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
 and an HSM custody adapter: `BubbleCA`/`BubCert` issuance and chain verification,
 hybrid-signed CRLs and CRL fetch, root-key custody, composite authority, KEM binding,
 and PKCS#11-backed key custody (ECDSA P-256), with enforcement guards F16–F22 and G3.
@@ -81,10 +81,10 @@ The 92-second explainer is at
 ## What is proven
 
 Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
-`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.6.0 release
+`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.6.1 release
 tree; the raw log is
-[`evidence/cleanroom-v0.6.0-20261217.txt`](evidence/cleanroom-v0.6.0-20261217.txt).
-The release run reports **1197 passed, 11 skipped, 131 subtests passed** (unittest:
+[`evidence/cleanroom-v0.6.1-20261217.txt`](evidence/cleanroom-v0.6.1-20261217.txt).
+The release run reports **1204 passed, 11 skipped, 131 subtests passed** (unittest:
 `Ran 1122 tests`, `OK (skipped=4)`), conformance 86/86, demo 174/174 on both entry
 points, KAT 7 families with 0 failed (the liboqs-absent lanes report unreachable
 cases, not failures), `mutation_harness.py` 43 mutants: 42 killed + 1 unproven
@@ -115,7 +115,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1197 passed, 11 skipped** (1,208 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.0-20261217.txt`) |
+| test suite | **1204 passed, 11 skipped** (1,215 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.1-20261217.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -173,7 +173,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 39 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapter, and the demo |
-| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,197 passed and 11 skipped in the v0.6.0 clean room |
+| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,204 passed and 11 skipped in the v0.6.1 clean room |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
