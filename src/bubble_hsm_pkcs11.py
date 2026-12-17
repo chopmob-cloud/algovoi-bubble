@@ -8,7 +8,9 @@ private key is generated/held with ``CKA_SENSITIVE=true``,
 ``CKA_EXTRACTABLE=false``, and ``CKA_PRIVATE=true`` (login required for use).
 Key material is never read back; after generation ``CKA_SENSITIVE`` and
 ``CKA_EXTRACTABLE`` are read back to verify the token honoured the template,
-and the key is destroyed if it did not.
+and a key that did not is destroyed where the label is unambiguous — the
+raised message states whether destruction happened or the key remains on
+the token.
 
 Supported algorithms (advertised only when the token exposes the required
 mechanism):
@@ -379,7 +381,12 @@ class Pkcs11Hsm(HsmProvider):
         if existing:
             raise KeyExists(f"a PKCS#11 object already has label {label!r}")
 
-        mechanisms = set(self._token.slot.get_mechanisms())
+        try:
+            mechanisms = set(self._token.slot.get_mechanisms())
+        except Exception as exc:
+            raise HsmUnavailable(
+                f"could not read PKCS#11 mechanisms: {type(exc).__name__}: {exc}"
+            ) from exc
         try:
             if spec.algorithm == ECDSA_P256_SHA256:
                 if pkcs11.Mechanism.EC_KEY_PAIR_GEN not in mechanisms:
@@ -441,13 +448,24 @@ class Pkcs11Hsm(HsmProvider):
 
         try:
             return self.public_key(label)
-        except Exception:
-            # Never leave a half-usable key behind if we cannot describe it.
+        except Exception as exc:
+            # Never leave a half-usable key behind if we cannot describe it,
+            # and report honestly whether that destruction happened:
+            # destroy_key refuses ambiguous or half-visible labels, and a
+            # refusal must not be dressed up as a completed destruction.
+            destroyed = False
             try:
                 self.destroy_key(label)
+                destroyed = True
             except Exception:
                 pass
-            raise
+            outcome = ("the unverified key was destroyed rather than kept"
+                       if destroyed else
+                       "the unverified key could not be destroyed and "
+                       "remains on the token")
+            raise HsmError(
+                f"generated key {label!r} could not be described after "
+                f"creation: {type(exc).__name__}: {exc}; {outcome}") from exc
 
     def _verify_custody_attributes(self, label: str) -> None:
         """Read the generated key back; refuse a token that ignored the

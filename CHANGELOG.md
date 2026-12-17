@@ -4,6 +4,27 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-17
+
+Patch release closing the v0.6.2 review nit and one further finding from
+the third review round.
+
+### Fixed
+
+- `generate_key` now wraps the `get_mechanisms` re-query so a transient
+  PKCS#11 token error raises the same wrapped `HsmUnavailable` ("could not
+  read PKCS#11 mechanisms: ...") as `_probe_capabilities`, instead of
+  leaking a raw `PKCS11Error`. One new test fails against the v0.6.2
+  bytes and passes after.
+- F6 (Claude review lane): when `public_key(label)` fails after the
+  custody attributes verified, `generate_key` now reports honestly whether
+  the unverified key was destroyed or remains on the token, instead of
+  re-raising without an outcome. Two new tests fail against the pre-fix
+  bytes and pass after.
+- Test hygiene (Mistral review lane): removed stale line-number references
+  from a live-test docstring and corrected a comment that named ML-DSA-65
+  where the assertion checks ED25519.
+
 ## [0.6.2] - 2026-12-17
 
 Honesty release: two findings from the v0.6.1 review cycle (a DeepSeek-lane

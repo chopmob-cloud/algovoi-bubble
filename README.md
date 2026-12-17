@@ -9,7 +9,7 @@
 Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
 ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
 carried per era rather than per key. A seal can be made to expire, and to die
-permanently when its era is shredded. The 2026-12-17 v0.6.2 release ships the
+permanently when its era is shredded. The 2026-12-17 v0.6.3 release ships the
 operational core, the PKI layer, and an HSM custody adapter hardened by an
 independent security review; X448 and the Shamir threshold split
 (multi-device authorization) are designed but unshipped in this edition.
@@ -43,11 +43,11 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.6.2/algovoi_bubble-0.6.2-py3-none-any.whl
+pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.6.3/algovoi_bubble-0.6.3-py3-none-any.whl
 bubble-demo
 ```
 
-The v0.6.2 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
+The v0.6.3 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
 and an HSM custody adapter: `BubbleCA`/`BubCert` issuance and chain verification,
 hybrid-signed CRLs and CRL fetch, root-key custody, composite authority, KEM binding,
 and PKCS#11-backed key custody (ECDSA P-256), with enforcement guards F16–F22 and G3.
@@ -81,10 +81,10 @@ The 92-second explainer is at
 ## What is proven
 
 Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
-`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.6.2 release
+`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.6.3 release
 tree; the raw log is
-[`evidence/cleanroom-v0.6.2-20261217.txt`](evidence/cleanroom-v0.6.2-20261217.txt).
-The release run reports **1208 passed, 11 skipped, 131 subtests passed** (unittest:
+[`evidence/cleanroom-v0.6.3-20261217.txt`](evidence/cleanroom-v0.6.3-20261217.txt).
+The release run reports **1211 passed, 11 skipped, 131 subtests passed** (unittest:
 `Ran 1122 tests`, `OK (skipped=4)`), conformance 86/86, demo 174/174 on both entry
 points, KAT 7 families with 0 failed (the liboqs-absent lanes report unreachable
 cases, not failures), `mutation_harness.py` 43 mutants: 42 killed + 1 unproven
@@ -116,7 +116,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1208 passed, 11 skipped** (1,219 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.2-20261217.txt`) |
+| test suite | **1211 passed, 11 skipped** (1,222 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.3-20261217.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -125,7 +125,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings in a working-tree scan and on the HEAD commit diff (`gitleaks` 8.24.3 with the shipped `.gitleaks.toml`); planted control fires **1**. Full history reports **5** reviewed non-secrets (four demo era keys in an older copy of the clean-room evidence log, redacted at HEAD, and one test-string false positive). The 16 GitHub secret-scanning alerts were the vendored upstream gitleaks sample-key allowlist literals, rewritten as equivalent regexes and resolved as false positives; details in [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) |
-| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.6.2-20261217.txt`; `bubble-demo` 174/174 and wheel build/install/import passed; size and sha256 are recorded in the evidence log). The wheel carries all 39 modules and dist-info, so the conformance and KAT gates require a repository clone |
+| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.6.3-20261217.txt`; `bubble-demo` 174/174 and wheel build/install/import passed; size and sha256 are recorded in the evidence log). The wheel carries all 39 modules and dist-info, so the conformance and KAT gates require a repository clone |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks from a repository checkout on
@@ -174,7 +174,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 39 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapter, and the demo |
-| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,208 passed and 11 skipped in the v0.6.2 clean room |
+| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,211 passed and 11 skipped in the v0.6.3 clean room |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

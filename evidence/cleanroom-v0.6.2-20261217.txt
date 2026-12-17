@@ -125,3 +125,16 @@ The gate script's RED stage now aborts if the pre-fix control file is
 absent (`[ -f /work/prefix_hsm.py ] || { echo "CONTROL MISSING -
 aborting"; exit 1; }`), added after a re-sync wiped the control and
 produced a silent false RED_RC=0 in an earlier run.
+
+## Correction (2026-12-17, from the v0.6.3 gate)
+
+The stage-21 "transient container state" note above was a hypothesis.
+Root cause reproduced in a fresh container during the v0.6.3 gate: stage
+20's `python -m build --wheel` leaves `src/algovoi_bubble.egg-info` in
+the tree and the gate script exports PYTHONPATH=src, so stage 21's pip
+found the egg-info metadata on sys.path and skipped the install
+("algovoi-bubble is already installed with the same version as the
+provided wheel", exit 0, nothing installed). The re-runs passed because
+the wheel had been installed into site-packages during triage. The
+v0.6.3 gate script runs the stage-21 install with PYTHONPATH unset; see
+evidence/cleanroom-v0.6.3-20261217.txt.
