@@ -66,8 +66,10 @@ Security properties enforced, each with a covering test. The load-bearing guard 
       keys is short-lived certs (this), not revocation (F20) — see
       PKI-THREAT-MODEL.md Section 4.
 
-Sandbox reference model only.  No live wiring, no hardware custody, no
-destructive capability.  Stage 4 (live issuance) remains HOLD.
+Sandbox reference model only.  No live wiring and no destructive capability
+in this module.  Hardware key custody ships separately as the optional
+``hsm`` extra (``bubble_hsm_pkcs11``); Stage 4 live issuance remains a
+separate, owner-approval decision.
 """
 
 from __future__ import annotations

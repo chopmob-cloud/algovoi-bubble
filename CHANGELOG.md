@@ -4,6 +4,36 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-17
+
+Hardening release: three findings from an independent security review of the
+v0.6.0 bytes (two review lanes, each calibrated against a planted mutant),
+each fixed with a test that fails against the pre-fix code and passes after.
+
+### Fixed
+
+- `destroy_key` refuses an incomplete key pair (previously it could destroy
+  the visible half and report success while private key material remained on
+  the token) and re-queries the label after destruction, raising if any key
+  object remains (finding F1).
+- The `UserAlreadyLoggedIn` login fallback matches the concrete
+  `python-pkcs11` exception type instead of the class-name string, so a
+  differently sourced exception that merely shares the name no longer rides
+  an unvalidated existing login (finding F2).
+- `generate_key` reads back `CKA_SENSITIVE`/`CKA_EXTRACTABLE` after
+  generation and destroys the key if the token did not honour the custody
+  template, instead of trusting the template blindly (finding F3).
+
+### Changed
+
+- `bubble_pki` module docstring no longer claims the distribution has no
+  hardware custody; the `hsm` extra ships one. The sandbox/no-live-wiring
+  statements are scoped to the PKI module itself.
+- `bubble_hsm_pkcs11` docstring documents the post-generation read-back and
+  records why no `CKA_EC_PARAMS` is pinned for Ed25519 generation (some
+  tokens reject the template with `TemplateIncomplete`; the read path
+  already enforces the 32-byte point).
+
 ## [0.6.0] - 2026-12-17
 
 ### Added

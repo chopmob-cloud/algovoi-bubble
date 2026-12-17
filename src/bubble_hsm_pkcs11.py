@@ -5,8 +5,10 @@ Backed by ``python-pkcs11`` (imported lazily, so the interface package does
 not require a PKCS#11 backend until this provider is constructed).  Keys
 live on the token and are addressed by their PKCS#11 ``CKA_LABEL``; the
 private key is generated/held with ``CKA_SENSITIVE=true``,
-``CKA_EXTRACTABLE=false``, and ``CKA_PRIVATE=true`` (login required for use)
-and is never read back by this module.
+``CKA_EXTRACTABLE=false``, and ``CKA_PRIVATE=true`` (login required for use).
+Key material is never read back; after generation ``CKA_SENSITIVE`` and
+``CKA_EXTRACTABLE`` are read back to verify the token honoured the template,
+and the key is destroyed if it did not.
 
 Supported algorithms (advertised only when the token exposes the required
 mechanism):
@@ -17,7 +19,12 @@ mechanism):
 
 ``ed25519``
     ``CKM_EDDSA`` over a ``CKK_EC_EDWARDS`` key, when the token advertises
-    ``CKM_EDDSA`` (SoftHSM 2.5.0 does not).
+    ``CKM_EDDSA`` (SoftHSM 2.5.0 does not).  The curve is whatever the
+    token's ``CKK_EC_EDWARDS`` support means — RFC 8032 edwards25519 on
+    every known token.  No ``CKA_EC_PARAMS`` is pinned at generation: some
+    tokens (SoftHSM 2.5.0 included) reject that addition with
+    ``TemplateIncomplete``, and the read path already refuses a point that
+    is not 32 bytes.
 
 ``ml-dsa-65`` is **not** implemented here: PKCS#11 3.2 added ML-DSA
 mechanisms, but python-pkcs11 0.9.4 has no typed support for them and
@@ -164,8 +171,12 @@ class Pkcs11Hsm(HsmProvider):
                 # C_Login returns CKR_USER_ALREADY_LOGGED_IN.  Reuse the
                 # existing login with a plain session; if that login was a
                 # different user, later operations fail closed on the token.
-                if (user_pin is not None
-                        and type(exc).__name__ == "UserAlreadyLoggedIn"):
+                # Match the concrete python-pkcs11 exception type, never a
+                # class-name string: a differently sourced exception that
+                # merely shares the name must not ride an unvalidated login.
+                already = getattr(self._pkcs11, "UserAlreadyLoggedIn", None)
+                if (user_pin is not None and already is not None
+                        and isinstance(exc, already)):
                     self._session = self._token.open(rw=True)
                 else:
                     raise
@@ -423,6 +434,11 @@ class Pkcs11Hsm(HsmProvider):
                 f"PKCS#11 key generation failed for {label!r}: "
                 f"{type(exc).__name__}: {exc}") from exc
 
+        # A template only states intent; verify the token honoured it.  A
+        # token that ignored CKA_SENSITIVE/CKA_EXTRACTABLE would leave an
+        # extractable private key behind while generate_key reported success.
+        self._verify_custody_attributes(label)
+
         try:
             return self.public_key(label)
         except Exception:
@@ -432,6 +448,33 @@ class Pkcs11Hsm(HsmProvider):
             except Exception:
                 pass
             raise
+
+    def _verify_custody_attributes(self, label: str) -> None:
+        """Read the generated key back; refuse a token that ignored the
+        custody template instead of trusting it."""
+        pkcs11 = self._pkcs11
+        attribute = pkcs11.Attribute
+        try:
+            private = self._get_key_object(
+                label, pkcs11.ObjectClass.PRIVATE_KEY, "private key")
+            sensitive = private[attribute.SENSITIVE]
+            extractable = private[attribute.EXTRACTABLE]
+        except pkcs11.PKCS11Error as exc:
+            raise HsmError(
+                f"could not verify the custody attributes of generated key "
+                f"{label!r}: {type(exc).__name__}: {exc}") from exc
+        if sensitive is not True or extractable is not False:
+            # The key does not meet the custody contract: destroy it rather
+            # than keep an extractable key and report success.
+            try:
+                self.destroy_key(label)
+            except Exception:
+                pass
+            raise HsmError(
+                f"token did not honour the custody template for {label!r} "
+                f"(CKA_SENSITIVE={sensitive!r}, "
+                f"CKA_EXTRACTABLE={extractable!r}); the unverified key was "
+                "destroyed rather than kept")
 
     def destroy_key(self, key_id: str) -> None:
         key_id = check_key_id(key_id)
@@ -462,6 +505,15 @@ class Pkcs11Hsm(HsmProvider):
             raise HsmError(
                 f"ambiguous key objects for label {key_id!r}; refusing to "
                 "destroy")
+        # Never destroy a half-visible pair: if one half is not visible to
+        # this session (e.g. no user login, so private objects are hidden),
+        # destroying the visible half would report success while live key
+        # material remains on the token.  Name the missing half.
+        if not private or not public:
+            raise HsmError(
+                f"label {key_id!r} resolves to an incomplete key pair "
+                f"({len(private)} private, {len(public)} public object "
+                "visible to this session); refusing to destroy a half pair")
         try:
             # Private first: once it is gone the pair is unusable even if
             # the public-object delete fails afterwards.
@@ -471,3 +523,18 @@ class Pkcs11Hsm(HsmProvider):
             raise HsmError(
                 f"PKCS#11 key destruction failed for {key_id!r}: "
                 f"{type(exc).__name__}: {exc}") from exc
+        # Success means the label is gone, not merely that destroy()
+        # returned: re-query and refuse to report success over leftovers.
+        remaining = []
+        for obj in self._get_objects({attribute.LABEL: key_id}):
+            try:
+                if obj[attribute.CLASS] in classes:
+                    remaining.append(obj)
+            except pkcs11.PKCS11Error as exc:
+                raise HsmError(
+                    "could not re-query PKCS#11 objects after destroy: "
+                    f"{type(exc).__name__}: {exc}") from exc
+        if remaining:
+            raise HsmError(
+                f"PKCS#11 destroy reported success for {key_id!r} but "
+                f"{len(remaining)} key object(s) remain on the token")
