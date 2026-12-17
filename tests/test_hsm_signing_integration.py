@@ -138,7 +138,7 @@ class TestHsmSigningIntegration:
         hsm = MagicMock(spec=HsmProvider)
         hsm.capabilities.return_value = frozenset([ECDSA_P256_SHA256])  # Only ECDSA
         
-        # ML-DSA-65 should not be in capabilities
+        # ED25519 should not be in capabilities
         assert ED25519 not in hsm.capabilities()
 
 

@@ -206,11 +206,11 @@ def test_live_ed25519_when_token_supports_it(hsm):
     """Test Ed25519 signing when the token supports CKM_EDDSA.
     
     Note: SoftHSM 2.5.0 does not implement CKM_EDDSA, so this test only
-    exercises the refusal path (lines 203-204). The full Ed25519 signing
-    path (lines 206-215) requires a token with CKM_EDDSA support, such as
-    certain commercial HSMs or SoftHSM with custom builds. Until such a
-    token is available in the test environment, the Ed25519 code path in
-    bubble_hsm_pkcs11.py remains untested against real hardware.
+    exercises the refusal path. The full Ed25519 signing path requires a
+    token with CKM_EDDSA support, such as certain commercial HSMs or
+    SoftHSM with custom builds. Until such a token is available in the
+    test environment, the Ed25519 code path in bubble_hsm_pkcs11.py
+    remains untested against real hardware.
     """
     if ED25519 not in hsm.capabilities():
         # SoftHSM 2.5.0 has no CKM_EDDSA: must refuse, not silently fall back.
@@ -344,11 +344,14 @@ class _FakeObject:
 class _FakeStore:
     def __init__(self, objects=(), login_error=None, hide_private=False,
                  unreadable_sensitive=False, duplicate_private=False,
-                 duplicate_public=False):
+                 duplicate_public=False, mechanisms_fail_after_probe=False,
+                 unreadable_public_point=False):
         self.objects = list(objects)
         self.login_error = login_error
         self.ignore_templates = False
         self.violate_sensitive = False
+        self.mechanisms_fail_after_probe = mechanisms_fail_after_probe
+        self.unreadable_public_point = unreadable_public_point
         # F4 misbehaving-token flags:
         # hide_private - the token loses the private half after generation
         # unreadable_sensitive - the private half exists but refuses to
@@ -408,6 +411,11 @@ class _FakeSession:
             # F4: the private half exists but will not describe CKA_SENSITIVE
             # at all; the read-back raises PKCS11Error instead of values.
             priv.pop(_FakeAttribute.SENSITIVE, None)
+        if self._store.unreadable_public_point:
+            # F6: the public half is created but cannot describe its point;
+            # generate_key's describe step fails after the custody read-back
+            # has already succeeded, and destroy_key can still destroy it.
+            pub.pop(_FakeAttribute.EC_POINT, None)
         self._store.objects.append(_FakeObject(pub, self._store))
         if self._store.duplicate_public:
             # F5: the token created a second public object under the same
@@ -432,8 +440,13 @@ class _FakeSlot:
     def __init__(self, mechanisms):
         self.slot_id = 638017775
         self._mechanisms = mechanisms
+        self.fail_after: int | None = None
+        self._mechanism_calls = 0
 
     def get_mechanisms(self):
+        self._mechanism_calls += 1
+        if self.fail_after is not None and self._mechanism_calls > self.fail_after:
+            raise _FakePKCS11Error("CKR_DEVICE_ERROR: mechanism list unavailable")
         return set(self._mechanisms)
 
 
@@ -443,6 +456,10 @@ class _FakeToken:
         self._store = store
         self.slot = _FakeSlot({_FakeMechanism.ECDSA,
                                _FakeMechanism.EC_KEY_PAIR_GEN})
+        if getattr(store, "mechanisms_fail_after_probe", False):
+            # v0.6.3: the constructor's capability probe (one call) succeeds;
+            # the next get_mechanisms re-query (in generate_key) raises.
+            self.slot.fail_after = 1
 
     def open(self, rw=True, user_pin=None):
         if user_pin is not None:
@@ -619,3 +636,48 @@ def test_generate_key_accepts_token_that_honoured_template_positive_control():
     info = hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "honoured"))
     assert info.public_key[0] == 0x04
     assert len(info.public_key) == 65
+
+
+def test_generate_key_wraps_mechanism_probe_failure():
+    """v0.6.3 nit: if the get_mechanisms re-query in generate_key raises
+    (a transient token error after the constructor probe succeeded), it must
+    surface as the same wrapped HsmUnavailable refusal as _probe_capabilities,
+    not a raw PKCS#11Error."""
+    store = _FakeStore(mechanisms_fail_after_probe=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError, match="could not read PKCS#11 mechanisms"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "mechanisms-fail"))
+
+
+def test_generate_key_destroys_key_it_cannot_describe():
+    """F6: when public_key(label) fails after the custody attributes
+    verified (here the public object cannot be read) and destroy_key
+    succeeds, generate_key reports that the unverified key was destroyed,
+    never that it remains on the token, and the key is gone."""
+    store = _FakeStore(unreadable_public_point=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError,
+                       match="could not be described after creation") as excinfo:
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "undescribable-destroyed"))
+    message = str(excinfo.value)
+    assert "was destroyed rather than kept" in message
+    assert "remains on the token" not in message
+    assert store.objects == []
+
+
+def test_generate_key_honestly_reports_key_it_cannot_describe_and_cannot_destroy():
+    """F6: when public_key(label) fails after the custody attributes
+    verified (here an ambiguous public pair) and destroy_key refuses, the
+    raised message must state that the unverified key remains on the
+    token - it must never claim a destruction that did not happen."""
+    store = _FakeStore(duplicate_public=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError,
+                       match="could not be destroyed and remains on the token"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "undescribable-kept"))
+    # the unverified key is still on the token: destroy was refused
+    assert len(store.objects) == 3  # pub + dup pub + priv
+    assert all(obj.destroy_calls == 0 for obj in store.objects)
