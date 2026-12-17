@@ -4,6 +4,33 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-17
+
+### Added
+- HSM custody adapter: `bubble_hsm.py` (provider-agnostic interface, no
+  `cryptography` dependency) and `bubble_hsm_pkcs11.py` (PKCS#11 reference
+  implementation), bringing the distribution to 39 Python modules. Install with
+  `pip install algovoi-bubble[hsm]` (adds `python-pkcs11>=0.9`).
+- HSM keys are interface-compatible with `sign_binding`: they expose
+  `.sign(message)` and `.public_key()`, so they work with `bundle_for`,
+  `SignatureBundle.verify` and `BubbleCA` without any wire-format change.
+- Generated keys are non-extractable (`CKA_EXTRACTABLE=False`) and require
+  login (`CKA_PRIVATE=True`, `CKA_DERIVE=False`, `CKA_UNWRAP=False`).
+- Test coverage: `tests/test_bubble_hsm.py`, `tests/test_bubble_hsm_pkcs11.py`,
+  `tests/test_hsm_signing_integration.py`; examples
+  `examples/softhsm_roundtrip.py`, `examples/hsm_signing_integration.py`,
+  `examples/hsm_bubbleca_integration.py`.
+- `docs/HSM-CUSTODY-DESIGN.md`: the custody design note (provider contract,
+  PKCS#11 reference, algorithm support matrix, known limits).
+
+### Known limits
+- The PKCS#11 reference provider serves ECDSA P-256; ML-DSA-65 signing requires
+  a separate PQC-capable provider and is refused, never silently fallen back.
+- Ed25519 live signing depends on the token implementing `CKM_EDDSA`; SoftHSM
+  2.5.0 does not, and the provider refuses rather than substituting.
+- Stage 4 live issuance (wiring HSM keys into a running issuance service)
+  remains on owner-approval HOLD.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
