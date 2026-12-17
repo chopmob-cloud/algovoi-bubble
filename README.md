@@ -131,6 +131,31 @@ The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks from a repository checkout on
 every push to `main`.
 
+## Reproduce the proof
+
+The clean-room gate ships in this repository so anyone can re-run it on a
+fresh clone. `scripts/reproduce.sh` builds a pinned `python:3.12-slim` image
+(`Dockerfile`: `cryptography==51.0.1`, `cbor2==6.3.0`, `pytest==9.2.0`,
+`build==1.6.1`, `setuptools==80.9.0`, `wheel==0.47.0`) and runs
+`scripts/gate.sh` inside it:
+
+```bash
+git clone https://github.com/chopmob-cloud/algovoi-bubble.git
+cd algovoi-bubble
+sh scripts/reproduce.sh
+```
+
+`scripts/gate.sh` runs compileall, the pytest suite (`tests/` and
+`test_sats.py`), `unittest discover`, the demo, conformance, KAT, the mutation
+harness and every mutation battery, generated-document drift checks, and a
+wheel build, install, import and demo. It prints one rc line per stage and
+ends with `GATE_EXIT=0` only if every stage passed. The wheel is built with
+`SOURCE_DATE_EPOCH` set to the commit timestamp, so on the pinned Linux image
+the wheel sha256 is byte-identical between runs; pass
+`EXPECTED_WHEEL_SHA256=<sha>` to make the gate fail when it differs. A build
+on another platform (for example Windows) carries the same modules with
+different zip metadata and is not expected to match the Linux wheel sha.
+
 ## IETF Internet-Draft
 
 The composition rules and object lifecycle are published as Internet-Draft
@@ -182,6 +207,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | `tools/` | the chain-table generator (`--check` fails on a stale document), the catalogue generator, the era-vs-keys benchmark (`--check` validates committed evidence), and the mutation batteries (including the KEM conformance battery under `conformance/`) |
 | `docs/` | claims, invariants, coverage, benchmarks, validation, SCITT interop |
 | `evidence/` | machine-readable results and the raw logs |
+| `Dockerfile`, `scripts/` | the pinned clean-room image, the gate script (`scripts/gate.sh`), and `scripts/reproduce.sh` to build and run both |
 | `mutation_harness.py` | seeded single-point mutants over the shipped modules; reports KILLED, SURVIVED, or UNPROVEN (covering test skipped / backend absent) with a green-control gate |
 | `SECURITY.md` | security policy: what is in scope and how to report |
 | `LICENSE`, `NOTICE`, `.gitleaks.toml` | licence, attribution and the scope of this edition, and the secret-scan config |
