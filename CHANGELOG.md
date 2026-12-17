@@ -4,6 +4,24 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Removed the unused `_KEY_OBJECT_CLASS_NAMES` constant from
+  `bubble_hsm_pkcs11.py`.
+- The unreadable-custody destruction message now uses the same explicit
+  "the unverified key was destroyed rather than kept" wording as the
+  sibling paths; a test asserts both the wording and the absence of the
+  "remains on the token" phrase when destruction succeeded.
+
+### Added
+
+- Two `mutation_harness.py` mutants over the new PKCS#11 custody guards:
+  HSM01 (the `get_mechanisms` re-query wrap in `generate_key`) and HSM02
+  (the F6 describe-failure honesty outcome). Both are killed by their
+  named tests.
+
 ## [0.6.3] - 2026-12-17
 
 Patch release closing the v0.6.2 review nit and one further finding from

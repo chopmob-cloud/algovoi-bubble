@@ -1,0 +1,68 @@
+# AlgoVoi Bubble HSM mutation record (post-v0.6.3)
+
+Date: 2026-12-17 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/hsm-mutants (base b37d1cb = main after PR #24)
+Purpose: add two mutation-harness entries over the PKCS#11 custody guards
+(HSM01 mechanism-probe wrap, HSM02 F6 describe-failure honesty), remove the
+dead _KEY_OBJECT_CLASS_NAMES constant, and align the unreadable-custody
+destruction message wording.
+
+## Gated bytes
+
+Gated commit: 99b66974365bf5684943ec89cf10827e8e51623d
+Gated tree (git rev-parse HEAD^{tree}): ab6e88156c6d0c2c1670d612ac9806ef118e6776
+(this evidence log is added after the gate run.)
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile
+(cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build 1.6.1, setuptools
+80.9.0, wheel 0.47.0). SOURCE_DATE_EPOCH=1797545966 (commit timestamp).
+
+Command:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797545966 -t bubble-gate:sec5 .
+  docker run --rm bubble-gate:sec5
+
+## Gate result (GATE_EXIT=0)
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1211 passed, 11 skipped, 131 subtests passed in 22.64s
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed
+mutation_harness: mutants=45 killed=44 survived=0 unproven=1 errors=0 score=97.8%
+  (unproven: FALCON01-verify-fail-open, liboqs absent; HSM01 and HSM02 KILLED)
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.6.3
+WHEEL_SHA256=d584e0976ae12dee50e83d1ac7de2651de103ab8b546f83e78863faeb00c7301
+py_files: 39
+
+## Local workspace run (liboqs present)
+
+mutation_harness.py: mutants=45 killed=45 survived=0 unproven=0 errors=0
+score=100.0%. HSM01 KILLED by
+test_bubble_hsm_pkcs11.py::test_generate_key_wraps_mechanism_probe_failure;
+HSM02 KILLED by
+test_bubble_hsm_pkcs11.py::test_generate_key_destroys_key_it_cannot_describe.
+
+## Independent review lanes
+
+Claude Code (claude.exe, --model sonnet --effort medium):
+  mutant (HSM02 new string equal to old: no-op mutation) -> block;
+  real -> clean, findings [].
+Mistral (validate_with_mistral.py, default model):
+  mutant -> block (named the no-op HSM02 mutation);
+  real -> clean, findings [].
+Both calibrations held on the same packet bytes.

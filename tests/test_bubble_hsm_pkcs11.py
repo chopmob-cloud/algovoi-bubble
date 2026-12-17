@@ -532,8 +532,12 @@ def test_generate_key_destroys_unverified_key_when_custody_attributes_unreadable
     store = _FakeStore(unreadable_sensitive=True)
     hsm = Pkcs11Hsm("fake", token_label="fake-token",
                     pkcs11_module=_fake_module(store))
-    with pytest.raises(HsmError, match="could not verify the custody attributes"):
+    with pytest.raises(HsmError, match="could not verify the custody attributes") as excinfo:
         hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "unreadable-custody"))
+    # the message states the destruction that happened, like its sibling paths
+    message = str(excinfo.value)
+    assert "the unverified key was destroyed rather than kept" in message
+    assert "remains on the token" not in message
     # both halves were destroyed: nothing unverified remains on the token
     assert store.objects == []
 

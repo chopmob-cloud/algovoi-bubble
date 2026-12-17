@@ -144,9 +144,11 @@ Explicitly not covered, and not claimed:
   because liboqs is absent. On a liboqs host (2026-12-15, liboqs 0.18.0-dev +
   oqs-python 0.17.0) it is killed: 42/42 mutants, score 100.0%
   (`evidence/cleanroom-liboqs-20261215.txt`); the other 41 single-point
-  mutants are killed in the pinned clean room. The harness now carries 43
-  mutants (MW02, the constructor bypass, was added on 2026-12-16 and is killed
-  in the clean room: 42 killed + 1 unproven).
+  mutants are killed in the pinned clean room. The harness now carries 45
+  mutants (MW02, the constructor bypass, was added on 2026-12-16, and HSM01
+  and HSM02, the PKCS#11 mechanism-wrap and describe-failure honesty guards,
+  on 2026-12-17; all three are killed in the clean room: 44 killed + 1
+  unproven).
 
 ## 5. Empirical validation
 
@@ -158,8 +160,8 @@ The guards above are not asserted; they are exercised:
   (`evidence/cleanroom-public-20261215.txt`); PKI red-team battery 46/46 sound
   (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
-- 43 single-point mutants across 15 modules, each killed by a named test:
-  42 killed + 1 unproven in the clean room and CI
+- 45 single-point mutants across 16 modules, each killed by a named test:
+  44 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
   path, so it is classified unproven, never a pass; killed on the liboqs host,
   `evidence/cleanroom-liboqs-20261215.txt`; the new MW02 constructor mutant is
