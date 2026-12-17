@@ -342,11 +342,26 @@ class _FakeObject:
 
 
 class _FakeStore:
-    def __init__(self, objects=(), login_error=None):
+    def __init__(self, objects=(), login_error=None, hide_private=False,
+                 unreadable_sensitive=False, duplicate_private=False,
+                 duplicate_public=False):
         self.objects = list(objects)
         self.login_error = login_error
         self.ignore_templates = False
         self.violate_sensitive = False
+        # F4 misbehaving-token flags:
+        # hide_private - the token loses the private half after generation
+        # unreadable_sensitive - the private half exists but refuses to
+        #   describe CKA_SENSITIVE (read raises PKCS11Error)
+        # duplicate_private - the token creates two private objects under
+        #   one label, making the label ambiguous
+        # duplicate_public - the token creates two public objects under one
+        #   label; the private read-back succeeds but destroy_key refuses
+        #   the ambiguous pair (F5 scenario)
+        self.hide_private = hide_private
+        self.unreadable_sensitive = unreadable_sensitive
+        self.duplicate_private = duplicate_private
+        self.duplicate_public = duplicate_public
 
 
 class _FakeSession:
@@ -389,8 +404,25 @@ class _FakeSession:
             # CKA_SENSITIVE=False: the sensitive half of the read-back must
             # catch it even when the extractable axis looks correct.
             priv[_FakeAttribute.SENSITIVE] = False
+        if self._store.unreadable_sensitive:
+            # F4: the private half exists but will not describe CKA_SENSITIVE
+            # at all; the read-back raises PKCS11Error instead of values.
+            priv.pop(_FakeAttribute.SENSITIVE, None)
         self._store.objects.append(_FakeObject(pub, self._store))
+        if self._store.duplicate_public:
+            # F5: the token created a second public object under the same
+            # label; the private read-back still succeeds, but destroy_key
+            # must refuse the ambiguous pair.
+            self._store.objects.append(_FakeObject(dict(pub), self._store))
+        if self._store.hide_private:
+            # F4: the token lost the private half; only the public object
+            # remains under the label.
+            return
         self._store.objects.append(_FakeObject(priv, self._store))
+        if self._store.duplicate_private:
+            # F4: the token created a second private object under the same
+            # label, making the label ambiguous for lookups.
+            self._store.objects.append(_FakeObject(dict(priv), self._store))
 
     def close(self):
         self.closed = True
@@ -474,6 +506,64 @@ def test_destroy_raises_when_key_objects_remain_after_success():
     with pytest.raises(HsmError):
         hsm.destroy_key("linger")
     assert pub.destroy_calls == 1  # public half was destroyed, private lingered
+
+
+def test_generate_key_destroys_unverified_key_when_custody_attributes_unreadable():
+    """F4: a token that cannot describe the generated key's custody
+    attributes (the CKA_SENSITIVE read raises) must not leave the
+    unverified key behind: generate_key destroys the key it cannot verify."""
+    store = _FakeStore(unreadable_sensitive=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError, match="could not verify the custody attributes"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "unreadable-custody"))
+    # both halves were destroyed: nothing unverified remains on the token
+    assert store.objects == []
+
+
+def test_generate_key_wraps_key_not_found_and_preserves_half_pair_refusal():
+    """F4: when the private half is gone (lookup raises KeyNotFound), the
+    failure must be wrapped as a verification error and a destroy attempted;
+    destroy_key's F1 half-pair refusal must still win, so the visible public
+    object is NOT destroyed."""
+    store = _FakeStore(hide_private=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError, match="could not verify the custody attributes"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "hidden-private"))
+    assert len(store.objects) == 1  # the public object remains, undestroyed
+    assert store.objects[0].destroy_calls == 0
+
+
+def test_generate_key_wraps_ambiguous_label_and_refuses_destroy():
+    """F4: when the token creates two private objects under one label, the
+    ambiguity raises during verification; generate_key must wrap it and
+    attempt destruction, but destroy_key's ambiguity refusal wins and no
+    object is destroyed."""
+    store = _FakeStore(duplicate_private=True)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError, match="could not verify the custody attributes"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "duplicate-priv"))
+    assert len(store.objects) == 3  # pub + 2 priv, none destroyed
+    assert all(obj.destroy_calls == 0 for obj in store.objects)
+
+
+def test_generate_key_honestly_reports_when_template_violating_key_cannot_be_destroyed():
+    """F5: when the token violates the custody template AND destroy_key
+    refuses the destruction (ambiguous pair), the raised message must
+    state that the unverified key remains on the token - it must never
+    claim a destruction that did not happen."""
+    store = _FakeStore(duplicate_public=True)
+    store.ignore_templates = True
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError,
+                       match="could not be destroyed and remains on the token"):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "undestroyable"))
+    # the unverified key is still on the token: destroy was refused
+    assert len(store.objects) == 3  # pub + dup pub + priv
+    assert all(obj.destroy_calls == 0 for obj in store.objects)
 
 
 def test_constructor_reuses_only_typed_already_logged_in():
