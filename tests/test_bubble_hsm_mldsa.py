@@ -147,13 +147,16 @@ class _FakeStore:
     def __init__(self, objects=(), login_error=None, hide_private=False,
                  unreadable_sensitive=False, duplicate_private=False,
                  duplicate_public=False, wrong_parameter_set=False,
-                 parameter_set=None):
+                 parameter_set=None, hide_public=False,
+                 bad_public_key_length=False):
         self.objects = list(objects)
         self.login_error = login_error
         self.hide_private = hide_private
         self.unreadable_sensitive = unreadable_sensitive
         self.duplicate_private = duplicate_private
         self.duplicate_public = duplicate_public
+        self.hide_public = hide_public
+        self.bad_public_key_length = bad_public_key_length
         self.wrong_parameter_set = wrong_parameter_set
         self.parameter_set = (
             CKP_ML_DSA_65 if parameter_set is None else parameter_set)
@@ -196,6 +199,8 @@ class _FakeSession:
         private[_FakeAttribute.KEY_TYPE] = CKK_ML_DSA
         public[_FakeAttribute.VALUE] = (
             private_key.public_key().public_bytes_raw())
+        if self._store.bad_public_key_length:
+            public[_FakeAttribute.VALUE] = public[_FakeAttribute.VALUE][:-1]
         parameter_set = self._store.parameter_set
         if self._store.wrong_parameter_set:
             parameter_set = CKP_ML_DSA_87
@@ -210,9 +215,10 @@ class _FakeSession:
             private[_FakeAttribute.SENSITIVE] = False
         if self._store.unreadable_sensitive:
             private.pop(_FakeAttribute.SENSITIVE, None)
-        self._store.objects.append(_FakeObject(public, self._store))
-        if self._store.duplicate_public:
-            self._store.objects.append(_FakeObject(dict(public), self._store))
+        if not self._store.hide_public:
+            self._store.objects.append(_FakeObject(public, self._store))
+            if self._store.duplicate_public:
+                self._store.objects.append(_FakeObject(dict(public), self._store))
         if self._store.hide_private:
             return
         self._store.objects.append(
@@ -564,9 +570,35 @@ def test_generate_key_destroys_unverified_key_when_custody_attributes_unreadable
     store = _FakeStore(unreadable_sensitive=True)
     hsm, _store = _make_hsm(store)
     with pytest.raises(HsmError,
-                       match="could not verify the custody attributes"):
+                       match="could not verify the custody attributes") as excinfo:
         hsm.generate_key(KeySpec(ML_DSA_65, "unreadable-custody"))
+    message = str(excinfo.value)
+    assert "the unverified key was destroyed rather than kept" in message
+    assert "remains on the token" not in message
     assert store.objects == []
+
+
+def test_generate_key_reports_destroyed_when_public_key_cannot_be_described():
+    store = _FakeStore(bad_public_key_length=True)
+    hsm, _store = _make_hsm(store)
+    with pytest.raises(HsmError,
+                       match="could not be described after creation") as excinfo:
+        hsm.generate_key(KeySpec(ML_DSA_65, "undescribable"))
+    message = str(excinfo.value)
+    assert "the unverified key was destroyed rather than kept" in message
+    assert "remains on the token" not in message
+    assert store.objects == []
+
+
+def test_generate_key_reports_undestroyed_half_pair_when_public_key_is_hidden():
+    store = _FakeStore(hide_public=True)
+    hsm, _store = _make_hsm(store)
+    with pytest.raises(HsmError,
+                       match="could not be described after creation") as excinfo:
+        hsm.generate_key(KeySpec(ML_DSA_65, "half-pair"))
+    message = str(excinfo.value)
+    assert "could not be destroyed and remains on the token" in message
+    assert len(store.objects) == 1
 
 
 def test_generate_key_wraps_key_not_found_and_preserves_half_pair_refusal():

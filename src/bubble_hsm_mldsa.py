@@ -510,12 +510,20 @@ class MlDsa65Pkcs11Hsm(HsmProvider):
 
         try:
             return self.public_key(label)
-        except Exception:
+        except Exception as exc:
+            destroyed = False
             try:
                 self.destroy_key(label)
+                destroyed = True
             except Exception:
                 pass
-            raise
+            outcome = ("the unverified key was destroyed rather than kept"
+                       if destroyed else
+                       "the unverified key could not be destroyed and "
+                       "remains on the token")
+            raise HsmError(
+                f"generated key {label!r} could not be described after "
+                f"creation: {type(exc).__name__}: {exc}; {outcome}") from exc
 
     def _verify_custody_attributes(self, label: str) -> None:
         """Read the generated key back; refuse a token that ignored the
@@ -535,7 +543,8 @@ class MlDsa65Pkcs11Hsm(HsmProvider):
                 self.destroy_key(label)
             except Exception:
                 destroyed = False
-            suffix = ("" if destroyed else
+            suffix = ("; the unverified key was destroyed rather than kept"
+                      if destroyed else
                       "; the unverified key could not be destroyed and "
                       "remains on the token")
             raise HsmError(

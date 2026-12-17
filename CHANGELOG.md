@@ -13,27 +13,35 @@ All notable changes to this project are recorded here. The format follows
   `HsmUnavailable` ("could not read PKCS#11 mechanisms: ...") as
   `_probe_capabilities`, instead of leaking a raw `PKCS11Error`; one new test
   fails against the pre-fix bytes and passes after.
+- `bubble_hsm_mldsa._verify_custody_attributes` and the `generate_key`
+  read-back path now report destruction outcomes with the same explicit
+  wording as `bubble_hsm_pkcs11.py`: the unreadable-custody path states
+  "the unverified key was destroyed rather than kept" when destruction
+  succeeded, and a `public_key` read-back failure after custody
+  verification is wrapped in `HsmError` reporting whether the unverified
+  key was destroyed or remains on the token.
 - Removed the unused `_KEY_OBJECT_CLASS_NAMES` constant from
   `bubble_hsm_pkcs11.py`.
-- The unreadable-custody destruction message now uses the same explicit
-  "the unverified key was destroyed rather than kept" wording as the
-  sibling paths; a test asserts both the wording and the absence of the
-  "remains on the token" phrase when destruction succeeded.
+- In `bubble_hsm_pkcs11.py`, the unreadable-custody destruction message now
+  uses the same explicit "the unverified key was destroyed rather than
+  kept" wording as the sibling paths; a test asserts both the wording
+  and the absence of the "remains on the token" phrase when destruction
+  succeeded.
 
 ### Added
 
 - `bubble_hsm_mldsa`: a PKCS#11 ML-DSA-65 provider for `bubble_hsm` with
   PKCS#11 v3.2 and vendor profiles (`MlDsaProfile`,
   `aws_cloudhsm_profile`), fail-closed capability probing, custody-template
-  read-back, and honest destruction outcomes. 25 unit tests.
+  read-back, and honest destruction outcomes. 27 unit tests.
 - The `hsm` extra now requires `python-pkcs11>=0.10.1`, which adds the typed
   ML-DSA members (`Mechanism.ML_DSA`, `Mechanism.ML_DSA_KEY_PAIR_GEN`,
   `KeyType.ML_DSA`, `Attribute.PARAMETER_SET`); on 0.9.4 the provider fails
   closed.
-- Two `mutation_harness.py` mutants over the PKCS#11 custody guards:
-  HSM01 (the `get_mechanisms` re-query wrap in `generate_key`) and HSM02
-  (the F6 describe-failure honesty outcome). Both are killed by their
-  named tests.
+- Two `mutation_harness.py` mutants over the `bubble_hsm_pkcs11.py`
+  custody guards: HSM01 (the `get_mechanisms` re-query wrap in
+  `generate_key`) and HSM02 (the F6 describe-failure honesty outcome).
+  Both are killed by their named tests.
 
 ## [0.6.3] - 2026-12-17
 
