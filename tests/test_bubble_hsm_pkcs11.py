@@ -32,7 +32,12 @@ from bubble_hsm import (
     KeySpec,
     UnsupportedAlgorithm,
 )
-from bubble_hsm_pkcs11 import Pkcs11Hsm, _unwrap_ec_point, ecdsa_p1363_to_der
+from bubble_hsm_pkcs11 import (
+    Pkcs11Hsm,
+    _P256_PARAMS_DER,
+    _unwrap_ec_point,
+    ecdsa_p1363_to_der,
+)
 
 PKCS11_MODULE = os.environ.get("BUBBLE_HSM_PKCS11_MODULE")
 TOKEN_LABEL = os.environ.get("BUBBLE_HSM_TOKEN_LABEL", "bubble-hsm-test")
@@ -253,3 +258,274 @@ def test_live_bad_inputs_and_closed_provider(hsm):
         hsm.capabilities()
     with pytest.raises(HsmError):
         hsm.sign("anything", b"x")
+
+
+# -- fake PKCS#11 module: unit tests for the v0.6.1 custody-integrity fixes ---
+# (independent security review of v0.6.0, findings F1-F3; each test below
+# fails against the pre-fix provider and passes against the fixed one)
+
+
+class _FakePKCS11Error(Exception):
+    pass
+
+
+class _FakeUserAlreadyLoggedIn(_FakePKCS11Error):
+    pass
+
+
+# The real python-pkcs11 exception is named UserAlreadyLoggedIn. The fake
+# must carry that exact __name__ so the pre-fix name-based matching and the
+# fixed type-based matching can be told apart by the tests below.
+_FakeUserAlreadyLoggedIn.__name__ = "UserAlreadyLoggedIn"
+
+# A *different* exception type that merely shares the name UserAlreadyLoggedIn.
+# Pre-fix string matching cannot distinguish it from the real one; the typed
+# check must refuse it rather than silently reusing an unauthenticated login.
+_ImpostorUserAlreadyLoggedIn = type("UserAlreadyLoggedIn", (Exception,), {})
+
+
+class _FakeAttribute:
+    CLASS = "CLASS"
+    LABEL = "LABEL"
+    KEY_TYPE = "***"
+    EC_PARAMS = "EC_PARAMS"
+    EC_POINT = "EC_POINT"
+    VALUE = "VALUE"
+    SENSITIVE = "SENSITIVE"
+    EXTRACTABLE = "EXTRACTABLE"
+    PRIVATE = "PRIVATE"
+    SIGN = "SIGN"
+    DERIVE = "DERIVE"
+    UNWRAP = "UNWRAP"
+    VERIFY = "VERIFY"
+
+
+class _FakeObjectClass:
+    PUBLIC_KEY = "PUBLIC_KEY"
+    PRIVATE_KEY = "PRIVATE_KEY"
+
+
+class _FakeKeyType:
+    EC = "EC"
+    EC_EDWARDS = "EC_EDWARDS"
+
+
+class _FakeMechanism:
+    ECDSA = "ECDSA"
+    EDDSA = "EDDSA"
+    EC_KEY_PAIR_GEN = "EC_KEY_PAIR_GEN"
+    EC_EDWARDS_KEY_PAIR_GEN = "EC_EDWARDS_KEY_PAIR_GEN"
+
+
+class _FakeObject:
+    def __init__(self, attrs, store, on_destroy=None):
+        self._attrs = dict(attrs)
+        self._store = store
+        self._on_destroy = on_destroy
+        self.destroy_calls = 0
+
+    def __getitem__(self, name):
+        if name == _FakeAttribute.VALUE:
+            raise _FakePKCS11Error("CKA_VALUE is not readable")
+        if name not in self._attrs:
+            raise _FakePKCS11Error(f"attribute {name!r} not present")
+        return self._attrs[name]
+
+    def destroy(self):
+        self.destroy_calls += 1
+        if self._on_destroy == "noop":
+            return  # token silently ignores the destroy request
+        self._store.objects.remove(self)
+
+    def sign(self, data, mechanism=None):
+        raise AssertionError("the fake token must never sign")
+
+
+class _FakeStore:
+    def __init__(self, objects=(), login_error=None):
+        self.objects = list(objects)
+        self.login_error = login_error
+        self.ignore_templates = False
+        self.violate_sensitive = False
+
+
+class _FakeSession:
+    def __init__(self, store):
+        self._store = store
+        self.closed = False
+
+    def get_objects(self, attrs):
+        return [obj for obj in self._store.objects
+                if all(obj._attrs.get(k) == v for k, v in attrs.items())]
+
+    def generate_keypair(self, key_type, *, store, label, mechanism,
+                         public_template=None, private_template=None):
+        pub = dict(public_template or {})
+        priv = dict(private_template or {})
+        pub[_FakeAttribute.CLASS] = _FakeObjectClass.PUBLIC_KEY
+        pub[_FakeAttribute.LABEL] = label
+        priv[_FakeAttribute.CLASS] = _FakeObjectClass.PRIVATE_KEY
+        priv[_FakeAttribute.LABEL] = label
+        if key_type == _FakeKeyType.EC:
+            pub.setdefault(_FakeAttribute.EC_PARAMS, _P256_PARAMS_DER)
+            pub.setdefault(_FakeAttribute.EC_POINT, b"\x04" + b"\x11" * 64)
+            pub[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
+                _FakeKeyType, "EC")
+            priv[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
+                _FakeKeyType, "EC")
+        elif key_type == _FakeKeyType.EC_EDWARDS:
+            pub.setdefault(_FakeAttribute.EC_POINT, b"\x22" * 32)
+            pub[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
+                _FakeKeyType, "EC_EDWARDS")
+            priv[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
+                _FakeKeyType, "EC_EDWARDS")
+        if self._store.ignore_templates:
+            # A token that ignores the generation template: the private key
+            # comes out extractable even though CKA_EXTRACTABLE=False was
+            # requested.
+            priv[_FakeAttribute.EXTRACTABLE] = True
+        if self._store.violate_sensitive:
+            # A token that honours CKA_EXTRACTABLE=False but reports
+            # CKA_SENSITIVE=False: the sensitive half of the read-back must
+            # catch it even when the extractable axis looks correct.
+            priv[_FakeAttribute.SENSITIVE] = False
+        self._store.objects.append(_FakeObject(pub, self._store))
+        self._store.objects.append(_FakeObject(priv, self._store))
+
+    def close(self):
+        self.closed = True
+
+
+class _FakeSlot:
+    def __init__(self, mechanisms):
+        self.slot_id = 638017775
+        self._mechanisms = mechanisms
+
+    def get_mechanisms(self):
+        return set(self._mechanisms)
+
+
+class _FakeToken:
+    def __init__(self, store, label="fake-token"):
+        self.label = label
+        self._store = store
+        self.slot = _FakeSlot({_FakeMechanism.ECDSA,
+                               _FakeMechanism.EC_KEY_PAIR_GEN})
+
+    def open(self, rw=True, user_pin=None):
+        if user_pin is not None:
+            if self._store.login_error is not None:
+                raise self._store.login_error
+        return _FakeSession(self._store)
+
+
+class _FakeLib:
+    def __init__(self, tokens):
+        self._tokens = tokens
+
+    def get_tokens(self):
+        return list(self._tokens)
+
+
+def _fake_module(store):
+    return type("FakePKCS11", (), {
+        "lib": staticmethod(lambda module_path: _FakeLib([_FakeToken(store)])),
+        "Attribute": _FakeAttribute,
+        "ObjectClass": _FakeObjectClass,
+        "KeyType": _FakeKeyType,
+        "Mechanism": _FakeMechanism,
+        "PKCS11Error": _FakePKCS11Error,
+        "UserAlreadyLoggedIn": _FakeUserAlreadyLoggedIn,
+        "AttributeSensitive": type(
+            "AttributeSensitive", (_FakePKCS11Error,), {}),
+    })()
+
+
+def test_destroy_refuses_incomplete_pair_when_private_half_invisible():
+    """F1: with only the public half visible to the session, destroy_key
+    must refuse instead of destroying the public object and reporting
+    success while private key material remains on the token."""
+    store = _FakeStore()
+    pub = _FakeObject(
+        {_FakeAttribute.CLASS: _FakeObjectClass.PUBLIC_KEY,
+         _FakeAttribute.LABEL: "halfpair"}, store)
+    store.objects.append(pub)
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError):
+        hsm.destroy_key("halfpair")
+    # the public object must NOT have been destroyed by a refusal
+    assert pub.destroy_calls == 0
+
+
+def test_destroy_raises_when_key_objects_remain_after_success():
+    """F1: if the token reports destroy success but objects remain under
+    the label, destroy_key must raise instead of returning success."""
+    store = _FakeStore()
+    priv = _FakeObject(
+        {_FakeAttribute.CLASS: _FakeObjectClass.PRIVATE_KEY,
+         _FakeAttribute.LABEL: "linger",
+         _FakeAttribute.SENSITIVE: True,
+         _FakeAttribute.EXTRACTABLE: False}, store, on_destroy="noop")
+    pub = _FakeObject(
+        {_FakeAttribute.CLASS: _FakeObjectClass.PUBLIC_KEY,
+         _FakeAttribute.LABEL: "linger"}, store)
+    store.objects = [priv, pub]
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError):
+        hsm.destroy_key("linger")
+    assert pub.destroy_calls == 1  # public half was destroyed, private lingered
+
+
+def test_constructor_reuses_only_typed_already_logged_in():
+    """F2: an exception that merely shares the name UserAlreadyLoggedIn but
+    is not the python-pkcs11 type must NOT trigger the login fallback."""
+    store = _FakeStore(login_error=_ImpostorUserAlreadyLoggedIn("already"))
+    with pytest.raises(HsmUnavailable):
+        Pkcs11Hsm("fake", token_label="fake-token", user_pin="1234",
+                  pkcs11_module=_fake_module(store))
+
+
+def test_constructor_reuses_typed_already_logged_in_positive_control():
+    """F2 positive control: the concrete UserAlreadyLoggedIn type still
+    takes the reuse fallback (two providers sharing one token login)."""
+    store = _FakeStore(login_error=_FakeUserAlreadyLoggedIn("already"))
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", user_pin="1234",
+                    pkcs11_module=_fake_module(store))
+    assert hsm.capabilities()  # constructed and usable
+
+
+def test_generate_key_refuses_key_the_token_made_extractable():
+    """F3: a token that ignores the template and yields an extractable
+    private key must be refused, and the unverified key destroyed."""
+    store = _FakeStore()
+    store.ignore_templates = True
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "ignored-template"))
+    # the unverified key must not be left behind
+    with pytest.raises(KeyNotFound):
+        hsm.public_key("ignored-template")
+
+
+def test_generate_key_refuses_token_that_reported_insensitive_key():
+    """F3 coverage (third-lane finding): a token that honours
+    CKA_EXTRACTABLE=False but reports CKA_SENSITIVE=False must also be
+    refused, and the unverified key destroyed."""
+    store = _FakeStore()
+    store.violate_sensitive = True
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", pkcs11_module=_fake_module(store))
+    with pytest.raises(HsmError):
+        hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "insensitive"))
+    # the unverified key must not be left behind
+    with pytest.raises(KeyNotFound):
+        hsm.public_key("insensitive")
+
+
+def test_generate_key_accepts_token_that_honoured_template_positive_control():
+    """F3 positive control: a token honouring the template generates
+    normally (regression guard for the new read-back)."""
+    store = _FakeStore()
+    hsm = Pkcs11Hsm("fake", token_label="fake-token", pkcs11_module=_fake_module(store))
+    info = hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "honoured"))
+    assert info.public_key[0] == 0x04
+    assert len(info.public_key) == 65
