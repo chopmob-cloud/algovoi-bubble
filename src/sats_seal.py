@@ -479,7 +479,7 @@ def add_stage(
         line = json.dumps(block, sort_keys=True)
         _check_append_limits(ledger_path, line, index)
 
-        with open(ledger_path, "a", encoding="utf-8") as f:
+        with open(ledger_path, "a", encoding="utf-8", newline="\n") as f:
             f.write(line + "\n")
 
     return block
@@ -620,7 +620,7 @@ def add_reproduction(
         line = json.dumps(block, sort_keys=True)
         _check_append_limits(ledger_path, line, len(blocks))
 
-        with open(ledger_path, "a", encoding="utf-8") as f:
+        with open(ledger_path, "a", encoding="utf-8", newline="\n") as f:
             f.write(line + "\n")
 
     return block

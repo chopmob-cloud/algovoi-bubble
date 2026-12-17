@@ -235,6 +235,29 @@ class LimitWiringTests(unittest.TestCase):
             sum(1 for line in open(self.ledger, encoding="utf-8") if line.strip()), len(STAGES)
         )
 
+    def test_ledger_append_uses_lf_line_endings(self):
+        art = self._stage("plan")
+        log = os.path.join(self.src, "logs", "plan.log")
+        L.add_stage(
+            self.ledger, self.priv, stage="plan", artifact_path=art, gate_cmd="g", gate_rc=0,
+            gate_log_path=log, model_id="fixture", host="fixture", residual_risk=0.0,
+        )
+        with open(self.ledger, "rb") as fh:
+            blob = fh.read()
+        self.assertNotIn(b"\r\n", blob)
+        self.assertTrue(blob.endswith(b"\n"))
+
+    def test_append_limit_counts_exact_encoded_bytes(self):
+        with open(self.ledger, "wb") as fh:
+            fh.write(b"12345\n")
+        line = '{"x":"y"}'
+        exact = len(b"12345\n") + len((line + "\n").encode("utf-8"))
+        with mock.patch.object(LIM, "MAX_LEDGER_BYTES", exact):
+            L._check_append_limits(self.ledger, line, 1)
+        with mock.patch.object(LIM, "MAX_LEDGER_BYTES", exact - 1):
+            with self.assertRaises(L.SealError):
+                L._check_append_limits(self.ledger, line, 1)
+
     # ---- hostile stored paths -----------------------------------------------------------
     def _valid_block_with_path(self, stored_path: str) -> dict:
         if os.path.exists(self.ledger):
