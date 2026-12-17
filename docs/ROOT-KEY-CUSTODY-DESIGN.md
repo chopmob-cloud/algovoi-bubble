@@ -7,23 +7,23 @@ The sandbox reference model now ships: `src/root_custody.py` implements
 `propose_rotation`/`approve_rotation` and `tests/test_root_custody.py` covers it
 (root-custody mutation battery 6/6, `tools/root_custody_mutation_check.py`).
 Part A's crypto-agility wiring also ships in `src/bubble_pki.py` with the F22
-shredded-suite guard. Live custody, HSM-backed key handling and the private
-Shamir threshold split remain private and unshipped; no live key material or
-live wiring is included.
+shredded-suite guard. The operational core also ships in `src/` as of v0.5.0.
+X448, the Shamir threshold split, HSM-backed key handling and live custody
+remain unshipped; no live key material or live wiring is included.
 
 ## 0. Correcting the brief's "Shamir" framing — now with full context
 
 Verified in this tree: no Shamir secret-sharing code exists in `src/`
 (`grep -rnE "X448|Shamir" src` returns no hits). The README now names only the
 primitives the shipped source implements and states that X448 and the Shamir
-threshold split belong to the private estate and are not shipped in this
-edition; `docs/VIDEO-TRANSCRIPT.md:86` is a verbatim product-demo transcript
-describing that private core.
+threshold split are not shipped in this edition; `docs/VIDEO-TRANSCRIPT.md:86`
+is a verbatim product-demo transcript describing the wider unshipped custody
+design.
 
-So the brief's "existing Shamir scheme" is real, but it lives in the
-**private, unshipped custody module**, not in this public repository. The
-design below stands on what is present in `src/` today — it does not assume,
-import, or depend on that private module. This is why it is built entirely on
+So the brief's "existing Shamir scheme" is real, but it lives in an
+**unshipped custody module**, not in this repository. The design below stands
+on what is present in `src/` today — it does not assume, import, or depend on
+that unshipped module. This is why it is built entirely on
 `composite_authority.py` and `shred_intent.py`, both of which ARE in this
 repo and already mutation-proven.
 
@@ -156,10 +156,9 @@ grep for one outside `sign_binding` in `root_custody.py` returns nothing.
 - **Hardware/HSM custody of the lineage keys themselves.** Out of scope per
   the sandbox-reference-model boundary (Stage 4 HOLD), same as everywhere
   else in this repo.
-- **The private Shamir-based custody module** named in the README as
-  private-estate and in the demo transcript. This design does not assume its
-  existence, its API, or its availability, and does not attempt to reconcile
-  with it.
+- **The unshipped Shamir-based custody module** named in the README and in the
+  demo transcript. This design does not assume its existence, its API, or its
+  availability, and does not attempt to reconcile with it.
 
 ## 3. Implementation status
 
@@ -167,6 +166,6 @@ This note scoped item 10 as design-only when first written. The sandbox
 implementation followed: `src/root_custody.py` and `tests/test_root_custody.py`
 ship (root-custody mutation battery 6/6), and the crypto-agility wiring ships
 in `src/bubble_pki.py` with the F22 shredded-suite guard
-(`tests/test_crypto_agility.py`). Live custody, HSM-backed key handling and the
-private Shamir threshold split remain private and unshipped; no live key
-material or live wiring is included.
+(`tests/test_crypto_agility.py`). X448, the Shamir threshold split and
+HSM-backed live custody remain unshipped; no live key material or live wiring
+is included.

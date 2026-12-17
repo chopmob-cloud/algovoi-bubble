@@ -1,0 +1,169 @@
+# AlgoVoi Bubble v0.6.3 clean-room gate record
+
+Date: 2026-12-17 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/v063-mechanisms-wrap (base 612e652 = v0.6.2)
+Purpose: close the last v0.6.2 review nit (the get_mechanisms re-query in
+generate_key) and the F6 finding raised by the Claude review lane on the
+first v0.6.3 candidate (the generated-key describe-failure path now
+reports honestly whether the key was destroyed or remains on the token),
+plus two test-hygiene corrections from the Mistral lane.
+
+## Gated bytes
+
+Staged index tree (git write-tree): 9c6184b7d0af5ee3632cac45edda65c4ebb952e6
+
+Per-file sha256 (verified inside the gate container, stage 0):
+  src/bubble_hsm_pkcs11.py          ad35de3b92a05a33957ef205dbd03768e59ebfc7c880855d507ebb1ce3f496ce
+  src/bubble_pki.py                 708ed49e19c610473ce79862c20aa63dfa7b83f936f424366cc9cc3f6b14a042
+  src/bubble_version.py             9c7912981b94e42d77352f3bd3775d3ddf5d981ebd868b51116d14363a7ab602
+                                    (__version__ = "0.6.3")
+  tests/test_bubble_hsm_pkcs11.py   168491df2a61b0158d9966bb70f7095c54736dc4806be3bb16ec6f09997650f6
+  tests/test_hsm_signing_integration.py
+                                    586f35636b1545e3c2797d45c23fb1a8f710a9a8982a4968007c28a72cc2e48f
+  CHANGELOG.md                      6fb7a48d9430c9af0805f6e42e63a38627a7f412c6be230ee793a06d2d76a6d6
+
+Pre-fix control (mutant) provider: git show 612e652:src/bubble_hsm_pkcs11.py
+  sha256 d340ec162aa4cc2de845795d4ead8218c029181163d4a9380637a7fc0a406fb5
+
+## Environment
+
+VM2, Docker image python:3.12-slim, container bubble-v063-clean,
+/work = /root/bubble-v063 (tar of the staged tree). pytest 9.2.0,
+cryptography 51.0.1, cbor2 6.3.0, build 1.6.1.
+
+## Gate stages (all rc=0 unless stated)
+
+0. Tree identity: shas above matched the staged tree.
+1. RED proof: with the pre-fix provider swapped in, the selected tests
+   report 3 failed / 1 passed / 21 deselected — the new tests
+   test_generate_key_wraps_mechanism_probe_failure,
+   test_generate_key_destroys_key_it_cannot_describe and
+   test_generate_key_honestly_reports_key_it_cannot_describe_and_cannot_destroy
+   fail against the pre-fix bytes, and the F3 positive control
+   (honoured_template) still passes. Restored provider verified
+   byte-identical (sha256 ad35de3b...).
+2. compileall: rc=0.
+3. pytest: rc=0 — 1211 passed, 11 skipped, 131 subtests passed in 21.12s.
+4. unittest: rc=0 — Ran 1122 tests in 18.901s, OK (skipped=4).
+5. demo: rc=0, 174/174.
+6. conformance: rc=0, vectors 86/86 matched, overall PASS.
+7. KAT: rc=0, 7 lanes; mldsa_sigver_pure 15/15, mlkem_keygen_ek 25/25,
+   mlkem_encapdecap 0/55 unreachable (liboqs absent in image) [PASS].
+8. mutation_harness: rc=0 — mutants=43 killed=42 survived=0 unproven=1
+   errors=0 score=97.7%; the single unproven mutant is
+   FALCON01-verify-fail-open (backend absent, same as v0.6.1/v0.6.2
+   baseline); SUITE01-keyless-seed-ignored KILLED.
+9. private-core: mutants=81 killed=81 survived=0 unproven=0.
+10-17. Batteries, all rc=0 and identical to the v0.6.2 baseline:
+   pki 39/39, crl 6/6, crl_fetch 7/7, root_custody 6/6,
+   authority 14/14, kem_binding 18/18 (100.0%), merge_gate 47/47,
+   red_team checks=46 sound=46 bypass=0 error=0 fail=0.
+18. sidechannel fault: rc=0, fault gate PASS; FAULT_SUMMARY:
+   certificate=refused:100/implicit:0/allowed:0/unexpected:0
+   crl=refused:60/implicit:0/allowed:0/unexpected:0
+   authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+   kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0.
+19. Generated docs: unchanged (gen_catalogue rc=0, gen_table rc=0).
+20. Wheel build: rc=0 — dist/algovoi_bubble-0.6.3-py3-none-any.whl,
+   176,344 bytes, 39 py files,
+   sha256 9060a958fdc3aa22cd92ad35aa33581fdf320335f35337a53589507f930ba1c1.
+   Reproducibility note: consecutive builds from the same tree differ
+   only in zip-entry timestamps, so the wheel sha is build-time
+   dependent; the sha above is the wheel this gate built and tested.
+21. Wheel install: rc=0; import rc=0 (installed version 0.6.3); demo
+   rc=0, 174/174.
+22. Wheel sha + file count: 9060a958..., py_files: 39.
+
+## Stage-21 anomaly: root cause and gate-script fix
+
+The first gate run of the v0.6.3 candidate reported "wheel install rc=0"
+followed by "wheel import rc=1" (ModuleNotFoundError: No module named
+'bubble_hsm') and "wheel demo rc=1". Root cause, reproduced in a fresh
+container: stage 20's `python -m build --wheel` leaves
+`src/algovoi_bubble.egg-info` in the tree, and the gate script exports
+PYTHONPATH=src for the whole script, so in stage 21 pip found the
+egg-info metadata on sys.path, concluded "algovoi-bubble is already
+installed with the same version as the provided wheel", exited 0 and
+installed nothing. Fix: stage 21 now runs the install with PYTHONPATH
+unset (`env -u PYTHONPATH $PY -m pip install --quiet dist/*.whl`). The
+full gate was then re-run in the same container on the same staged
+bytes: GATE_EXIT=0, wheel install rc=0, import rc=0, demo rc=0, 174/174.
+This also accounts for the stage-21 rc=1 seen on the first run of the
+v0.6.1 and v0.6.2 gates; the v0.6.2 evidence note describing it as a
+"transient container state" is corrected here (the re-run passed because
+the package had been installed into site-packages during triage).
+
+## Wheel proof (fresh containers)
+
+- wheel-v063-check: build rc=0, install rc=0 (pip: "Successfully
+  installed algovoi-bubble-0.6.3"), pip show -> 0.6.3, import from /tmp
+  with PYTHONPATH unset: IMPORT OK 0.6.3 (IMPORT_RC=0).
+- wheel-v063-check2: the exact stage-20/21 sequence reproduced the
+  failure (install rc=0 skipped via egg-info, import rc=1); with
+  PYTHONPATH unset the same install succeeds (pip show -> 0.6.3,
+  import OK 0.6.3).
+
+## Independent review lanes
+
+### Round 1 — first v0.6.3 candidate (tree 544a5c7a..., provider 65c74641...)
+
+Packet inputs: provider, bubble_hsm.py (97c69167...), test_bubble_hsm.py
+(bb03a0a5...), test_bubble_hsm_pkcs11.py (ffa47d15...),
+test_hsm_signing_integration.py (3b410a46...). Mutant packet carried the
+pre-fix provider (d340ec16...).
+
+- Claude Code (claude.exe, --model sonnet --effort medium):
+  mutant -> block (named the raw get_mechanisms re-query);
+  real -> BLOCK: findings [1] — "in generate_key, the final `except
+  Exception: try: self.destroy_key(label) except Exception: pass; raise`
+  path (after `return self.public_key(label)`) re-raises the original
+  exception without ever stating whether the destroy attempt actually
+  succeeded or was refused" (F6).
+- Mistral (validate_with_mistral.py, default model, no --cache):
+  mutant -> block (named the raw get_mechanisms re-query at line 382,
+  plus two test-hygiene items: a stale line-number docstring in
+  test_bubble_hsm_pkcs11.py and a comment naming ML-DSA-65 where the
+  assertion checks ED25519 in test_hsm_signing_integration.py);
+  real -> clean, findings [], one docstring nuance (no code change).
+
+The F6 finding was fixed with a RED-first test pair (2 failed against
+the pre-fix bytes, 18 passed after) and the two test-hygiene items were
+corrected; the docstring qualifier was added.
+
+### Round 2 — final bytes (tree 9c6184b7..., provider ad35de3b...)
+
+Packet inputs: provider, bubble_hsm.py (97c69167...), test_bubble_hsm.py
+(bb03a0a5...), test_bubble_hsm_pkcs11.py (168491df...),
+test_hsm_signing_integration.py (586f3563...). Mutant packet carried the
+pre-fix provider (d340ec16...).
+
+- Claude Code (claude.exe, --model sonnet --effort medium):
+  mutant -> block (named the raw get_mechanisms re-query);
+  real -> clean, findings [].
+- Mistral (validate_with_mistral.py, default model, no --cache):
+  mutant -> block (named the raw get_mechanisms re-query at line 382 and
+  the describe-failure handler at line 450);
+  real -> clean, findings []; two non-blocking nits recorded for a later
+  release (`_KEY_OBJECT_CLASS_NAMES` is dead code; the unreadable-custody
+  destruction-succeeded message omits the explicit "was destroyed" phrase
+  used by the sibling paths — silent, not dishonest).
+Both calibrations held and both required lanes cleared the final bytes.
+
+## gitleaks
+
+Tree scan: rc=0, no leaks found (12.74 MB scanned).
+Planted control (GitHub PAT format): rc=1, github-pat rule fired
+(control calibrated in the same session, then removed).
+
+## Local suite (host, Python 3.12)
+
+pytest tests/ -q: 1137 passed, 60 skipped, 131 subtests passed in
+201.94s, exit 0. (An earlier run overlapped host activity and reported
+one failure in
+tests/test_shred_intent.py::SideEffectControls::test_refusals_write_nothing_and_touch_no_inputs
+— a snapshot comparison of the shared host temp directory; the class
+passes in isolation, 1 passed in 1.14s.)
+Local mutation harness: 43/43 100.0% (43 killed; in the gate container
+the same harness reports 42 killed + 1 unproven because liboqs is
+absent).

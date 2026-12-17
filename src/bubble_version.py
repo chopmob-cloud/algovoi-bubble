@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
 """Single source of the distribution version."""
 
-__version__ = "0.4.1"
+__version__ = "0.6.3"

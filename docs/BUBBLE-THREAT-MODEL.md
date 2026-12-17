@@ -1,6 +1,7 @@
 # Bubble Threat Model
 
-Public edition annex. This document states the adversary model, what is
+Public edition annex for the v0.5.0 reference implementation (including the
+shipped operational core). This document states the adversary model, what is
 explicitly out of scope, and the attack-to-guard map. Every guard names the
 test or mutation that fails when the guard is removed. Nothing here is a
 claim of unconditional security; each row is a refusal proven to fail closed.
@@ -143,7 +144,9 @@ Explicitly not covered, and not claimed:
   because liboqs is absent. On a liboqs host (2026-12-15, liboqs 0.18.0-dev +
   oqs-python 0.17.0) it is killed: 42/42 mutants, score 100.0%
   (`evidence/cleanroom-liboqs-20261215.txt`); the other 41 single-point
-  mutants are killed in the pinned clean room.
+  mutants are killed in the pinned clean room. The harness now carries 43
+  mutants (MW02, the constructor bypass, was added on 2026-12-16 and is killed
+  in the clean room: 42 killed + 1 unproven).
 
 ## 5. Empirical validation
 
@@ -155,16 +158,21 @@ The guards above are not asserted; they are exercised:
   (`evidence/cleanroom-public-20261215.txt`); PKI red-team battery 46/46 sound
   (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
-- 42 single-point mutants across 15 modules, each killed by a named test:
-  42/42 on a liboqs host, 41 killed + 1 unproven in the clean room and CI
+- 43 single-point mutants across 15 modules, each killed by a named test:
+  42 killed + 1 unproven in the clean room and CI
   (FALCON01 needs liboqs; its covering test early-returns on the refusal
   path, so it is classified unproven, never a pass; killed on the liboqs host,
-  `evidence/cleanroom-liboqs-20261215.txt`). The PKI layer adds
+  `evidence/cleanroom-liboqs-20261215.txt`; the new MW02 constructor mutant is
+  killed in the clean room). The PKI layer adds
   39 mutants (39/39 killed) via `tools/pki_mutation_check.py`; the
   merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 7 (7/7),
   root custody 6 (6/6), composite authority 14 (14/14), KEM binding 18 (18/18).
-- Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families; suite
-  771 passed, 54 subtests in the 2026-12-15 audit-remediation clean room.
+- Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families. The
+  v0.5.0 release clean room reports 1178 passed, 4 skipped, 131 subtests
+  passed, plus private-core mutation 81/81
+  (`evidence/cleanroom-v0.5.0-20261217.txt`). Historical gates: 773 passed,
+  54 subtests (2026-12-16 migration window) and 771 passed, 54 subtests
+  (2026-12-15 audit remediation).
 - Merge-authority hardening (2026-12-14, after the seventh independent review):
   the authority challenge binds every alive era's content digest and the
   destination path, is re-derived after `authorize()` and must match, and
@@ -175,6 +183,9 @@ The guards above are not asserted; they are exercised:
   90 passed; `tools/merge_gate_mutation_check.py` 47/47 caught (MG1–MG47),
   restore byte-identical and green.
 
-The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. The
-sealing, envelope, custody, rotation, and pack modules are private and their
-threat model is not published here.
+The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. As of
+v0.5.0 the operational core (sealing, custody, ledger/key anchoring, epoch
+storage, lifecycle, signing, pack verification, canonicalisation, domain
+separation, limits and gate logging) ships and is covered by the tests and
+mutation battery above. X448, the Shamir threshold split, HSM-backed live
+custody and live wiring remain unshipped or HOLD.

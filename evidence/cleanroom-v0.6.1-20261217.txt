@@ -1,0 +1,104 @@
+# AlgoVoi Bubble v0.6.1 clean-room gate record
+
+Date: 2026-12-17 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/hsm-review-findings (base 1d95f43 = v0.6.0)
+Purpose: ship the three HSM custody hardening fixes (F1 destroy_key,
+F2 typed login-error match, F3 post-generation read-back) plus one
+additional test-coverage fix found by the DeepSeek lane, on gated bytes.
+
+## Gated bytes
+
+Staged index tree (git write-tree): 7bcf54a678bc7608d00b88462a446bf7d4f151a4
+
+Per-file sha256 (verified inside the gate container, stage 0):
+  src/bubble_hsm_pkcs11.py      a15214bc5cabc51159b374d8121d9a58543c2a1ae897eaecac206b27801f2afa
+  src/bubble_pki.py             708ed49e19c610473ce79862c20aa63dfa7b83f936f424366cc9cc3f6b14a042
+  src/bubble_version.py         fd2ac8c864444606f22b4f5364d5b639aa7db56e914491f79310019349282a0e
+                                 (__version__ = "0.6.1")
+  tests/test_bubble_hsm_pkcs11.py 7098974892bbca5e1e60fe9ee2ccb09bf0baeb5f28cea0c8be90b1aa340560f8
+
+Pre-fix control (mutant) provider: git show 1d95f43:src/bubble_hsm_pkcs11.py
+  sha256 8daedc36bcc587e536c5b4f1e5a4ff8711e747cca1bc59dc5d32849330195613
+
+## Environment
+
+VM2, Docker image python:3.12-slim, container bubble-v061-clean
+(id 44e4af2efd07b28184ce51eb81fcae6d6c38244a8e45d9446096bed5206ab26a),
+/work = /root/bubble-v061 (tar of the staged tree). Python 3.12.16,
+pytest 9.2.0, cryptography 51.0.1, cbor2 6.3.0. No network at gate time
+beyond pip installs of the pinned test deps.
+
+## Gate stages (all rc=0 unless stated)
+
+0. Tree identity: shas above matched the staged tree.
+1. RED proof: with the pre-fix provider swapped in, the seven new
+   custody tests select 5 failed / 2 passed / 11 deselected (the two
+   passes are the positive controls). Restored provider verified
+   byte-identical (sha256 a15214bc...).
+2. compileall: rc=0.
+3. pytest: rc=0 — 1204 passed, 11 skipped, 131 subtests passed in
+   21.64s (the +1 vs the v0.6.0 baseline 1197/1203 is the new
+   sensitive-axis refusal test plus its positive control).
+4. unittest: PYTHONPATH=src python -m unittest discover -s tests — rc=0.
+5. demo: rc=0, 174/174.
+6. conformance: rc=0, vectors 86/86 matched, overall PASS.
+7. KAT: rc=0, 7 lanes; mldsa_sigver_pure 15/15, mlkem_keygen_ek 25/25,
+   mlkem_encapdecap 0/55 unreachable (liboqs absent in image) [PASS].
+8. mutation_harness: rc=0 — mutants=43 killed=42 survived=0
+   unproven=1 errors=0 score=97.7%; the single unproven mutant is
+   FALCON01-verify-fail-open (backend absent, same as v0.6.0 baseline);
+   SUITE01-keyless-seed-ignored KILLED.
+9. private-core: 81/81. kem-binding: 18/18, score 100.0%.
+10-17. Batteries, all rc=0 and matching the v0.6.0 baseline:
+   pki 39/39, crl 6/6, crl_fetch 7/7, root_custody 6/6,
+   authority 14/14, merge_gate 47/47, red_team checks=46 sound=46
+   bypass=0 error=0 fail=0.
+18. sidechannel fault: rc=0, fault gate PASS; FAULT_SUMMARY:
+   certificate=refused:100/implicit:0/allowed:0/unexpected:0
+   crl=refused:60/implicit:0/allowed:0/unexpected:0
+   authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+   kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0.
+19. Generated docs: unchanged (gen_catalogue rc=0, gen_table rc=0).
+20. Wheel build: rc=0 — dist/algovoi_bubble-0.6.1-py3-none-any.whl,
+   175,947 bytes, 39 py files,
+   sha256 9d6446a442e7f071a3429eb951b8d7e7d077183afb5edf77c770a7349c07f2a5.
+   Reproducibility note: consecutive builds from the same tree differ
+   only in six zip-entry timestamps (verified with diff -r on the
+   extracted wheels: CONTENT_IDENTICAL, 45 entries each), so the wheel
+   sha is build-time dependent; the sha above is the wheel this gate
+   installed and tested.
+21. Wheel install: rc=0; import from installed package: rc=0,
+   version 0.6.1; installed-wheel demo: rc=0, 174/174.
+22. gitleaks 8.24.3: detect --no-git on the tree — rc=0, no leaks
+   found (12.69 MB scanned). Planted-control scan earlier in the same
+   session: rc=1, 2 matches (control fires).
+
+## Independent review lanes (final bytes)
+
+Packet inputs: the four files above plus bubble_hsm.py (97c69167...),
+test_bubble_hsm.py (bb03a0a5...), test_hsm_signing_integration.py
+(3b410a46...). Mutant packet carries the pre-fix provider
+(8daedc36...) so each lane must block it.
+
+- Claude Code (claude.exe, --model sonnet --effort medium):
+  mutant -> block (named the destroy_key incomplete-pair gap);
+  real -> clean, findings [].
+- Mistral (validate_with_mistral.py, default model, no --cache):
+  mutant -> block (named the destroy_key gap, line 468);
+  real -> clean, findings [].
+- DeepSeek (deepseek-v4.1-flash via opencode-go):
+  mutant -> block (named all three defects);
+  real -> clean, findings [];
+  follow-up test-coverage question on the final test bytes ->
+  clean, findings [] (confirmed removing the F3 read-back guard would
+  make both F3 refusal tests fail).
+
+All three lanes blocked the planted pre-fix control and cleared the
+fixed bytes: calibration held on every lane.
+
+## Local suite (host, Python 3.12)
+
+pytest tests/ -q: 1130 passed, 60 skipped, 131 subtests passed in
+176.60s, exit 0. RED/GREEN proven locally for the seventh test:
+1 failed against the pre-fix provider, 1 passed against the fix.

@@ -46,10 +46,12 @@ list, not a pass.
 
 ## Mutation coverage
 
-42 single-point mutants across 15 modules, each a unique anchor killed by a
-named test. On a liboqs host all 42 are killed; in the clean room and CI the
-Falcon mutant is UNPROVEN (liboqs absent, its covering test early-returns on
-the refusal path), never counted as killed or as a pass.
+43 single-point mutants across 15 modules, each a unique anchor killed by a
+named test. In the clean room and CI the Falcon mutant is UNPROVEN (liboqs
+absent, its covering test early-returns on the refusal path), never counted as
+killed or as a pass; the MW02 constructor mutant is killed. The operational
+core adds 81 mutants in `tools/private_core_mutation_check.py`, 81/81 killed in
+the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`).
 
 `mutation_harness.py` reports three mutually exclusive verdicts: KILLED,
 SURVIVED, UNPROVEN. The harness mutates in place and restores byte-identically.

@@ -4,17 +4,22 @@ Every line here is a claim the project is allowed to make, the test that would f
 being true, and what the claim does **not** cover. If a claim has no test, it does not belong in a
 sales conversation, a README or a handover.
 
-> **Reading this register.** This is the register of the full estate. The tests named below live
-> in the private estate and are not shipped in this repository, so a row here is a claim the
-> private suite enforces, not a test you can run from here. Rows C20, C21 and C24 carry historical
-> measurements from that estate, recorded with their dates, and are not re-proved by the evidence
-> files shipped here. What this repository re-proves is its own 771-test suite and the recorded
-> outputs in `evidence/`, and those are the figures the README quotes.
+> **Reading this register.** This is the register inherited from the full estate. The
+> rows C1–C24 list the test that enforces each claim where one is published. As of
+> v0.5.0 the operational core and its tests ship here, so rows naming a file present
+> in `tests/` can be run from this repository. Rows that still name unshipped
+> threshold, shard, recovery-attestation, envelope or private-tree material are
+> historical claims of the wider estate and are not re-proved here. Rows C20, C21
+> and C24 carry historical measurements from that estate, recorded with their dates,
+> and are not re-proved by the evidence files shipped here. What this repository
+> re-proves is its own v0.5.0 clean-room suite (**1178 passed, 4 skipped, 131
+> subtests passed**, `evidence/cleanroom-v0.5.0-20261217.txt`) and the recorded
+> outputs in `evidence/`.
 >
-> **Public edition.** The claim rows C1–C24 below describe the private estate, which is not
-> shipped. The modules this repository *does* ship, and the shipped test that enforces each one,
-> are mapped in the Public edition table further down: every claim about the public edition
-> resolves to a file in `tests/` you can run here.
+> **Shipped edition.** The claim rows C1–C24 below describe the wider estate; the
+> modules that ship in this repository and the shipped tests that enforce them are
+> mapped in the Shipped edition table further down. Stage 4 live wiring and HSM
+> custody remain HOLD/unshipped, as do X448 and the Shamir threshold split.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|
@@ -37,17 +42,16 @@ sales conversation, a README or a handover.
 | C17 | The recovery drill can be run in attested mode, and a successful attested drill consumes the device proofs (`challenge.json` → `.used`) | `test_recovery_attested.py` (6); drill unchanged when the arguments are omitted | a drill invoked without `rootdir` still restores from shares in the vault — nothing forces the attested path |
 | C18 | A shard envelope states its own derivation cost, v1 material still restores, and a blob cannot be downgraded to a cheap derivation | `test_envelope_v2.py` (21); `sats_kat` pins `kdf_n=65536 / kdf_legacy_n=16384 / envelope_version=2` | the 2^16 cost is one 64 MiB guess; it is bounded by the passphrase's entropy, not a substitute for it |
 | C19 | A pack or bubble can be verified against a freshness floor, and nightly packs record the epoch the custody chain vouches for | `test_envelope_v2.py` floors (bubble + pack); `test_nightly_pack.py` (6); live pack `{"epoch": 2, "verified": true}`, floor 3 refused | the epoch is only as good as the key that signed the manifest |
-| C20 | The tree on both build workers is byte-identical to the committed tree on the authoring host | 395/395 files hash-equal on both hosts, archive `2262787a…` matched on arrival, `443 tests OK` there; `docs/foreign-host-hash-pass.md` (private tree) | 52 evidence PNGs (17 MB) are excluded from the stream — they are screenshots, not code |
-| C21 | A bubble ages: yesterday's key cannot open today's blob, material copied out of its habitat does not decrypt, and the chosen life cycle (`dormancy(30,90)`) keeps an operator alive through a month of neglect and dead after a quarter | `test_bubble_life.py` (27) + `test_lifecycle_eval.py` (9) with two negative controls; matrix in `docs/bubble-lifecycle.md` (private tree); suite 479 OK when this claim was recorded, and the full suite is 1066 today | **the ratchet does not expire material already captured** — it bounds future exposure only, and the pack is still plaintext |
+| C20 | The tree on both build workers is byte-identical to the committed tree on the authoring host | 395/395 files hash-equal on both hosts, archive `2262787a…` matched on arrival, `443 tests OK` there; `docs/foreign-host-hash-pass.md` (earlier private tree) | 52 evidence PNGs (17 MB) are excluded from the stream — they are screenshots, not code |
+| C21 | A bubble ages: yesterday's key cannot open today's blob, material copied out of its habitat does not decrypt, and the chosen life cycle (`dormancy(30,90)`) keeps an operator alive through a month of neglect and dead after a quarter | `test_bubble_life.py` (27) + `test_lifecycle_eval.py` (9) with two negative controls; matrix in `docs/bubble-lifecycle.md` (earlier private tree); suite 479 OK when this claim was recorded, and the full suite was 1066 at that date | **the ratchet does not expire material already captured** — it bounds future exposure only, and the pack is still plaintext |
 | C22 | Permanence is treated as the vulnerability: the re-seal interval is a security parameter, and a bubble past its deadline is refused rather than warned — the refusal quoting the horizon and margin it was derived from | `test_cadence.py` (15) | cadence is arithmetic, not a scheduler: nothing here proves the re-seal actually ran |
 | C23 | A sealed artefact describes itself to a stranger — version, era, window, policy, habitat digest, chain anchor — parseable with no key and none of this project's code, refusing downgrade, truncation, trailing bytes and each mismatched fact by name | `test_bubble_header.py` (15) | the header is unsecret and unsigned: it states claims, it does not prove them |
-| C24 | Under a break of the key-encapsulation mathematics the loss is bounded and enumerable: an era whose only key copy was destroyed stays secret because no wrap remains to unwrap, and every era is partitioned into permanently-safe or exposed — including the false-destruction case where a pack carried its own wrapped key | `test_exposure.py` (14); historical permanence table in the private tree (365 eras: ciphertext-only 0/365, host capture 166/365, post-re-seed 1/365, destroyed 0) | says which days are lost, not how to keep them; a KEM break exposes every era whose wrapped copy still exists. **Permanence is against key recovery, not against the bulk cipher falling:** if AES-GCM itself is broken, destroyed-era ciphertext is exposed like any other ciphertext |
+| C24 | Under a break of the key-encapsulation mathematics the loss is bounded and enumerable: an era whose only key copy was destroyed stays secret because no wrap remains to unwrap, and every era is partitioned into permanently-safe or exposed — including the false-destruction case where a pack carried its own wrapped key | `test_exposure.py` (14); historical permanence table in the earlier private tree (365 eras: ciphertext-only 0/365, host capture 166/365, post-re-seed 1/365, destroyed 0) | says which days are lost, not how to keep them; a KEM break exposes every era whose wrapped copy still exists. **Permanence is against key recovery, not against the bulk cipher falling:** if AES-GCM itself is broken, destroyed-era ciphertext is exposed like any other ciphertext |
 
-## Public edition — what ships and what proves it
+## Shipped edition — what ships and what proves it
 
-Every module shipped in `src/` has a test in `tests/` that fails if the module stops doing what it
-says. These are the claims a reader of *this* repository can run and check; they do not depend on
-the private estate.
+The shipped runtime modules listed below each have a test in `tests/` that fails if the module
+stops doing what it says. These are the claims a reader of *this* repository can run and check.
 
 | shipped module | enforcing test(s) | claim it makes |
 |---|---|---|
@@ -67,6 +71,18 @@ the private estate.
 | `canary.py` | `test_canary.py` | a canary token trips the expected detector |
 | `falcon_agility.py` | `test_falcon_agility.py` | the agility lane selects and refuses suites by the conformance rules |
 | `bubble_demo.py` | `test_demo_mainnet_sweep.py`, `test_examples_four_testnets.py`, `test_sweeps.py` | the demo seals, opens and refuses across four testnets and 116 habitats, and exits non-zero if any expected refusal does not fire |
+| `bubble_life.py` | `test_bubble_life.py` | a bubble ages through its lifecycle; destroyed eras do not return and a pack cannot duplicate a wrapped key |
+| `bubble_sign.py` | `test_bubble_sign.py` | hybrid signing binds the suite, era and habitat; a tampered half fails and ambiguous keys are refused |
+| `epoch_store.py` | `test_epoch_store.py` | epoch state is stored atomically, destroyed eras stay destroyed, and malformed or escaped paths are refused |
+| `exposure.py` | `test_exposure.py` | exposure sets are complementary and complete for the stated capture model |
+| `gate_run.py` | `test_gate_run.py`, `test_empty_gate_log.py` | gate runs fail closed on empty or failed commands, bounded output and malformed logs |
+| `ledger_key.py` | `test_ledger_key.py` | ledger public-key resolution returns only the expected anchor and refuses missing or unsafe paths |
+| `pack_verify.py` | `test_pack_verify.py` | a pack's manifest and files verify without secret material and tampering is refused |
+| `sats_canon.py` | `test_canon.py` | canonical JSON is deterministic and rejects lone surrogates and non-finite values |
+| `sats_custody.py` | `test_custody.py` | private-key files are refused inside the project tree and POSIX modes have no group/world bits |
+| `sats_domain.py` | `test_domain_sep.py`, `test_domain_wiring.py` | domain separation keeps signatures and digests bound to their protocol kind |
+| `sats_limits.py` | `test_limits.py`, `test_limits_wiring.py` | path depth, segment size, block count, ledger and artefact sizes are bounded at the entry points |
+| `sats_seal.py` | `test_seal.py`, `test_repro.py`, `test_limits_wiring.py` | seal, verify, stage and reproduction writes are atomic, size-budgeted and refuse malformed manifests or belongings |
 
 `test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
 adversarial controls over the shred path, compromise-model checks, and the era-vs-key benchmark

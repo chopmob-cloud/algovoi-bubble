@@ -1,0 +1,78 @@
+Bubble v0.6.0 release clean-room gate, 2026-12-17
+Container: fresh python:3.12-slim container on VM2 (bubble-v060-clean), Python 3.12.16, cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0
+Gated tree: ce714fced774fc23de3e50774da6c0be522f1983 (staged index; commit carries this tree plus this evidence log)
+Change gated: HSM custody adapter (src/bubble_hsm.py, src/bubble_hsm_pkcs11.py) + tests + examples + docs, version 0.5.0 -> 0.6.0, pyproject hsm extra, 39 modules
+
+=== compileall ===
+compileall rc=0
+=== pytest (tests + test_sats.py) ===
+1197 passed, 11 skipped, 131 subtests passed in 21.65s
+pytest rc=0
+(delta vs v0.5.0: +19 passed = the 12 passing HSM tests; +7 skipped = the 7 SoftHSM/ed25519-dependent HSM tests)
+=== unittest ===
+Ran 1122 tests in 19.810s
+OK (skipped=4)
+=== demo (module) ===
+RESULT: 174/174 checks passed
+=== demo (documented path) ===
+RESULT: 174/174 checks passed
+=== conformance ===
+vectors: 86/86 matched
+overall: PASS
+=== KAT (liboqs absent in this container) ===
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 0/55 matched, 55 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+KAT PASS lanes: 7
+=== mutation_harness ===
+mutants=43 killed=42 survived=0 unproven=1 errors=0 score=97.7%
+UNPROVEN (covering test skipped in this toolchain; not counted as killed): FALCON01-verify-fail-open
+MW02-closed-window-constructor-bypass: KILLED
+=== private-core mutation battery ===
+mutants=81 killed=81 survived=0 unproven=0
+=== mutation batteries ===
+--- pki
+SUMMARY: 39/39 caught; missed/unapplied=[]
+--- crl
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- crl_fetch
+SUMMARY: 7/7 caught; missed/unapplied=[]
+--- root_custody
+SUMMARY: 6/6 caught; missed/unapplied=[]
+--- authority
+SUMMARY: 14/14 caught; missed/unapplied=[]
+--- kem_binding
+mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+--- merge_gate
+SUMMARY: 47/47 caught; missed/unapplied=[]
+=== PKI red-team battery ===
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+=== fault injection ===
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+=== generated documents ===
+unchanged: docs/CHAIN-COVERAGE.md
+unchanged: docs/primitive-surface-and-interoperability.md
+unchanged: docs/CHAIN-CATALOGUE.md
+=== wheel build, install, import and installed demo ===
+wheel build rc=0
+wheel install rc=0
+installed version 0.6.0; bubble_hsm and bubble_hsm_pkcs11 import OK
+wheel import rc=0
+RESULT: 174/174 checks passed (installed wheel)
+wheel demo rc=0
+wheel_file: algovoi_bubble-0.6.0-py3-none-any.whl
+wheel_size: 174862
+wheel_sha256: 260faea40b4335f2fb370cd7585635edd4247bf8da17c49ccb72acc8a3d93533
+wheel_py_files: 39
+=== secret scan ===
+gitleaks 8.24.3, working-tree scan of the gated tree with the shipped .gitleaks.toml: no leaks found
+Planted-secret control: fires (2 leak matches on a planted GitHub-token string)
+=== HSM live custody (separate run, same day) ===
+SoftHSM2 2.x in container bubble-stage4-hsm (python:3.12-slim): ECDSA P-256 keygen/sign/verify/destroy roundtrip PASS (71-byte signature)
+tests/test_bubble_hsm_pkcs11.py live lane: 10 passed, 1 deselected (SoftHSM2 lacks CKM_EDDSA/EC_EDWARDS template -> Ed25519 refused, not substituted)
+tests/test_hsm_signing_integration.py: 6 passed
+Record: reports/stage4-hsm/VALIDATION-RECORD-20261217.md (enterprise-waf b336938)

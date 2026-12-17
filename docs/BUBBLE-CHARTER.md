@@ -1,28 +1,52 @@
 # Bubble Framework Charter
 
-Version 0.2 (public edition). Status: DRAFT for owner sign-off. This document
+Version 0.2 (v0.5.0 edition). Status: DRAFT for owner sign-off. This document
 grants no capability and authorises no live change. Live wiring remains behind
 the server-enforced operator approval gate, unchanged.
 
-This public edition of the charter is scoped to what this repository actually
-ships. The private estate holds a fuller charter covering the sealing, envelope,
-custody, rotation, and pack modules; that charter is not published.
+This edition of the charter covers the reference implementation shipped in
+this repository, including the operational core (sealing, custody, ledger/key
+anchoring, epoch storage, lifecycle, signing, pack verification,
+canonicalisation, domain separation, limits and gate logging). X448, the Shamir
+threshold split, HSM-backed live custody and Stage 4 live wiring remain
+unshipped or on HOLD.
 
 ## 0. The sentence an owner would sign
 
-Bubble is the composition-and-test half of a perishable, hybrid post-quantum
-data-envelope reference framework: an HKDF-SHA256 era ratchet, habitat-bound
-AES-256-GCM sealing, ML-KEM-768 and ML-DSA-65 hybrid signing, migration-window
-negotiation, intent shredding, a SCITT statement and receipt adapter, and
-chain-bound era keys, specified here as a reproducible, conformance-tested and
-mutation-proven industry reference pattern that introduces no new hardness
-assumption and never collapses into a standard model under a new name.
+Bubble is a perishable, hybrid post-quantum data-envelope reference framework:
+an HKDF-SHA256 era ratchet, habitat-bound AES-256-GCM sealing, ML-KEM-768 and
+ML-DSA-65 hybrid signing, migration-window negotiation, intent shredding, a
+SCITT statement and receipt adapter, chain-bound era keys, and the operational
+sealing/custody/ledger/lifecycle/pack layer, specified here as a reproducible,
+conformance-tested and mutation-proven reference pattern that introduces no
+new hardness assumption and never collapses into a standard model under a new
+name.
+
+## 0.1 Origin and vocabulary
+
+Bubble is described as a biological envelope. In the owner's words: *a bubble
+is a free mass floating in the breeze — not bound by mathematics, not bound by
+the standard model, only bound to those who have the key.* An era is the unit
+of risk; the source docstrings write ERA in capitals where the era is named as
+the anchor; a habitat is a digest of the chain a key belongs to; the ratchet
+lets the envelope evolve rather than freeze into a fixed algorithm; and fusion
+requires a proven shared root, with a shared era needing both parents' keys.
+I3, I4 and I5 keep the limits: fusion never extends a lifetime, only bubbles
+with a proven shared root may fuse, and only a shared era requires both
+parents' keys.
+
+This section records the origin of the vocabulary. The invariants in §1 and
+their checks are the normative content; where analogy and invariant differ, the
+invariant text governs.
 
 This edition ships key derivation, era management, algorithm migration, intent
-shredding, sign binding, SCITT binding, chain context, and the supporting
-modules, with their test suite, golden conformance vectors, NIST CAVP KAT
-fixtures, mutation harness, and evidence logs. The sealing, envelope, custody,
-rotation, and pack modules are in the private tree and are not shipped.
+shredding, sign binding, SCITT binding, chain context, the PKI layer and the
+operational core (sealing, custody, ledger/key anchoring, epoch storage,
+lifecycle, signing, pack verification, canonicalisation, domain separation,
+limits and gate logging), with their test suite, golden conformance vectors,
+NIST CAVP KAT fixtures, mutation harness, and evidence logs. X448 and the
+Shamir threshold split are not shipped in this edition; Stage 4 live wiring
+remains owner-approval HOLD.
 
 ## 0.5 Assumptions and non-goals
 
@@ -60,16 +84,18 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 771 passed, 54 subtests (Linux clean room; 734 passed + 37 POSIX-only skips on Windows) | live run, `tests/` + `test_sats.py` |
+| test suite | 1178 passed, 4 skipped, 131 subtests passed (v0.5.0 release clean room) | `evidence/cleanroom-v0.5.0-20261217.txt` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 42 single-point mutants across 15 modules; 42/42 killed on a liboqs host, 41 killed + 1 unproven in the clean room and CI; plus 39 PKI mutants (39/39 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 6 CRL (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
+| mutation harness | 43 single-point mutants across 15 modules; 42 killed + 1 unproven in the clean room and CI; private-core mutation 81/81 killed; plus 39 PKI mutants (39/39 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 6 CRL (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |
 | cross-chain binding | 13340/13340 foreign opens refused (116 x 115 matrix) | same |
 | security validation | 2026-12-15 fresh-container gate: 725 tests + 50 subtests, six mutation batteries all caught, WAF red-team 26/26 sound; PKI red-team 46/46 sound; fault injection 0 allowed / 0 unexpected; liboqs-host FALCON01 killed (42/42) | `evidence/cleanroom-public-20261215.txt`, `evidence/pki-redteam-20261215.txt`, `evidence/pki-sidechannel-fault-20261215.txt`, `evidence/cleanroom-liboqs-20261215.txt`, `docs/SECURITY-VALIDATION.md` |
-| audit-remediation re-gate | 2026-12-15 clean-room: 771 passed + 54 subtests, conformance 86/86, demo 174/174, KAT 7 families (0 failed), mutation 41 killed + 1 unproven, batteries 39/39 PKI, 6/6 CRL, 7/7 CRL fetch, 6/6 root custody, 14/14 composite authority, 18/18 KEM binding, 47/47 merge gate, PKI red-team 46/46, fault 0 allowed / 0 unexpected | `evidence/cleanroom-remediation-20261215.txt` |
+| security validation (v0.5.0 release) | 2026-12-17 fresh-container gate: 1178 passed, 4 skipped, 131 subtests; conformance 86/86; demo 174/174 twice; KAT passed with documented unreachable cases; public mutation 43 (42 killed + 1 unproven FALCON01, liboqs absent); private-core mutation 81/81; PKI mutation 39/39; CRL 6/6; CRL fetch 7/7; root custody 6/6; composite authority 14/14; KEM binding 18/18; merge gate 47/47; PKI red-team 46/46; fault injection 0 allowed / 0 unexpected; wheel build/install/import passed | `evidence/cleanroom-v0.5.0-20261217.txt` |
+| audit-remediation re-gate (historical) | 2026-12-15 clean-room: 771 passed + 54 subtests, conformance 86/86, demo 174/174, KAT 7 families (0 failed), mutation 41 killed + 1 unproven, batteries 39/39 PKI, 6/6 CRL, 7/7 CRL fetch, 6/6 root custody, 14/14 composite authority, 18/18 KEM binding, 47/47 merge gate, PKI red-team 46/46, fault 0 allowed / 0 unexpected | `evidence/cleanroom-remediation-20261215.txt` |
+| migration-window re-gate (historical) | 2026-12-16 clean-room: 773 passed + 54 subtests, conformance 86/86, demo 174/174, KAT 7 families (0 failed), mutation 42 killed + 1 unproven, batteries 39/39 PKI, 6/6 CRL, 7/7 CRL fetch, 6/6 root custody, 14/14 composite authority, 18/18 KEM binding, 47/47 merge gate, PKI red-team 46/46, fault 0 allowed / 0 unexpected | `evidence/cleanroom-migration-window-20261216.txt` |
 
 ## 3. Boundary
 

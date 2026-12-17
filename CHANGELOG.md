@@ -4,7 +4,137 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.6.3] - 2026-12-17
+
+Patch release closing the v0.6.2 review nit and one further finding from
+the third review round.
+
+### Fixed
+
+- `generate_key` now wraps the `get_mechanisms` re-query so a transient
+  PKCS#11 token error raises the same wrapped `HsmUnavailable` ("could not
+  read PKCS#11 mechanisms: ...") as `_probe_capabilities`, instead of
+  leaking a raw `PKCS11Error`. One new test fails against the v0.6.2
+  bytes and passes after.
+- F6 (Claude review lane): when `public_key(label)` fails after the
+  custody attributes verified, `generate_key` now reports honestly whether
+  the unverified key was destroyed or remains on the token, instead of
+  re-raising without an outcome. Two new tests fail against the pre-fix
+  bytes and pass after.
+- Test hygiene (Mistral review lane): removed stale line-number references
+  from a live-test docstring and corrected a comment that named ML-DSA-65
+  where the assertion checks ED25519.
+
+## [0.6.2] - 2026-12-17
+
+Honesty release: two findings from the v0.6.1 review cycle (a DeepSeek-lane
+observation and a Claude Code review finding on the v0.6.1 bytes), each fixed
+with a test that fails against the pre-fix code and passes after.
+
+### Fixed
+
+- `_verify_custody_attributes` now catches `(pkcs11.PKCS11Error, HsmError)`
+  around the custody-attribute verification, attempts destruction of the
+  unverified key, and raises a wrapped error whose message honestly states
+  whether the key was destroyed or could not be destroyed and remains on the
+  token (finding F4). Previously a `PKCS#11Error` on the attribute reads, or
+  an `HsmError` (including `KeyNotFound`) from the object lookup, escaped
+  unwrapped and left the unverified key on the token.
+- The custody-template violation branch no longer reports a completed
+  destruction when `destroy_key` refused: the outcome text varies with
+  whether destruction succeeded ("destroyed rather than kept" vs "could not
+  be destroyed and remains on the token") (finding F5).
+
+### Notes
+
+- Non-blocking nit recorded for v0.6.3 (Mistral lane): the `get_mechanisms`
+  re-query in `generate_key` sits outside the `try`, unlike the identical call
+  in `_probe_capabilities`.
+- AI cross-validation is a strong cross-validation, not a substitute for a
+  professional audit; the external audit engagement remains open.
+
+## [0.6.1] - 2026-12-17
+
+Hardening release: three findings from an independent security review of the
+v0.6.0 bytes (two review lanes, each calibrated against a planted mutant),
+each fixed with a test that fails against the pre-fix code and passes after.
+
+### Fixed
+
+- `destroy_key` refuses an incomplete key pair (previously it could destroy
+  the visible half and report success while private key material remained on
+  the token) and re-queries the label after destruction, raising if any key
+  object remains (finding F1).
+- The `UserAlreadyLoggedIn` login fallback matches the concrete
+  `python-pkcs11` exception type instead of the class-name string, so a
+  differently sourced exception that merely shares the name no longer rides
+  an unvalidated existing login (finding F2).
+- `generate_key` reads back `CKA_SENSITIVE`/`CKA_EXTRACTABLE` after
+  generation and destroys the key if the token did not honour the custody
+  template, instead of trusting the template blindly (finding F3).
+
+### Changed
+
+- `bubble_pki` module docstring no longer claims the distribution has no
+  hardware custody; the `hsm` extra ships one. The sandbox/no-live-wiring
+  statements are scoped to the PKI module itself.
+- `bubble_hsm_pkcs11` docstring documents the post-generation read-back and
+  records why no `CKA_EC_PARAMS` is pinned for Ed25519 generation (some
+  tokens reject the template with `TemplateIncomplete`; the read path
+  already enforces the 32-byte point).
+
+## [0.6.0] - 2026-12-17
+
+### Added
+- HSM custody adapter: `bubble_hsm.py` (provider-agnostic interface, no
+  `cryptography` dependency) and `bubble_hsm_pkcs11.py` (PKCS#11 reference
+  implementation), bringing the distribution to 39 Python modules. Install with
+  `pip install algovoi-bubble[hsm]` (adds `python-pkcs11>=0.9`).
+- HSM keys are interface-compatible with `sign_binding`: they expose
+  `.sign(message)` and `.public_key()`, so they work with `bundle_for`,
+  `SignatureBundle.verify` and `BubbleCA` without any wire-format change.
+- Generated keys are non-extractable (`CKA_EXTRACTABLE=False`) and require
+  login (`CKA_PRIVATE=True`, `CKA_DERIVE=False`, `CKA_UNWRAP=False`).
+- Test coverage: `tests/test_bubble_hsm.py`, `tests/test_bubble_hsm_pkcs11.py`,
+  `tests/test_hsm_signing_integration.py`; examples
+  `examples/softhsm_roundtrip.py`, `examples/hsm_signing_integration.py`,
+  `examples/hsm_bubbleca_integration.py`.
+- `docs/HSM-CUSTODY-DESIGN.md`: the custody design note (provider contract,
+  PKCS#11 reference, algorithm support matrix, known limits).
+
+### Known limits
+- The PKCS#11 reference provider serves ECDSA P-256; ML-DSA-65 signing requires
+  a separate PQC-capable provider and is refused, never silently fallen back.
+- Ed25519 live signing depends on the token implementing `CKM_EDDSA`; SoftHSM
+  2.5.0 does not, and the provider refuses rather than substituting.
+- Stage 4 live issuance (wiring HSM keys into a running issuance service)
+  remains on owner-approval HOLD.
+
+## [0.5.0] - 2026-12-17
+
+### Added
+- The operational core now ships in `src/` with its tests: `bubble_life.py`,
+  `bubble_sign.py`, `epoch_store.py`, `exposure.py`, `gate_run.py`, `ledger_key.py`,
+  `pack_verify.py`, `sats_canon.py`, `sats_custody.py`, `sats_domain.py`,
+  `sats_limits.py` and `sats_seal.py`, bringing the distribution to 37 Python modules.
+- `tools/private_core_mutation_check.py`: 81 single-point mutants over the
+  operational core, each anchored to a named test; the VM2 clean-room gate reports
+  81 killed, 0 survived, 0 unproven.
+- Regression coverage for ledger append byte accounting, canonical era names,
+  empty pack manifests, path containment, gate logging and destruction behaviour
+  (`tests/test_limits_wiring.py`, `tests/test_pack_verify.py`,
+  `tests/test_gate_run.py`, `tests/test_epoch_store.py`, `tests/test_seal.py` and
+  the other new core test modules).
+
+### Fixed
+- `sats_seal.py`: ledger append writes now force `newline="\n"`, so the byte count
+  budgeted by `_check_append_limits` is exactly the number of bytes written on
+  Windows as well as POSIX.
+- `pack_verify.py` / `ledger_key.py`: the public-key result field and parameter are
+  named `anchor` and `trusted_pub_path`; this clears the CodeQL
+  `py/clear-text-logging-sensitive-data` false positive without suppression.
+- Large-era enumeration and prospective append limits in `sats_seal.py` are
+  bounded and canonical (`f"{era:012d}"` names).
 
 ### Security
 - The `v0.1.0` tag and release were withdrawn on 2026-12-15 because v0.1.0
@@ -24,6 +154,12 @@ All notable changes to this project are recorded here. The format follows
   are enabled on the repository.
 
 ### Fixed
+- `migration_window.py`: a `MigrationWindow` constructed with
+  `open_window=False` and `conformance_ok=False` now raises
+  `ConformanceRequired` instead of starting closed and bypassing the P4
+  conformance gate; `open_window=False` remains allowed after conformance.
+  Two regression tests cover both paths and the harness adds mutant
+  `MW02-closed-window-constructor-bypass`.
 - `bubble_kat.py` / `kat/bubble_kat.py`: an attempted ML-KEM-768 VAL
   decapsulation that returns the wrong shared secret or raises now increments a
   `failed` counter and fails the KAT gate rather than being counted as
@@ -44,7 +180,7 @@ All notable changes to this project are recorded here. The format follows
   protocol-relative `Location` inherits the base scheme and is followed;
   `QueuedTransport.flush` re-queues every undelivered statement in order after
   a transport failure.
-- CI: the suite step runs `pytest -q tests test_sats.py` (771 tests, including
+- CI: the suite step runs `pytest -q tests test_sats.py` (773 tests, including
   the 35 plain-class KEM-binding tests and the 25 root SATS tests that
   `unittest discover` did not collect); `compileall` includes the root SATS
   files; the mutation step now runs the merge-gate, CRL, CRL-fetch, root-custody,
@@ -54,22 +190,30 @@ All notable changes to this project are recorded here. The format follows
   resolves).
 
 ### Changed
-- `README.md`: the primitive list now names only what `src/` implements
-  (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA,
-  SHA-256) and states that X448 and the Shamir threshold split are private-estate
-  and not shipped in this edition.
-- `README.md`: replaced the clean-room citation to the absent tree `7eb37354`
-  with the committed `evidence/cleanroom-public-20261215.txt` (tree `d2a5ddf`,
-  commit `eab4d0a`); the 2026-12-07 log is labelled historical.
-- `README.md`: the wheel contains the 25 modules and dist-info only; the
+- The public edition now ships the operational core; `README.md`, `NOTICE`,
+  `docs/claims.md`, `docs/PRIVATE-CORE-INTERFACE.md`, `docs/BUBBLE-CHARTER.md`
+  and `docs/BUBBLE-INVARIANTS.md` describe the shipped core and its tests. X448,
+  the Shamir threshold split and Stage 4 live wiring remain unshipped or on HOLD.
+- `README.md`: the wheel contains the 37 modules and dist-info only; the
   conformance and KAT gates require a repository clone for `vectors/` and
-  `kat/cavp`.
+  `kat/cavp`; the v0.5.0 clean-room log is
+  `evidence/cleanroom-v0.5.0-20261217.txt`.
+- `README.md`: the clean-room citation now uses `evidence/cleanroom-public-20261215.txt`
+  (tree `d2a5ddf`, commit `eab4d0a`); the 2026-12-07 log is labelled historical.
+- `README.md`, `NOTICE` and the docs: the primitive list names only what `src/`
+  implements (HKDF-SHA256, AES-256-GCM, ML-KEM-768, ML-DSA-65, Ed25519,
+  secp256k1/ECDSA, SHA-256); X448 and the Shamir threshold split remain unshipped.
 - `docs/ROOT-KEY-CUSTODY-DESIGN.md`: status updated to say the sandbox
   root-custody module and tests ship (6/6 mutation battery) and the
   crypto-agility wiring ships with F22, while live custody/HSM/Shamir remain
-  private and unshipped.
+  unshipped.
 - `docs/PKI-THREAT-MODEL.md`: corrected the Shamir grep note to match the
   rewritten README (no Shamir code in `src/`).
+- `README.md`, `docs/BUBBLE-CHARTER.md` and `docs/BUBBLE-INVARIANTS.md`:
+  restore the biological origin framing, including the owner's "free mass
+  floating in the breeze" words, the uppercase ERA wording used in
+  `src/composite_authority.py`, and the era, habitat, ratchet-evolution and
+  fusion vocabulary, with the invariants kept as the normative text.
 
 ## [0.4.1] - 2026-12-15
 

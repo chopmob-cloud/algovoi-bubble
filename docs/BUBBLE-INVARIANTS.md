@@ -5,15 +5,21 @@ split and crypto-shredding — arranged as a biological envelope rather than as 
 one key and one lifetime. Nothing here introduces a new hardness assumption, and nothing here is
 allowed to quietly become a standard model with a different name.
 
+Bubble is described as a biological envelope. An era is the unit of risk, a
+habitat is a digest of the chain a key belongs to, the envelope evolves by
+ratchet, and fusion requires a proven shared root. The origin framing is in
+[`BUBBLE-CHARTER.md` §0.1](BUBBLE-CHARTER.md#01-origin-and-vocabulary); the
+invariants below are the normative text.
+
 These are the properties that must survive every change. Each names the code that enforces it and the
 check that fails if it is removed.
 
-> **Scope.** This document describes the full estate. Of the modules named below, `bubble_merge.py`
-> is shipped in `src/`, and the conformance and KAT gates are shipped as `bubble_conform.py` and
-> `bubble_kat.py`. `epoch_store`, `bubble_life`, `gate_run`, `sats_seal` and `pack_verify`
-> are private and are not shipped here, so a command that names them cannot be run from this
-> repository. The exposure-reporting model ships as `exposure_report.py`; the private
-> `exposure` module is not shipped.
+> **Scope.** As of v0.5.0 the modules named below ship in `src/` with their tests
+> in `tests/`: `bubble_merge.py`, `bubble_conform.py`, `bubble_kat.py`,
+> `epoch_store.py`, `bubble_life.py`, `gate_run.py`, `sats_seal.py`,
+> `pack_verify.py`, `exposure.py` and `exposure_report.py`. The commands in this
+> document can be run from a repository clone. X448, the Shamir threshold split
+> and Stage 4 live wiring are not part of this edition.
 
 ## I1 — The era is the unit of risk, and a shredded era never returns
 
@@ -95,9 +101,9 @@ directory, start and end timestamps, exit code and an explicit `quiet` flag; an 
 transcript is refused at seal time.
 
 * Enforced: `gate_run.run_gate`, `sats_seal.add_stage`, `pack_verify` (`EMPTY_FILE`, `REPRO_UNHASHED`).
-* Checked: `test_gate_run` (20 tests) and `test_pack_verify` (32 tests), both inside the 1066-test suite
-  reported in `evidence/cleanroom-public-20261204.txt`. The errata record they exercise lives in the
-  private source tree and is not part of this repository.
+* Checked: `test_gate_run` and `test_pack_verify`, both inside the shipped v0.5.0 suite
+  reported in `evidence/cleanroom-v0.5.0-20261217.txt`. The errata record they exercise
+  was kept in the earlier private source tree and is not part of this repository.
 
 ## I8 — Do not collapse bubble into the standard model
 
@@ -144,12 +150,9 @@ gate cannot be bought by installing less.
 
 ## Verifying the whole set
 
-These commands run against the **private estate**. They are recorded here so the checks behind each
-invariant are named. This repository ships a subset (`src/`, `tests/`, `vectors/`, `kat/`) and its own
-suite runs with `PYTHONPATH=src python -m unittest discover -s tests`; the commands below need `sats/`
-and the operational modules, which are not shipped.
+These commands run from the repository root against the shipped suite. The v0.5.0
+clean-room record is `evidence/cleanroom-v0.5.0-20261217.txt`.
 
-    cd sats
-    python -W ignore -m unittest test_bubble_merge test_exposure test_epoch_store test_bubble_life
-    python -W ignore -m unittest discover -p "test_*.py"
-    python pack_verify.py ../archive/2026-12-01
+    PYTHONPATH=src python -m pytest -q tests test_sats.py
+    PYTHONPATH=src python -m unittest discover -s tests
+    PYTHONPATH=src python tools/private_core_mutation_check.py
