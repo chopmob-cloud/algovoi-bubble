@@ -9,11 +9,11 @@
 Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
 ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
 carried per era rather than per key. A seal can be made to expire, and to die
-permanently when its era is shredded. The 2026-12-17 v0.5.0 release ships the
-operational core alongside the PKI layer; X448 and the Shamir threshold split
-(multi-device authorization) are designed but unshipped in this edition.
+permanently when its era is shredded. The 2026-12-17 v0.6.0 release ships the
+operational core, the PKI layer, and an HSM custody adapter; X448 and the Shamir
+threshold split (multi-device authorization) are designed but unshipped in this edition.
 
-This repository publishes the Bubble reference implementation with its proof: 37
+This repository publishes the Bubble reference implementation with its proof: 39
 Python modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
 clean-room evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 The operational core (sealing, custody, ledger and key anchoring, epoch storage,
@@ -42,17 +42,17 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.5.0/algovoi_bubble-0.5.0-py3-none-any.whl
+pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.6.0/algovoi_bubble-0.6.0-py3-none-any.whl
 bubble-demo
 ```
 
-The v0.5.0 wheel (2026-12-17) carries the operational core and the Bubble PKI layer:
-`BubbleCA`/`BubCert` issuance and chain verification, hybrid-signed CRLs and CRL
-fetch, root-key custody, composite authority, and KEM binding, with enforcement
-guards F16–F22 and G3. From a clone of this repository, `pip install .` builds the
-fixed tree.
+The v0.6.0 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
+and an HSM custody adapter: `BubbleCA`/`BubCert` issuance and chain verification,
+hybrid-signed CRLs and CRL fetch, root-key custody, composite authority, KEM binding,
+and PKCS#11-backed key custody (ECDSA P-256), with enforcement guards F16–F22 and G3.
+From a clone of this repository, `pip install .` builds the fixed tree.
 
-The wheel contains only the 37 Python modules and their dist-info; `vectors/` and
+The wheel contains only the 39 Python modules and their dist-info; `vectors/` and
 `kat/` are not shipped in it. The conformance and KAT gates must therefore be run
 from a repository clone:
 
@@ -80,10 +80,10 @@ The 92-second explainer is at
 ## What is proven
 
 Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
-`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.5.0 release
+`cryptography` 51.0.1, pytest 9.2.0) on 2026-12-17 against the v0.6.0 release
 tree; the raw log is
-[`evidence/cleanroom-v0.5.0-20261217.txt`](evidence/cleanroom-v0.5.0-20261217.txt).
-The release run reports **1178 passed, 4 skipped, 131 subtests passed** (unittest:
+[`evidence/cleanroom-v0.6.0-20261217.txt`](evidence/cleanroom-v0.6.0-20261217.txt).
+The release run reports **1197 passed, 11 skipped, 131 subtests passed** (unittest:
 `Ran 1122 tests`, `OK (skipped=4)`), conformance 86/86, demo 174/174 on both entry
 points, KAT 7 families with 0 failed (the liboqs-absent lanes report unreachable
 cases, not failures), `mutation_harness.py` 43 mutants: 42 killed + 1 unproven
@@ -91,9 +91,11 @@ cases, not failures), `mutation_harness.py` 43 mutants: 42 killed + 1 unproven
 custody 6/6, composite authority 14/14, KEM binding 18/18, merge gate 47/47,
 private-core mutation 81/81, PKI red-team 46/46, and fault injection 200 refusal
 exceptions + 50 implicit rejections with 0 allowed and 0 unexpected. The wheel
-build, install and import checks pass inside the same container.
+build, install and import checks pass inside the same container. HSM live custody
+was proven in a separate SoftHSM2 container the same day (see the evidence log).
 
 Earlier clean-room logs are retained as history:
+[`evidence/cleanroom-v0.5.0-20261217.txt`](evidence/cleanroom-v0.5.0-20261217.txt),
 [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt),
 [`evidence/cleanroom-remediation-20261215.txt`](evidence/cleanroom-remediation-20261215.txt)
 and
@@ -112,7 +114,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1178 passed, 4 skipped** (1,182 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.5.0-20261217.txt`) |
+| test suite | **1197 passed, 11 skipped** (1,208 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.0-20261217.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -139,9 +141,9 @@ The composition rules and object lifecycle are published as Internet-Draft
 - **Not a new hardness assumption.** The primitives are standard; the composition is
   the contribution. Nothing here is claimed to be quantum-proof.
 - **Not live wiring or live custody.** The reference core ships, but HSM-backed
-  live key handling, X448, the Shamir threshold split and Stage 4 live issuance
-  remain unshipped or on owner-approval HOLD. Each document says which part it
-  describes.
+  live key handling is now shipped as an adapter (ECDSA P-256 via PKCS#11); X448,
+  the Shamir threshold split and Stage 4 live issuance remain unshipped or on
+  owner-approval HOLD. Each document says which part it describes.
 - **Not a promise of freshness or custody.** Residual risks are stated, not hidden, in
   [`docs/claims.md`](docs/claims.md).
 
@@ -155,6 +157,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | [`docs/BUBBLE-THREAT-MODEL.md`](docs/BUBBLE-THREAT-MODEL.md) | the adversary model, non-goals, and the attack-to-guard map |
 | [`docs/PKI-THREAT-MODEL.md`](docs/PKI-THREAT-MODEL.md) | the PKI threat model annex: assets, adversary, and the attack-to-guard map for the PKI layer |
 | [`docs/ROOT-KEY-CUSTODY-DESIGN.md`](docs/ROOT-KEY-CUSTODY-DESIGN.md) | the root-key custody and crypto-agility design note |
+| [`docs/HSM-CUSTODY-DESIGN.md`](docs/HSM-CUSTODY-DESIGN.md) | the HSM custody adapter design: provider contract, PKCS#11 reference, algorithm support matrix |
 | [`docs/PRIVATE-CORE-INTERFACE.md`](docs/PRIVATE-CORE-INTERFACE.md) | the interface contract for the operational core, now shipped |
 | [`docs/BUBBLE-INVARIANTS.md`](docs/BUBBLE-INVARIANTS.md) | the properties that must survive every change, I1 to I10 |
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
@@ -168,8 +171,8 @@ The composition rules and object lifecycle are published as Internet-Draft
 
 | path | contents |
 |---|---|
-| `src/` | 37 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, and the demo |
-| `tests/` | 56 test modules plus the 25-test root `test_sats.py`; 1,178 passed and 4 skipped in the v0.5.0 clean room |
+| `src/` | 39 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapter, and the demo |
+| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,197 passed and 11 skipped in the v0.6.0 clean room |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
