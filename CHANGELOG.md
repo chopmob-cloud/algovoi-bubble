@@ -17,7 +17,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- Two `mutation_harness.py` mutants over the new PKCS#11 custody guards:
+- `bubble_hsm_mldsa`: a PKCS#11 ML-DSA-65 provider for `bubble_hsm` with
+  PKCS#11 v3.2 and vendor profiles (`MlDsaProfile`,
+  `aws_cloudhsm_profile`), fail-closed capability probing, custody-template
+  read-back, and honest destruction outcomes. 24 unit tests.
+- The `hsm` extra now requires `python-pkcs11>=0.10.1`, which adds the typed
+  ML-DSA members (`Mechanism.ML_DSA`, `Mechanism.ML_DSA_KEY_PAIR_GEN`,
+  `KeyType.ML_DSA`, `Attribute.PARAMETER_SET`); on 0.9.4 the provider fails
+  closed.
+- Two `mutation_harness.py` mutants over the PKCS#11 custody guards:
   HSM01 (the `get_mechanisms` re-query wrap in `generate_key`) and HSM02
   (the F6 describe-failure honesty outcome). Both are killed by their
   named tests.
