@@ -1,7 +1,8 @@
 # External Audit Brief — algovoi-bubble v0.6.1 (HSM custody path)
 
 Status: DRAFT for founder approval before any external firm is approached.
-Prepared: 2026-12-17. Author: C. Hopley (AlgoVoi), www.algovoi.co.uk
+Prepared: 2026-12-17. Rev. 2: line citations and two wording items corrected
+after an independent revalidation lane. Author: C. Hopley (AlgoVoi), www.algovoi.co.uk
 
 ## 1. What we are asking an auditor to test
 
@@ -12,12 +13,13 @@ refused rather than trusted.
 
 Scope for the auditor, in priority order:
 
-1. `src/bubble_hsm_pkcs11.py` (492 lines) — the PKCS#11 provider:
+1. `src/bubble_hsm_pkcs11.py` (540 lines) — the PKCS#11 provider:
    generate_key template enforcement and read-back (F3), destroy_key
    completeness guard (F1), constructor login handling (F2).
 2. `src/bubble_hsm.py` — the provider interface and exception hierarchy.
-3. The PKI layer above it (`src/bubble_pki.py`) and the ERA control layer,
-   which is the element that differentiates AlgoVoi from model-only stacks.
+3. The PKI layer above it (`src/bubble_pki.py`) and the ERA control layer —
+   AlgoVoi's positioned differentiator; the auditor should test its
+   custody-relevant behaviour, not its positioning.
 4. Live-token behaviour on SoftHSM2 (VM2 roundtrip already passed; an auditor
    should attempt to break the roundtrip claim, not repeat it).
 
@@ -31,30 +33,38 @@ Scope for the auditor, in priority order:
   131 subtests. Mutation harness: 43 mutants, 42 killed, score 97.7% (the one
   unproven mutant, FALCON01-verify-fail-open, is unproven because the Falcon
   backend is absent, not because it survived). Batteries 39/39, 6/6, 7/7, 6/6,
-  14/14, 18/18, 47/47. Fault gate PASS. KAT overall PASS (mldsa_sigver_pure
-  15/15, mlkem_keygen_ek 25/25; mlkem_encapdecap 55 vectors unreachable
-  without the backend). Conformance 86/86 vectors.
-- Direction proof: the seven new tests fail (5 failed, 2 passed) against the
-  pre-fix provider (sha256 8daedc36bcc587e536c5b4f1e5a4ff8711e747cca1bc59dc5d32849330195613)
-  and pass against the shipped provider (sha256
-  a15214bc5cabc51159b374d8121d9a58543c2a1ae897eaecac206b27801f2afa).
-- Three independent AI review lanes on identical bytes: Claude Code
-  (block on mutant / clean on real), Mistral zai-glm-5-3-flash (block rc=1 /
-  clean), DeepSeek deepseek-v4.1-flash (block / clean, plus one test-coverage
-  block that produced a new negative test, re-asked clean). AI cross-validation
-  is not a substitute for a professional audit; it is the strong cross-check
-  the auditor inherits.
-- SoftHSM2 live roundtrip PASS on VM2 (token bubble-stage4, slot 638017775).
+  14/14, 18/18, 47/47. Fault gate PASS. KAT: mldsa_sigver_pure 15/15 and
+  mlkem_keygen_ek 25/25 matched; mlkem_encapdecap's 55 vectors were
+  unreachable (backend absent — the harness counts unreachable as skipped
+  and reports overall PASS). Conformance 86/86 vectors.
+- Direction proof: against the pre-fix provider (sha256 8daedc36bcc587e536c5b4f1e5a4ff8711e747cca1bc59dc5d32849330195613)
+  the new tests ran 5 failed / 2 passed / 11 deselected — the two passes are
+  the positive controls, which must pass in both directions by design;
+  against the shipped provider (sha256
+  a15214bc5cabc51159b374d8121d9a58543c2a1ae897eaecac206b27801f2afa) all
+  seven pass.
+- Three independent AI review lanes, each run on identical bytes (mutant
+  control and real file): Claude Code (block on mutant / clean on real),
+  Mistral lane (validate_with_mistral.py driver, default model, no --cache;
+  block rc=1 / clean), DeepSeek deepseek-v4.1-flash (block on mutant /
+  clean on real). One DeepSeek test-coverage block produced a new negative
+  test; that re-ask ran on the changed tree, not on identical bytes. AI
+  cross-validation is not a substitute for a professional audit; it is the
+  strong cross-check the auditor inherits.
+- SoftHSM2 live roundtrip PASS on VM2 for ecdsa-p256-sha256 (token
+  bubble-stage4, slot 638017775); Ed25519 is not covered on SoftHSM2
+  (open item 2).
 
 ## 3. Known open items (disclosed, not hidden)
 
 1. `_verify_custody_attributes` catches only `pkcs11.PKCS11Error`, while
    `_get_key_object` can raise `HsmError`/`KeyNotFound`. On those paths a
-   public object could linger instead of being destroyed. Non-blocking
-   (not an extractability bypass); candidate for v0.6.2. An auditor should
-   decide whether this is acceptable.
-2. Ed25519 on SoftHSM2 fails with TemplateIncomplete
-   (src/bubble_hsm_pkcs11.py:422); the live path currently covers
+   public object could linger instead of being destroyed. Our assessment:
+   not an extractability bypass; candidate for v0.6.2. The auditor should
+   decide whether that assessment holds.
+2. Ed25519 on SoftHSM2 fails with TemplateIncomplete against the Ed25519
+   key template in src/bubble_hsm_pkcs11.py (template branch starts at
+   line 407); the live path currently covers
    ecdsa-p256-sha256. Whether this is a SoftHSM2 template limitation is
    unproven and worth an auditor's hour.
 3. ML-DSA-65 has no HSM provider; it runs on the pure-Python path only.
@@ -71,7 +81,7 @@ cryptography==51.0.1 cbor2==6.3.0 build.
 From the repo (PYTHONPATH=src):
 
     pytest tests/test_bubble_hsm_pkcs11.py -q    # 18 tests, expect 11 passed 7 skipped
-    pytest tests/ -q                             # full suite, expect 1204 passed
+    pytest tests/ -q                             # full suite, expect 1204 passed, 11 skipped, 131 subtests
     python mutation_harness.py                   # 43 mutants, expect 42 killed
 
 Live HSM path: SoftHSM2 2.6.x, token label bubble-stage4, PKCS#11 module
