@@ -157,10 +157,12 @@ class EpochStore:
         for name in os.listdir(self.root):
             if name == "index.json":
                 continue
-            if len(name) != 12 or not name.isascii() or not name.isdigit():
+            if len(name) < 12 or len(name) > 20 or not name.isascii() or not name.isdigit():
                 continue
             era = int(name)
-            if era <= 0:
+            if era <= 0 or era >= (1 << 64):
+                continue
+            if name != f"{era:012d}":
                 continue
             if era not in self._destroyed and era not in self._pending:
                 eras.append(era)

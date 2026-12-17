@@ -570,9 +570,23 @@ MUTANTS = [
     (
         "P81-epoch-eras-canonical-names",
         "epoch_store.py",
-        '            if len(name) != 12 or not name.isascii() or not name.isdigit():\n                continue',
+        '            if name != f"{era:012d}":\n                continue',
         '            if False:\n                continue',
         ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P82-seal-append-size-cap",
+        "sats_seal.py",
+        '        LIM.check_ledger_size(existing_size + len((new_line + "\\n").encode("utf-8")))',
+        '        if False:\n            LIM.check_ledger_size(existing_size + len((new_line + "\\n").encode("utf-8")))',
+        ["tests/test_limits_wiring.py"],
+    ),
+    (
+        "P83-seal-append-block-cap",
+        "sats_seal.py",
+        "        LIM.check_block_count(existing_count + 1)",
+        "        if False:\n            LIM.check_block_count(existing_count + 1)",
+        ["tests/test_limits_wiring.py"],
     ),
 ]
 

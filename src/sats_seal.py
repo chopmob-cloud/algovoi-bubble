@@ -131,6 +131,19 @@ def _load_last_block_hash(ledger_path: str) -> str:
         raise SealError(f"Failed to read ledger for previous hash: {exc}") from exc
 
 
+def _check_append_limits(ledger_path: str, new_line: str, existing_count: int) -> None:
+    """Refuse an append that would leave the ledger over its size or block caps."""
+    existing_size = os.path.getsize(ledger_path) if os.path.exists(ledger_path) else 0
+    try:
+        LIM.check_ledger_size(existing_size + len((new_line + "\n").encode("utf-8")))
+    except LIM.LimitError as exc:
+        raise SealError(f"ledger would exceed size cap: {exc}") from exc
+    try:
+        LIM.check_block_count(existing_count + 1)
+    except LIM.LimitError as exc:
+        raise SealError(f"ledger would exceed block cap: {exc}") from exc
+
+
 LEDGER_LOCK_TIMEOUT = 30.0
 LEDGER_LOCK_OFFSET = LIM.MAX_LEDGER_BYTES + 1  # never overlaps any valid ledger bytes
 
@@ -464,6 +477,7 @@ def add_stage(
 
         block = {**claim, "sig": sig_hex, "block_hash": block_hash}
         line = json.dumps(block, sort_keys=True)
+        _check_append_limits(ledger_path, line, index)
 
         with open(ledger_path, "a", encoding="utf-8") as f:
             f.write(line + "\n")
@@ -604,6 +618,7 @@ def add_reproduction(
 
         block = {**claim, "sig": sig_hex, "block_hash": block_hash}
         line = json.dumps(block, sort_keys=True)
+        _check_append_limits(ledger_path, line, len(blocks))
 
         with open(ledger_path, "a", encoding="utf-8") as f:
             f.write(line + "\n")

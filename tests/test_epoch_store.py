@@ -64,10 +64,16 @@ class RoundTripTests(unittest.TestCase):
 
     def test_eras_ignores_non_canonical_names(self) -> None:
         self.store.put(2, KEY, vault_key=VAULT)
-        for name in ("1", "abc", "000000000000", "000000000002x", "00000000003"):
+        for name in ("1", "abc", "000000000000", "000000000002x", "00000000003", "0000000000002"):
             with open(os.path.join(self.tmp, name), "wb") as fh:
                 fh.write(b"stray")
         self.assertEqual(self.store.eras(), [2])
+
+    def test_eras_accepts_large_canonical_era_names(self) -> None:
+        for era in (2, 10**12, 10**12 + 1):
+            self.store.put(era, KEY, vault_key=VAULT)
+        self.assertEqual(self.store.eras(), [2, 10**12, 10**12 + 1])
+        self.assertEqual(self.store.get(10**12, vault_key=VAULT), KEY)
 
     def test_an_existing_broad_store_directory_is_tightened(self) -> None:
         if os.name != "posix":

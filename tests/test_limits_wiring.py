@@ -14,6 +14,7 @@ hostile inputs and require refusal *before* the work happens:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -193,6 +194,46 @@ class LimitWiringTests(unittest.TestCase):
                     transcript_sha256="a" * 64, transcript_path=art,
                 )
             self.assertIn("block count", str(ctx2.exception))
+
+    def test_an_append_that_would_exceed_the_size_cap_is_refused(self):
+        art = self._stage("plan")
+        log = os.path.join(self.src, "logs", "plan.log")
+        L.add_stage(
+            self.ledger, self.priv, stage="plan", artifact_path=art, gate_cmd="g", gate_rc=0,
+            gate_log_path=log, model_id="fixture", host="fixture", residual_risk=0.0,
+        )
+        current = os.path.getsize(self.ledger)
+        build_art = self._stage("build")
+        build_log = os.path.join(self.src, "logs", "build.log")
+        with mock.patch.object(LIM, "MAX_LEDGER_BYTES", current + 1):
+            with self.assertRaises(L.SealError) as ctx:
+                L.add_stage(
+                    self.ledger, self.priv, stage="build", artifact_path=build_art,
+                    gate_cmd="g", gate_rc=0, gate_log_path=build_log,
+                    model_id="fixture", host="fixture", residual_risk=0.0,
+                )
+        self.assertIn("size cap", str(ctx.exception))
+        self.assertEqual(sum(1 for line in open(self.ledger, encoding="utf-8") if line.strip()), 1)
+
+    def test_an_append_that_would_exceed_the_block_cap_is_refused(self):
+        for stage in STAGES:
+            art = self._stage(stage)
+            log = os.path.join(self.src, "logs", f"{stage}.log")
+            L.add_stage(
+                self.ledger, self.priv, stage=stage, artifact_path=art, gate_cmd="g", gate_rc=0,
+                gate_log_path=log, model_id="fixture", host="fixture", residual_risk=0.0,
+            )
+        art = self._stage("plan")
+        with mock.patch.object(LIM, "MAX_BLOCKS", len(STAGES)):
+            with self.assertRaises(L.SealError) as ctx:
+                L.add_reproduction(
+                    self.ledger, self.priv, stage="plan", host="fixture", verdict="PASS",
+                    transcript_sha256=hashlib.sha256(b"x" * 16).hexdigest(), transcript_path=art,
+                )
+        self.assertIn("block cap", str(ctx.exception))
+        self.assertEqual(
+            sum(1 for line in open(self.ledger, encoding="utf-8") if line.strip()), len(STAGES)
+        )
 
     # ---- hostile stored paths -----------------------------------------------------------
     def _valid_block_with_path(self, stored_path: str) -> dict:
