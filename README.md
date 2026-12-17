@@ -7,9 +7,11 @@
 **Self-verifying seals that merge, compound, and can be permanently destroyed.**
 
 Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
-ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is carried
-The 2026-12-17 v0.5.0 release ships the operational core alongside the PKI layer:
-X448 and the Shamir threshold split remain unshipped in this edition.
+ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
+carried per era rather than per key. A seal can be made to expire, to require
+several independent devices, and to die permanently when its era is shredded.
+The 2026-12-17 v0.5.0 release ships the operational core alongside the PKI
+layer; X448 and the Shamir threshold split remain unshipped in this edition.
 
 This repository publishes the Bubble reference implementation with its proof: 37
 Python modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
