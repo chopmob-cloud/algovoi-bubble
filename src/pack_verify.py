@@ -232,6 +232,8 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
         arts = manifest["artifacts"]
         if not isinstance(arts, list):
             raise ValueError("manifest artifacts must be a list")
+        if not arts:
+            raise ValueError("manifest artifacts must not be empty")
     except Exception as exc:
         return {"ok": False, "findings": [_finding("MANIFEST_INVALID", "manifest.json", "cannot use manifest: %s" % exc)],
                 "key": None, "checked": 0}

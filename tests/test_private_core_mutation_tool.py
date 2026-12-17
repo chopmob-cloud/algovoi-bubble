@@ -170,6 +170,54 @@ class MutationHarnessTests(unittest.TestCase):
         self.assertIn("UNPROVEN runner error RuntimeError", text)
         self.assertIn("killed=0 survived=0 unproven=2", text)
 
+    def test_a_collection_error_is_unproven_not_killed(self) -> None:
+        root = self._fixture()
+        mutants = [
+            ("M10", "sample_mod.py", "    return 1", "    return 2",
+             ["tests/test_sample_mod.py"]),
+        ]
+        calls = []
+
+        def collection_error_runner(work, env, tests, timeout=180):
+            calls.append(1)
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(["pytest"], 0, "1 passed\n", "")
+            return subprocess.CompletedProcess(
+                ["pytest"], 1, "ERROR collecting tests/test_sample_mod.py\n", ""
+            )
+
+        out = io.StringIO()
+        with mock.patch.object(TOOL, "ROOT", Path(root)), \
+                mock.patch.object(TOOL, "MUTANTS", mutants), \
+                mock.patch.object(TOOL, "_run_pytest", collection_error_runner), \
+                contextlib.redirect_stdout(out):
+            rc = TOOL.main()
+        text = out.getvalue()
+        self.assertEqual(rc, 1, text)
+        self.assertIn("UNPROVEN pytest exit 1", text)
+        self.assertIn("killed=0 survived=0 unproven=1", text)
+
+    def test_a_baseline_timeout_fails_the_gate(self) -> None:
+        root = self._fixture()
+        mutants = [
+            ("M11", "sample_mod.py", "    return 1", "    return 2",
+             ["tests/test_sample_mod.py"]),
+        ]
+
+        def timeout_runner(work, env, tests, timeout=180):
+            raise subprocess.TimeoutExpired("pytest", timeout)
+
+        out = io.StringIO()
+        with mock.patch.object(TOOL, "ROOT", Path(root)), \
+                mock.patch.object(TOOL, "MUTANTS", mutants), \
+                mock.patch.object(TOOL, "_run_pytest", timeout_runner), \
+                contextlib.redirect_stdout(out):
+            rc = TOOL.main()
+        text = out.getvalue()
+        self.assertEqual(rc, 1, text)
+        self.assertIn("BASELINE UNPROVEN timeout", text)
+        self.assertIn("killed=0 survived=0 unproven=1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

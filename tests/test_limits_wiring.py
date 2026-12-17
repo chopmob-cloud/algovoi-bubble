@@ -151,6 +151,49 @@ class LimitWiringTests(unittest.TestCase):
         self.assertFalse(verdict["ok"])
         self.assertTrue(any(f"refused at line {LIM.MAX_BLOCKS + 1}" in r for r in verdict["reasons"]), verdict["reasons"])
 
+    def test_oversized_ledger_is_refused_before_load_last_hash_reads_it(self):
+        with open(self.ledger, "wb") as fh:
+            fh.write(b"x" * 100)
+        real_open = open
+
+        def forbidden_open(path, *args, **kwargs):
+            if os.path.abspath(str(path)) == os.path.abspath(self.ledger):
+                raise AssertionError("ledger opened before the size cap was checked")
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch.object(LIM, "MAX_LEDGER_BYTES", 10):
+            with mock.patch("builtins.open", side_effect=forbidden_open):
+                with self.assertRaises(L.SealError) as ctx:
+                    L._load_last_block_hash(self.ledger)
+        self.assertIn("ledger size", str(ctx.exception))
+
+    def test_oversized_ledger_is_refused_before_add_reproduction_parses_it(self):
+        with open(self.ledger, "w", encoding="utf-8") as fh:
+            fh.write("{}\n" + " " * 20 + "\n")
+        art = self._stage("plan")
+        with mock.patch.object(LIM, "MAX_LEDGER_BYTES", 10):
+            with self.assertRaises(L.SealError) as ctx:
+                L.add_reproduction(
+                    self.ledger, self.priv, stage="plan", host="fixture", verdict="PASS",
+                    transcript_sha256="a" * 64, transcript_path=art,
+                )
+        self.assertIn("ledger size", str(ctx.exception))
+
+    def test_too_many_blocks_are_refused_on_the_write_paths(self):
+        with open(self.ledger, "w", encoding="utf-8") as fh:
+            fh.write("{}\n{}\n")
+        art = self._stage("plan")
+        with mock.patch.object(LIM, "MAX_BLOCKS", 1):
+            with self.assertRaises(L.SealError) as ctx:
+                L._load_last_block_hash(self.ledger)
+            self.assertIn("block count", str(ctx.exception))
+            with self.assertRaises(L.SealError) as ctx2:
+                L.add_reproduction(
+                    self.ledger, self.priv, stage="plan", host="fixture", verdict="PASS",
+                    transcript_sha256="a" * 64, transcript_path=art,
+                )
+            self.assertIn("block count", str(ctx2.exception))
+
     # ---- hostile stored paths -----------------------------------------------------------
     def _valid_block_with_path(self, stored_path: str) -> dict:
         if os.path.exists(self.ledger):

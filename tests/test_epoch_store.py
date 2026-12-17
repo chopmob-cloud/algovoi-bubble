@@ -62,6 +62,13 @@ class RoundTripTests(unittest.TestCase):
         self.assertEqual(reopened.get(2, vault_key=VAULT), KEY)
         self.assertEqual(reopened.eras(), [2])
 
+    def test_eras_ignores_non_canonical_names(self) -> None:
+        self.store.put(2, KEY, vault_key=VAULT)
+        for name in ("1", "abc", "000000000000", "000000000002x", "00000000003"):
+            with open(os.path.join(self.tmp, name), "wb") as fh:
+                fh.write(b"stray")
+        self.assertEqual(self.store.eras(), [2])
+
     def test_an_existing_broad_store_directory_is_tightened(self) -> None:
         if os.name != "posix":
             self.skipTest("POSIX mode bits only")

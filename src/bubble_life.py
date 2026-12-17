@@ -174,7 +174,7 @@ def health(policy: Policy, *, days_idle: int) -> str:
     """
     Return "alive", "starving", or "dead" according to the policy.
     """
-    if not isinstance(days_idle, int):
+    if not isinstance(days_idle, int) or isinstance(days_idle, bool):
         raise LifeError("days_idle must be an integer")
     if days_idle < 0:
         raise LifeError("days_idle cannot be negative")

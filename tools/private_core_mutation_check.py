@@ -449,8 +449,8 @@ MUTANTS = [
     (
         "P63-seal-add-reproduction-unlocked",
         "sats_seal.py",
-        "    with _ledger_lock(ledger_path):\n        # Read all blocks with the strict canonical parser, as verify() does.",
-        "    if True:\n        # Read all blocks with the strict canonical parser, as verify() does.",
+        '    with _ledger_lock(ledger_path):\n        try:\n            LIM.check_ledger_size(os.path.getsize(ledger_path))\n        except LIM.LimitError as exc:\n            raise SealError(f"ledger refused: {exc}") from exc\n        # Read all blocks with the strict canonical parser, as verify() does.',
+        '    if True:\n        try:\n            LIM.check_ledger_size(os.path.getsize(ledger_path))\n        except LIM.LimitError as exc:\n            raise SealError(f"ledger refused: {exc}") from exc\n        # Read all blocks with the strict canonical parser, as verify() does.',
         ["tests/test_repro.py"],
     ),
     (
@@ -524,6 +524,55 @@ MUTANTS = [
         "        _join_readers(streams, readers, proc=proc)",
         "        _join_readers(streams, readers)",
         ["tests/test_gate_run.py"],
+    ),
+    (
+        "P75-pack-empty-artifacts-guard",
+        "pack_verify.py",
+        '        if not arts:\n            raise ValueError("manifest artifacts must not be empty")',
+        '        if False:\n            raise ValueError("manifest artifacts must not be empty")',
+        ["tests/test_pack_verify.py"],
+    ),
+    (
+        "P76-seal-load-hash-size-cap",
+        "sats_seal.py",
+        '        LIM.check_ledger_size(os.path.getsize(ledger_path))\n        with open(ledger_path, "r", encoding="utf-8") as f:',
+        '        if False:\n            LIM.check_ledger_size(os.path.getsize(ledger_path))\n        with open(ledger_path, "r", encoding="utf-8") as f:',
+        ["tests/test_limits_wiring.py"],
+    ),
+    (
+        "P77-seal-load-hash-block-count",
+        "sats_seal.py",
+        "                    count += 1\n                    LIM.check_block_count(count)",
+        "                    count += 1\n                    if False:\n                        LIM.check_block_count(count)",
+        ["tests/test_limits_wiring.py"],
+    ),
+    (
+        "P78-seal-reproduction-size-cap",
+        "sats_seal.py",
+        '        try:\n            LIM.check_ledger_size(os.path.getsize(ledger_path))\n        except LIM.LimitError as exc:\n            raise SealError(f"ledger refused: {exc}") from exc',
+        '        try:\n            if False:\n                LIM.check_ledger_size(os.path.getsize(ledger_path))\n        except LIM.LimitError as exc:\n            raise SealError(f"ledger refused: {exc}") from exc',
+        ["tests/test_limits_wiring.py"],
+    ),
+    (
+        "P79-seal-reproduction-block-count",
+        "sats_seal.py",
+        '                try:\n                    LIM.check_block_count(len(blocks) + 1)\n                except LIM.LimitError as exc:\n                    raise SealError(f"ledger refused at line {line_no}: {exc}") from exc',
+        '                try:\n                    if False:\n                        LIM.check_block_count(len(blocks) + 1)\n                except LIM.LimitError as exc:\n                    raise SealError(f"ledger refused at line {line_no}: {exc}") from exc',
+        ["tests/test_limits_wiring.py"],
+    ),
+    (
+        "P80-life-health-bool-days-idle",
+        "bubble_life.py",
+        '    if not isinstance(days_idle, int) or isinstance(days_idle, bool):\n        raise LifeError("days_idle must be an integer")',
+        '    if not isinstance(days_idle, int):\n        raise LifeError("days_idle must be an integer")',
+        ["tests/test_bubble_life.py"],
+    ),
+    (
+        "P81-epoch-eras-canonical-names",
+        "epoch_store.py",
+        '            if len(name) != 12 or not name.isascii() or not name.isdigit():\n                continue',
+        '            if False:\n                continue',
+        ["tests/test_epoch_store.py"],
     ),
 ]
 

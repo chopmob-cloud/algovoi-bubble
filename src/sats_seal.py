@@ -113,11 +113,15 @@ def _load_last_block_hash(ledger_path: str) -> str:
     if not os.path.exists(ledger_path):
         return genesis
     try:
+        LIM.check_ledger_size(os.path.getsize(ledger_path))
         with open(ledger_path, "r", encoding="utf-8") as f:
             last_line = None
+            count = 0
             for line in f:
                 line = line.strip()
                 if line:
+                    count += 1
+                    LIM.check_block_count(count)
                     last_line = line
             if last_line is None:
                 return genesis
@@ -513,6 +517,10 @@ def add_reproduction(
         raise ValueError("Ledger does not exist; cannot add reproduction without stage blocks")
 
     with _ledger_lock(ledger_path):
+        try:
+            LIM.check_ledger_size(os.path.getsize(ledger_path))
+        except LIM.LimitError as exc:
+            raise SealError(f"ledger refused: {exc}") from exc
         # Read all blocks with the strict canonical parser, as verify() does.
         blocks = []
         with open(ledger_path, "r", encoding="utf-8") as f:
@@ -520,6 +528,10 @@ def add_reproduction(
                 raw = raw.strip()
                 if not raw:
                     continue
+                try:
+                    LIM.check_block_count(len(blocks) + 1)
+                except LIM.LimitError as exc:
+                    raise SealError(f"ledger refused at line {line_no}: {exc}") from exc
                 try:
                     blk = C.loads(raw)
                 except C.CanonError as exc:

@@ -68,7 +68,7 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
-def make_pack(tmp: str, *, artifacts=None, sign=True, label="clean") -> str:
+def make_pack(tmp: str, *, artifacts=None, sign=True, label="clean", stages=None) -> str:
     """A small pack with a real signature, built the way the packer builds one."""
     pack = os.path.join(tmp, "pack-" + label)
     os.makedirs(os.path.join(pack, "logs"), exist_ok=True)
@@ -93,7 +93,7 @@ def make_pack(tmp: str, *, artifacts=None, sign=True, label="clean") -> str:
     priv, pub = S.write_keypair(keydir)
     shutil.copyfile(pub, os.path.join(pack, "key.pub.pem"))
     stage_artifact = os.path.join(pack, "a.txt") if "a.txt" in arts else os.path.join(pack, "logs", "build.log")
-    for stage_name in S.REQUIRED_STAGES:
+    for stage_name in (S.REQUIRED_STAGES if stages is None else stages):
         S.add_stage(
             os.path.join(pack, "ledger.jsonl"), S.load_priv(priv), stage=stage_name,
             artifact_path=stage_artifact, gate_cmd="gate-" + stage_name, gate_rc=0,
@@ -212,6 +212,30 @@ class ManifestTests(unittest.TestCase):
             json.dump({"epoch": 1}, fh)
         r = _verify(pack)
         self.assertIn("MANIFEST_INVALID", codes(r["findings"]))
+
+    def test_a_manifest_with_an_empty_artifacts_list_is_refused(self) -> None:
+        tmp = tempfile.mkdtemp()
+        pack = make_pack(tmp)
+        manifest_path = os.path.join(pack, "manifest.json")
+        with open(manifest_path, encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        manifest["artifacts"] = []
+        manifest["file_count"] = 0
+        manifest["total_bytes"] = 0
+        with open(manifest_path, "w", encoding="utf-8") as fh:
+            json.dump(manifest, fh, indent=2, sort_keys=True)
+        import bubble_sign
+        self.assertTrue(bubble_sign.sign_manifest(
+            pack, os.path.join(tmp, "keys-clean", "key.priv.pem")).get("ok"))
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("MANIFEST_INVALID", codes(r["findings"]))
+
+    def test_a_ledger_with_only_a_subset_of_stages_is_refused(self) -> None:
+        pack = make_pack(tempfile.mkdtemp(), stages=S.REQUIRED_STAGES[:1])
+        r = _verify(pack)
+        self.assertFalse(r["ok"])
+        self.assertIn("NO_KEY", codes(r["findings"]))
 
     def test_a_broken_signature_is_refused(self) -> None:
         pack = make_pack(tempfile.mkdtemp())

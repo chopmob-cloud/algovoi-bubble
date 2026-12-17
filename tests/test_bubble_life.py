@@ -199,6 +199,13 @@ class PolicyTests(unittest.TestCase):
                 with self.assertRaises(BL.LifeError):
                     BL.health(p, days_idle=-1)
 
+    def test_health_refuses_bool_days_idle(self) -> None:
+        p = BL.death(stale_after_days=2)
+        for bad in (True, False):
+            with self.subTest(days_idle=bad):
+                with self.assertRaises(BL.LifeError):
+                    BL.health(p, days_idle=bad)
+
     def test_advance_moves_exactly_one_epoch(self) -> None:
         self.assertEqual(BL.advance(7), 8)
         self.assertEqual(BL.advance(BL.MAX_EPOCH - 1), BL.MAX_EPOCH)
