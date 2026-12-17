@@ -1,0 +1,75 @@
+# AlgoVoi Bubble ML-DSA provider record (post-v0.6.3)
+
+Date: 2026-12-17 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/mldsa-binding (base bbd3921 = main after PR #25)
+Purpose: close the ML-DSA binding gap. python-pkcs11 0.10.1 adds typed
+ML-DSA constants, so ship bubble_hsm_mldsa.MlDsa65Pkcs11Hsm in the wheel,
+require python-pkcs11>=0.10.1 for the hsm extra, and align the provider's
+honest destruction outcomes with bubble_hsm_pkcs11.py.
+
+## Gated bytes
+
+Gated commit: 258eb701659186ed25737c3af6fd9e5c6db711c6
+Gated tree (git rev-parse HEAD^{tree}): ec5de4e5145e4668990d34a23742e24c8ebdfc2a
+(this evidence log is added after the gate run.)
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile
+(cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build 1.6.1, setuptools
+80.9.0, wheel 0.47.0, python-pkcs11 0.10.1). SOURCE_DATE_EPOCH=1797548495
+(commit timestamp).
+
+Command:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797548495 -t bubble-gate:sec2d .
+  docker run --rm bubble-gate:sec2d
+
+## Gate result (GATE_EXIT=0)
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1237 passed, 12 skipped, 131 subtests passed in 21.99s
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed
+mutation_harness: mutants=45 killed=44 survived=0 unproven=1 errors=0 score=97.8%
+  (unproven: FALCON01-verify-fail-open, liboqs absent)
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.6.3
+WHEEL_SHA256=4da90477add5be174e7c624a7c4bcacaa29c4bd9776d273c858ba1e2b801eeb4
+py_files: 40
+
+## Review rounds (Claude Code and Mistral lanes, mutant-calibrated)
+
+Round 1 on commit 54a98bf: both real lanes blocked.
+  Finding held: generate_key's get_mechanisms re-query sat outside
+  try/except, leaking a raw PKCS11Error (fixed in 78cbaab, with
+  test_generate_key_wraps_mechanism_listing_failure, RED against the
+  pre-fix bytes and GREEN after).
+  Mistral finding 2 (CHANGELOG v0.6.3 bullet and HSM01 mutant described
+  without their bubble_hsm_pkcs11.py target) was refuted by the source:
+  the wrap is present in bubble_hsm_pkcs11.py and HSM01 targets that
+  file; the pre-existing Unreleased bullets are now explicitly named.
+
+Round 2 on commit 78cbaab: Mistral real blocked on honesty wording.
+  Findings held in part: the CHANGELOG bullets about the sibling were
+  ambiguous (now name bubble_hsm_pkcs11.py), and bubble_hsm_mldsa lacked
+  the sibling's honest reporting on the public_key read-back failure and
+  the destroyed wording on the unreadable-custody path (fixed in 258eb70,
+  tests strengthened and two added).
+
+Round 3 on commit 258eb70 (final bytes; mutant = public_key failure
+  re-raises without an outcome): Claude mutant -> block, Claude real ->
+  clean findings []; Mistral mutant -> block, Mistral real -> clean
+  findings []; both calibrations held on the same packet bytes.

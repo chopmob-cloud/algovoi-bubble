@@ -14,7 +14,7 @@ operational core, the PKI layer, and an HSM custody adapter hardened by an
 independent security review; X448 and the Shamir threshold split
 (multi-device authorization) are designed but unshipped in this edition.
 
-This repository publishes the Bubble reference implementation with its proof: 39
+This repository publishes the Bubble reference implementation with its proof: 40
 Python modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
 clean-room evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 The operational core (sealing, custody, ledger and key anchoring, epoch storage,
@@ -50,10 +50,12 @@ bubble-demo
 The v0.6.3 wheel (2026-12-17) carries the operational core, the Bubble PKI layer,
 and an HSM custody adapter: `BubbleCA`/`BubCert` issuance and chain verification,
 hybrid-signed CRLs and CRL fetch, root-key custody, composite authority, KEM binding,
-and PKCS#11-backed key custody (ECDSA P-256), with enforcement guards F16–F22 and G3.
+and PKCS#11-backed key custody (ECDSA P-256) plus an ML-DSA-65 PKCS#11 provider
+(`bubble_hsm_mldsa`, PKCS#11 v3.2 and vendor profiles; optional extra `.[hsm]`
+with `python-pkcs11>=0.10.1`), with enforcement guards F16–F22 and G3.
 From a clone of this repository, `pip install .` builds the fixed tree.
 
-The wheel contains only the 39 Python modules and their dist-info; `vectors/` and
+The wheel contains only the 40 Python modules and their dist-info; `vectors/` and
 `kat/` are not shipped in it. The conformance and KAT gates must therefore be run
 from a repository clone:
 
@@ -116,7 +118,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1211 passed, 11 skipped** (1,222 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.6.3-20261217.txt`) |
+| test suite | **1237 passed, 12 skipped** (1,249 collected, plus **131 subtests passed**; Linux clean-room figure from `evidence/cleanroom-mldsa-20261217.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -125,7 +127,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings in a working-tree scan and on the HEAD commit diff (`gitleaks` 8.24.3 with the shipped `.gitleaks.toml`); planted control fires **1**. Full history reports **5** reviewed non-secrets (four demo era keys in an older copy of the clean-room evidence log, redacted at HEAD, and one test-string false positive). The 16 GitHub secret-scanning alerts were the vendored upstream gitleaks sample-key allowlist literals, rewritten as equivalent regexes and resolved as false positives; details in [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) |
-| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.6.3-20261217.txt`; `bubble-demo` 174/174 and wheel build/install/import passed; size and sha256 are recorded in the evidence log). The wheel carries all 39 modules and dist-info, so the conformance and KAT gates require a repository clone |
+| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.6.3-20261217.txt`; `bubble-demo` 174/174 and wheel build/install/import passed; size and sha256 are recorded in the evidence log). The wheel carries all 40 modules and dist-info, so the conformance and KAT gates require a repository clone |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks from a repository checkout on
@@ -198,8 +200,8 @@ The composition rules and object lifecycle are published as Internet-Draft
 
 | path | contents |
 |---|---|
-| `src/` | 39 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapter, and the demo |
-| `tests/` | 59 test modules plus the 25-test root `test_sats.py`; 1,211 passed and 11 skipped in the v0.6.3 clean room |
+| `src/` | 40 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapters (ECDSA P-256 and ML-DSA-65), and the demo |
+| `tests/` | 60 test modules plus the 25-test root `test_sats.py`; 1,237 passed and 12 skipped in the clean room (`evidence/cleanroom-mldsa-20261217.txt`) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
