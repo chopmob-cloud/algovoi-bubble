@@ -8,7 +8,7 @@ block that records a transcript but no hash to check it against, a manifest whos
 verify, and a ledger no shipped key can attribute.
 
     verify(pack_dir, *, trusted_key=None, candidates=None) -> {"ok": bool, "findings": [{"code","file","detail"}],
-                                          "key": str|None, "checked": int}
+                                          "anchor": str|None, "checked": int}
     check_blocks(pack_dir, blocks) -> [finding]
     main(argv) -> int          # 0 clean, 1 findings, 2 usage/not a directory; prints one line per finding
 
@@ -474,8 +474,8 @@ class LedgerTests(unittest.TestCase):
         r = _verify(make_ledger_pack(tempfile.mkdtemp()))
         self.assertTrue(r["ok"], r["findings"])
         self.assertNotIn("NO_KEY", codes(r["findings"]))
-        self.assertIsNotNone(r["key"], "the report must name the key that sealed the ledger")
-        self.assertEqual(os.path.basename(r["key"]), "key.pub.pem")
+        self.assertIsNotNone(r["anchor"], "the report must name the key that sealed the ledger")
+        self.assertEqual(os.path.basename(r["anchor"]), "key.pub.pem")
 
     def test_verify_refuses_an_oversized_ledger(self) -> None:
         pack = make_pack(tempfile.mkdtemp())

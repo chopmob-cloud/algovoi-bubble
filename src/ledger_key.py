@@ -39,7 +39,7 @@ def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
     Resolve which public key (if any) verifies the whole ledger.
 
     Returns a dict with keys:
-        - "key": path to the verifying key or None
+        - "anchor": path to the verifying public key or None
         - "verified": bool indicating success
         - "tried": list of candidate paths that were attempted (in order)
         - "reason": human‑readable explanation
@@ -51,7 +51,7 @@ def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
 
     if not candidates:
         return {
-            "key": None,
+            "anchor": None,
             "verified": False,
             "tried": tried,
             "reason": "no candidates were given",
@@ -75,7 +75,7 @@ def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
 
         if isinstance(result, dict) and result.get("ok"):
             return {
-                "key": cand,
+                "anchor": cand,
                 "verified": True,
                 "tried": tried,
                 "reason": f"verified under {os.path.basename(cand)}",
@@ -83,7 +83,7 @@ def resolve(ledger_path: str, candidates: List[str]) -> Dict[str, Any]:
 
     # No candidate succeeded.
     return {
-        "key": None,
+        "anchor": None,
         "verified": False,
         "tried": tried,
         "reason": "no candidate key verifies this ledger",
@@ -104,7 +104,7 @@ def describe(ledger_path: str, candidates: List[str]) -> str:
         # The successful candidate is the last entry appended to tried; using its position
         # (rather than a first-match search) stays correct when a path occurs more than once.
         idx = len(result["tried"])
-        base = os.path.basename(result["key"])
+        base = os.path.basename(result["anchor"])
         if idx is not None and len(candidates) > 1:
             return f"verified under {base} (candidate {idx} of {len(candidates)})"
         return f"verified under {base}"

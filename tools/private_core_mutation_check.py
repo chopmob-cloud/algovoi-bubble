@@ -259,7 +259,7 @@ MUTANTS = [
         "P35-ledger-key-describe-duplicate-position",
         "ledger_key.py",
         "        idx = len(result[\"tried\"])",
-        "        idx = result[\"tried\"].index(result[\"key\"]) + 1",
+        "        idx = result[\"tried\"].index(result[\"anchor\"]) + 1",
         ["tests/test_ledger_key.py"],
     ),
     (

@@ -216,10 +216,10 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
     manifest_path = _furniture_path(pack, "manifest.json")
     if manifest_path is None:
         return {"ok": False, "findings": [_finding("MANIFEST_INVALID", "manifest.json", "manifest path escapes the pack")],
-                "key": None, "checked": 0}
+                "anchor": None, "checked": 0}
     if not os.path.isfile(manifest_path):
         return {"ok": False, "findings": [_finding("MISSING_MANIFEST", "manifest.json", "no manifest in the pack")],
-                "key": None, "checked": 0}
+                "anchor": None, "checked": 0}
     try:
         try:
             LIM.check_artefact_size(os.path.getsize(manifest_path))
@@ -236,7 +236,7 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             raise ValueError("manifest artifacts must not be empty")
     except Exception as exc:
         return {"ok": False, "findings": [_finding("MANIFEST_INVALID", "manifest.json", "cannot use manifest: %s" % exc)],
-                "key": None, "checked": 0}
+                "anchor": None, "checked": 0}
 
     listed = set()
     for a in arts:
@@ -325,7 +325,7 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
         except Exception as exc:
             findings.append(_finding("SIGNATURE", "manifest.sig", "cannot verify: %s" % exc))
 
-    key = None
+    anchor = None
     ledger = _furniture_path(pack, "ledger.jsonl")
     if blocks is not None:
         if ledger is None or not os.path.isfile(ledger):
@@ -337,15 +337,15 @@ def verify(pack: str, candidates=None, *, trusted_key=None) -> dict:
             try:
                 import ledger_key
                 res = ledger_key.resolve(ledger, candidates)
-                key = res.get("key")
+                anchor = res.get("anchor")
                 if not res.get("verified"):
                     findings.append(_finding("NO_KEY", "ledger.jsonl", res.get("reason", "no candidate key verifies")))
             except Exception as exc:
-                key = None
+                anchor = None
                 findings.append(_finding("LEDGER_INVALID", "ledger.jsonl", "key resolution failed: %s" % exc))
             findings.extend(check_blocks(pack, blocks))
 
-    return {"ok": not findings, "findings": findings, "key": key, "checked": checked}
+    return {"ok": not findings, "findings": findings, "anchor": anchor, "checked": checked}
 
 
 def _ledger_blocks(pack: str) -> int:
@@ -366,22 +366,22 @@ def main(argv) -> int:
     as_json = "--json" in args
     if as_json:
         args.remove("--json")
-    key_path = None
+    trusted_path = None
     if "--key" in args:
         i = args.index("--key")
         if i + 1 >= len(args):
             print("usage: pack_verify.py <pack_dir> --key <trusted_pub.pem> [--json]")
             return 2
-        key_path = args[i + 1]
+        trusted_path = args[i + 1]
         del args[i:i + 2]
-    if len(args) != 1 or not key_path:
+    if len(args) != 1 or not trusted_path:
         print("usage: pack_verify.py <pack_dir> --key <trusted_pub.pem> [--json]")
         return 2
     pack = args[0]
     if not os.path.isdir(pack):
         print("not a directory: %s" % pack)
         return 2
-    r = verify(pack, trusted_key=key_path)
+    r = verify(pack, trusted_key=trusted_path)
     if as_json:
         # One object, and the same verdict the text mode reaches: the format changes, the answer does not.
         print(json.dumps({"ok": r["ok"],
@@ -394,7 +394,7 @@ def main(argv) -> int:
         print("%-16s %-40s %s" % (f["code"], f["file"], f["detail"]))
     print("%s: %d artifact(s) checked, %d finding(s)%s"
           % ("PASS" if r["ok"] else "FAIL", r["checked"], len(r["findings"]),
-             ", ledger key %s" % os.path.basename(r["key"]) if r["key"] else ""))
+             ", ledger anchor %s" % os.path.basename(r["anchor"]) if r["anchor"] else ""))
     return 0 if r["ok"] else 1
 
 

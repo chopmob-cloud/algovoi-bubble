@@ -5,7 +5,7 @@ The failure this prevents is the one that made a pack look forged: the shipped k
 and the ledger was sealed under epoch 1, so verification printed "signature verification failed".
 
     class LedgerKeyError(ValueError)
-    resolve(ledger_path, candidates) -> {"key": path|None, "verified": bool, "tried": [paths], "reason": str}
+    resolve(ledger_path, candidates) -> {"anchor": path|None, "verified": bool, "tried": [paths], "reason": str}
     describe(ledger_path, candidates) -> str      # one line naming the key that sealed it
 
 Rules: a candidate works only if the whole ledger verifies under it; the first working candidate is
@@ -73,14 +73,14 @@ class ResolveTests(unittest.TestCase):
     def test_the_shipped_key_resolves(self) -> None:
         r = L.resolve(LEDGER, [GOOD])
         self.assertTrue(r["verified"])
-        self.assertEqual(os.path.normcase(r["key"]), os.path.normcase(GOOD))
+        self.assertEqual(os.path.normcase(r["anchor"]), os.path.normcase(GOOD))
 
     def test_a_wrong_key_is_refused_by_name(self) -> None:
         d = tempfile.mkdtemp()
         priv, pub = S.write_keypair(d)
         r = L.resolve(LEDGER, [pub])
         self.assertFalse(r["verified"])
-        self.assertIsNone(r["key"])
+        self.assertIsNone(r["anchor"])
         self.assertTrue(r["reason"].strip(), "a refusal must say why")
 
     def test_the_wrong_key_comes_first_so_the_search_matters(self) -> None:
@@ -88,7 +88,7 @@ class ResolveTests(unittest.TestCase):
         _priv, pub = S.write_keypair(d)
         r = L.resolve(LEDGER, [pub, GOOD])
         self.assertTrue(r["verified"], "the search must continue past a candidate that fails")
-        self.assertEqual(os.path.normcase(r["key"]), os.path.normcase(GOOD))
+        self.assertEqual(os.path.normcase(r["anchor"]), os.path.normcase(GOOD))
         self.assertEqual(len(r["tried"]), 2)
 
     def test_no_candidates_is_a_result_not_a_crash(self) -> None:
@@ -117,7 +117,7 @@ class ResolveTests(unittest.TestCase):
         shutil.copyfile(GOOD, other)
         r = L.resolve(LEDGER, [GOOD, other])
         self.assertTrue(r["verified"])
-        self.assertEqual(os.path.normcase(r["key"]), os.path.normcase(GOOD))
+        self.assertEqual(os.path.normcase(r["anchor"]), os.path.normcase(GOOD))
         self.assertEqual([os.path.normcase(p) for p in r["tried"]], [os.path.normcase(GOOD)])
 
     def test_all_verify_exceptions_are_a_verified_false_result(self) -> None:
@@ -125,7 +125,7 @@ class ResolveTests(unittest.TestCase):
         with mock.patch.object(L.S, "verify", side_effect=RuntimeError("last candidate failed")):
             r = L.resolve(LEDGER, [GOOD])
         self.assertFalse(r["verified"])
-        self.assertIsNone(r["key"])
+        self.assertIsNone(r["anchor"])
         self.assertTrue(r["reason"].strip())
         self.assertEqual(len(r["tried"]), 1)
 
