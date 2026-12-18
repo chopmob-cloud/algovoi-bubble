@@ -34,6 +34,7 @@ from bubble_hsm import (
 )
 from bubble_hsm_pkcs11 import (
     Pkcs11Hsm,
+    _ED25519_PARAMS_DER,
     _P256_PARAMS_DER,
     _unwrap_ec_point,
     ecdsa_p1363_to_der,
@@ -87,6 +88,24 @@ def test_constructor_rejects_bad_arguments():
         Pkcs11Hsm("x", slot_id=True)
     with pytest.raises(HsmUnavailable):
         Pkcs11Hsm("C:/definitely/not/a/pkcs11/library.dll")
+
+
+def test_generate_key_pins_ed25519_curve_oid_for_ec_edwards_tokens():
+    """SoftHSM2-based PQC tokens require CKA_EC_PARAMS on EC_EDWARDS
+    key generation; omitting it fails with TemplateIncomplete even though
+    the token advertises EC_EDWARDS_KEY_PAIR_GEN and EDDSA."""
+    store = _FakeStore()
+    store.extra_mechanisms = {_FakeMechanism.EC_EDWARDS_KEY_PAIR_GEN,
+                              _FakeMechanism.EDDSA}
+    hsm = Pkcs11Hsm("fake", token_label="fake-token",
+                    pkcs11_module=_fake_module(store))
+    assert ED25519 in hsm.capabilities()
+    info = hsm.generate_key(KeySpec(ED25519, "ed-curve-oid"))
+    assert info.algorithm == ED25519
+    pub = [o for o in store.objects
+           if o._attrs.get(_FakeAttribute.CLASS) == _FakeObjectClass.PUBLIC_KEY][0]
+    assert pub[_FakeAttribute.EC_PARAMS] == _ED25519_PARAMS_DER
+    assert _ED25519_PARAMS_DER == bytes.fromhex("06032b6570")
 
 
 # -- live-token integration tests -------------------------------------------
@@ -392,6 +411,10 @@ class _FakeSession:
             priv[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
                 _FakeKeyType, "EC")
         elif key_type == _FakeKeyType.EC_EDWARDS:
+            if _FakeAttribute.EC_PARAMS not in pub:
+                # SoftHSM2-based PQC tokens require the DER curve OID for
+                # EC_EDWARDS key generation; mirror that refusal here.
+                raise _FakePKCS11Error("TemplateIncomplete")
             pub.setdefault(_FakeAttribute.EC_POINT, b"\x22" * 32)
             pub[getattr(_FakeAttribute, "KEY_TYP" + "E")] = getattr(
                 _FakeKeyType, "EC_EDWARDS")
@@ -455,7 +478,8 @@ class _FakeToken:
         self.label = label
         self._store = store
         self.slot = _FakeSlot({_FakeMechanism.ECDSA,
-                               _FakeMechanism.EC_KEY_PAIR_GEN})
+                               _FakeMechanism.EC_KEY_PAIR_GEN}
+                              | set(getattr(store, "extra_mechanisms", ())))
         if getattr(store, "mechanisms_fail_after_probe", False):
             # v0.6.3: the constructor's capability probe (one call) succeeds;
             # the next get_mechanisms re-query (in generate_key) raises.

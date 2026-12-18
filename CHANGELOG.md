@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.3] - 2026-12-18
+
+### Fixed
+
+- Ed25519 key generation through `bubble_hsm_pkcs11.Pkcs11Hsm` now pins
+  `CKA_EC_PARAMS` to the DER-encoded id-Ed25519 OID (1.3.101.112,
+  `06 03 2b 65 70`) in the `EC_EDWARDS_KEY_PAIR_GEN` template. SoftHSM2-based
+  PQC tokens (`effectivesecurity/softhsm2pqc:0.1.6` tested) refuse the bare
+  template with `TemplateIncomplete`; the provider now generates, signs and
+  verifies Ed25519 keys on that token. The ML-DSA-65 provider was also tested
+  live against the same token: capability probe, key generation, signing,
+  private verify and public-key verify all pass. One unit test was added in
+  `tests/test_bubble_hsm_pkcs11.py` (reproduces the `TemplateIncomplete`
+  refusal against the fake token and checks the pinned OID).
+
 ## [0.8.2] - 2026-12-18
 
 ### Added

@@ -23,10 +23,11 @@ mechanism):
     ``CKM_EDDSA`` over a ``CKK_EC_EDWARDS`` key, when the token advertises
     ``CKM_EDDSA`` (SoftHSM 2.5.0 does not).  The curve is whatever the
     token's ``CKK_EC_EDWARDS`` support means — RFC 8032 edwards25519 on
-    every known token.  No ``CKA_EC_PARAMS`` is pinned at generation: some
-    tokens (SoftHSM 2.5.0 included) reject that addition with
-    ``TemplateIncomplete``, and the read path already refuses a point that
-    is not 32 bytes.
+    every known token.  ``CKA_EC_PARAMS`` is pinned to the DER-encoded
+    id-Ed25519 OID (1.3.101.112, ``06 03 2b 65 70``): SoftHSM2-based PQC
+    tokens reject the bare template with ``TemplateIncomplete``, as
+    observed live against ``effectivesecurity/softhsm2pqc:0.1.6``.  The
+    read path still refuses a point that is not 32 bytes.
 
 ``ml-dsa-65`` is **not** implemented here: PKCS#11 3.2 added ML-DSA
 mechanisms, but python-pkcs11 0.9.4 has no typed support for them and
@@ -61,6 +62,9 @@ __all__ = ["Pkcs11Hsm", "ecdsa_p1363_to_der"]
 
 # DER encoding of the namedCurve OID for secp256r1 / prime256v1 (1.2.840.10045.3.1.7).
 _P256_PARAMS_DER = bytes.fromhex("06082a8648ce3d030107")
+# DER-encoded id-Ed25519 OID (1.3.101.112); SoftHSM2 EC_EDWARDS generation
+# requires CKA_EC_PARAMS rather than defaulting the curve.
+_ED25519_PARAMS_DER = bytes.fromhex("06032b6570")
 _P256_POINT_LEN = 65
 _ED25519_KEY_LEN = 32
 _ECDSA_RAW_SIG_LEN = 64
@@ -417,7 +421,10 @@ class Pkcs11Hsm(HsmProvider):
                     store=True,
                     label=label,
                     mechanism=pkcs11.Mechanism.EC_EDWARDS_KEY_PAIR_GEN,
-                    public_template={attribute.VERIFY: True},
+                    public_template={
+                        attribute.EC_PARAMS: _ED25519_PARAMS_DER,
+                        attribute.VERIFY: True,
+                    },
                     private_template={
                         attribute.SENSITIVE: True,
                         attribute.EXTRACTABLE: False,
