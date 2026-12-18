@@ -4,6 +4,35 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-18
+
+### Added
+
+- `era_custody.py`: additive threshold root custody over the unchanged ERA
+  core, wrapping `shamir_split.py` for a 32-byte root seed with a root
+  commitment that binds version, k, n and the seed. `RootCustody` is a
+  short-lived context with best-effort wiping of its internal bytearray,
+  redacted `repr`, and `CustodyClosedError` after exit, re-entry, nesting
+  or a failed enter. `era_kdf`, `bubble_life`, `EpochStore`,
+  `destroy_order` and the seal format are untouched.
+- `era_quorum.py`: Perishable Habitat Quorum (PHQ), where a registered
+  verifier counts for an era only while it holds a valid hybrid
+  ML-DSA-65 + Ed25519 breath bound to suite, era, habitat, chain epoch,
+  expiry, action purpose, custody domain, key lineage and a monotonic
+  counter. Breath consumption uses a locked, append-only fsync'd journal
+  (directory fsync on POSIX) that re-reads counters under the lock and
+  fails closed on write errors, torn reads or counter replay. Membership
+  drifts only by a live quorum and only at the next era.
+  `evaluate_with_quorum` calls the existing I9 `shred_intent.evaluate`
+  unchanged, re-binds the actual I9-accepted winner, and adds the
+  live-quorum precondition. Refusals do not consume journal counters.
+- `tests/test_era_custody.py`, `tests/test_era_quorum.py`,
+  `tools/era_custody_mutation_check.py` (7/7 caught) and
+  `tools/era_quorum_mutation_check.py` (22/22 caught).
+- `docs/ERA-THRESHOLD-CUSTODY.md` with the threat model, honest limits
+  and the AI/post-quantum posture. Stage 4 live issuance remains
+  owner-approval HOLD.
+
 ## [0.8.5] - 2026-12-18
 
 ### Fixed

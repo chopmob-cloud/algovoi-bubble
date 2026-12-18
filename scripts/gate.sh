@@ -100,6 +100,16 @@ $PY tools/custody_mutation_check.py > /tmp/bubble-custody.out 2>&1
 note $? custody
 tail -2 /tmp/bubble-custody.out
 
+echo "=== 13c. era_custody battery ==="
+$PY tools/era_custody_mutation_check.py > /tmp/bubble-era-custody.out 2>&1
+note $? era_custody
+tail -2 /tmp/bubble-era-custody.out
+
+echo "=== 13d. era_quorum battery ==="
+$PY tools/era_quorum_mutation_check.py > /tmp/bubble-era-quorum.out 2>&1
+note $? era_quorum
+tail -2 /tmp/bubble-era-quorum.out
+
 echo "=== 14. kem_binding battery ==="
 $PY conformance/kem_mutation_check.py > /tmp/bubble-kem.out 2>&1
 note $? kem
@@ -157,7 +167,7 @@ env -u PYTHONPATH $PY -m pip install --quiet --force-reinstall dist/*.whl > /tmp
 note $? wheel_install
 (
   cd /tmp || exit 1
-  env -u PYTHONPATH $PY -c "import bubble_custody, bubble_hsm, bubble_hsm_kms, bubble_hsm_pkcs11, bubble_demo, era_verify; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
+  env -u PYTHONPATH $PY -c "import bubble_custody, bubble_hsm, bubble_hsm_kms, bubble_hsm_pkcs11, bubble_demo, era_verify, era_custody, era_quorum; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
 )
 note $? wheel_import
 cat /tmp/bubble-wheelimport.out
