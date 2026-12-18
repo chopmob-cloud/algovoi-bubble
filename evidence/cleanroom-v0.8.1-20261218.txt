@@ -1,0 +1,99 @@
+# AlgoVoi Bubble v0.8.1 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/v0.8.1 (base 615802e = main at v0.8.0 plus the gitleaks allowlist)
+
+## Gated bytes
+
+Gated commit: 646fe0b574a88f2e4dbe10c5c4ad8fd0d4f3d774
+Gated tree (git rev-parse HEAD^{tree}): c6602dd35f41c35c16c78c5d78fdce5ebbd9828a
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.1-py3-none-any.whl, 188,705 bytes, 42 py files,
+Version 0.8.1, sha256
+e4de882c57f3920205a7c2aa717b5b1ea67631c63cea7f4006d89b0d35269701
+(identical across both gate runs and the extracted release asset).
+
+## Fix in this tree (v0.8.1)
+
+- src/x448_agility.py `_as_bytes`: wraps `bytes(value)` for bytearray/memoryview
+  in `try: ... except (ValueError, BufferError) as exc: raise
+  X448ValidationError(...) from exc`. A released memoryview now raises
+  X448ValidationError ("must be bytes") instead of raw ValueError. Valid
+  bytes, bytearray and memoryview inputs behave unchanged.
+- src/x448_agility.py `hybrid_combine`: encodes
+  `(suite + " hybrid-kdf").encode("utf-8")` inside
+  `try: ... except UnicodeEncodeError as exc: raise X448ValidationError(
+  "suite must be valid UTF-8")`. A lone-surrogate suite now raises the named
+  error instead of raw UnicodeEncodeError.
+- tests/test_x448_agility.py: two new tests
+  (`test_released_memoryview_is_refused_with_named_error`,
+  `test_suite_with_lone_surrogate_is_refused_with_named_error`), 18 tests in
+  the file. Both tests fail against the pre-fix source (2 failed locally).
+- mutation_harness.py: X44806-released-memoryview-unwrapped and
+  X44807-surrogate-suite-unwrapped added; X44804 anchor updated from the
+  inline encode expression to `info=suite_info,`. Harness total 58.
+- Version 0.8.1 in src/bubble_version.py and CITATION.cff; README, CHANGELOG,
+  SECURITY-VALIDATION, BUBBLE-CHARTER, BUBBLE-ANNEX and BUBBLE-THREAT-MODEL
+  updated; historical v0.8.0 records unchanged.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, cryptography 51.0.1, cbor2 6.3.0, pytest
+9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1,
+liboqs-python 0.17.0. SOURCE_DATE_EPOCH=1797594432 (commit timestamp).
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797594432 -t bubble-gate:v081 .
+  docker run --rm bubble-gate:v081    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo).
+
+pytest: 1272 passed, 12 skipped, 150 subtests passed in 22.59s (run 2: 22.71s)
+unittest (clean-room image, separate check): Ran 1157 tests, OK (skipped=4)
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=58 killed=58 survived=0 unproven=0 errors=0 score=100.0%
+  (X44806-released-memoryview-unwrapped KILLED rc=1, X44807-surrogate-suite-unwrapped KILLED rc=1,
+   X44804-suite-binding-dropped KILLED rc=1)
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.8.1;
+installed demo: RESULT: 174/174 checks passed
+WHEEL_SHA256=e4de882c57f3920205a7c2aa717b5b1ea67631c63cea7f4006d89b0d35269701
+py_files: 42
+
+## Review rounds (Claude Code and Qwen4 lanes, mutant-calibrated)
+
+Round 1: the mutant packet included the fixed commit diff alongside the mutated
+source, so Claude returned clean on the mutant (it followed the diff rather
+than the full file). That lane was void and rerun with a coherent packet: the
+full patched files plus only the docs/version diff, with the mutant differing
+from the real tree solely in the removed `_as_bytes` try/except wrapper.
+
+Round 2: Claude mutant -> block (finding: the wrapper is absent from the
+shipped `_as_bytes`; real -> clean, findings []). Qwen4 mutant -> block (same
+finding; finish stop); Qwen4 real -> clean, findings []. Both lanes were
+mutant-calibrated on the same packet bytes as the real runs.
