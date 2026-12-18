@@ -1,0 +1,101 @@
+# AlgoVoi Bubble v0.8.0 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/era-primitives (base 3076eea = main at v0.7.0)
+
+## Gated bytes
+
+Gated commit: bb631244cb0d9ef6d154e13c752c4bd083bbce0e
+Gated tree (git rev-parse HEAD^{tree}): d80f653d569907f7564c93826815bbd4130dab25
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.0-py3-none-any.whl, 188,640 bytes, 42 py files,
+Version 0.8.0 (includes x448_agility.py and shamir_split.py), sha256
+8aa6635e61e6794240db975c0bf436435612d6ed64128095a082a450bef7ba8b
+(identical across both gate runs and the extracted release asset).
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage (tag 0.17.0, commit
+53cad902c0e2b9104de2497c0cf2c86d1f6a2b83), OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, cryptography 51.0.1, cbor2 6.3.0, pytest
+9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1,
+liboqs-python 0.17.0. SOURCE_DATE_EPOCH=1797584163 (commit timestamp).
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797584163 -t bubble-gate:era-final2 .
+  docker run --rm bubble-gate:era-final2    # run 1 and run 2
+
+## New in this tree (v0.8.0)
+
+- src/x448_agility.py: RFC 7748 X448 key agreement (exact 56-byte keys and
+  shared secret; section 5.2 and 6.2 vectors frozen in tests), named refusals
+  for malformed and small-order peer keys plus an explicit all-zero
+  shared-secret guard, CSPRNG and vector-only seeded key generation, and
+  hybrid_combine / hybrid_exchange mixing X448 with ML-KEM-768 under
+  HKDF-SHA256 with length-prefixed inputs and bound transcript and suite.
+- src/shamir_split.py: byte-wise Shamir threshold secret sharing over GF(2^8)
+  (AES polynomial 0x11b), 1 <= threshold <= shares <= 255, strict shard
+  validation (x=0 reserved, duplicate x refused across all supplied shards,
+  consistent payload sizes, non-empty secret), domain-separated SHA-256
+  commitments with constant-time verification, and position-bound
+  combine_verified.
+- 33 new tests (tests/test_x448_agility.py 16, tests/test_shamir_split.py 17);
+  11 new mutation_harness mutants X44801-X44805 and SHAMIR01-SHAMIR06.
+- Version 0.8.0 (bubble_version.py, CITATION.cff); 42 py-modules in
+  pyproject.toml; docs/README/NOTICE/CHANGELOG updated.
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1270 passed, 12 skipped, 150 subtests passed in 22.64s
+(unittest discover in the same image: Ran 1155 tests, OK (skipped=4))
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=56 killed=56 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.8.0
+installed demo: RESULT: 174/174 checks passed
+WHEEL_SHA256=8aa6635e61e6794240db975c0bf436435612d6ed64128095a082a450bef7ba8b
+py_files: 42
+
+## Review rounds (Claude Code and Qwen4 lanes, mutant-calibrated)
+
+Round 1 on the first complete draft (commit dece8837): both mutant lanes
+blocked the planted "minimum shard count not enforced" mutant and both real
+lanes blocked. Findings held: README said the wheel carries 40 modules (42)
+and README's mutation row said CI reports 44 killed + 1 unproven (should be
+55 killed + 1 unproven for 56 mutants); advisory items also fixed: the new
+BUBBLE-THREAT-MODEL rows joined the main table without a blank gap, and the
+root-key custody design status no longer calls shipped HSM adapters
+unshipped.
+
+Round 2 on the final tree (commit bb631244, tree d80f653d; mutant = planted
+`if False:` in shamir_split._parse_shards): Claude mutant -> block, Qwen4
+mutant -> block; Claude real -> clean findings []; Qwen4 real -> clean
+findings []. The first Qwen4 real attempt returned an empty content string
+with HTTP 200 under the 8192-token budget, so it was classified void and
+retried with a 16,384-token budget and no thinking flag; the retry returned a
+complete JSON verdict: clean with findings []. Mutant calibration on both
+lanes held on the same packet bytes as the real runs.
