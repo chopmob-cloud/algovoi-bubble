@@ -1,0 +1,76 @@
+# AlgoVoi Bubble clean-room record: liboqs in the gate image (post-v0.6.3)
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/gate-image-liboqs (base 5d3a45b = main after PR #26)
+Purpose: build liboqs 0.17.0 from source in the Dockerfile and install
+liboqs-python 0.17.0 so the gate exercises the FALCON01 mutant instead of
+reporting it unproven, completing the Point 5 proof item.
+
+## Gated bytes
+
+Gated commit: d5673ef01c30fc44e6a0c5309de574d55072f33a
+Gated tree (git rev-parse HEAD^{tree}): 6e2bbcf05ad4869928b46454f8a6123e7c6ec180
+(this evidence log is added after the gate run; the delta is this file alone.)
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile. The
+builder stage clones liboqs tag 0.17.0, checks the commit equals
+53cad902c0e2b9104de2497c0cf2c86d1f6a2b83, and builds a shared library with
+OQS_USE_OPENSSL=ON into /opt/liboqs. The final image copies /opt/liboqs, sets
+OQS_INSTALL_PATH=/opt/liboqs and LD_LIBRARY_PATH=/opt/liboqs/lib, and installs
+cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build 1.6.1, setuptools
+80.9.0, wheel 0.47.0, python-pkcs11 0.10.1 and liboqs-python 0.17.0.
+SOURCE_DATE_EPOCH=1797558018 (commit timestamp).
+
+Command:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797558018 -t bubble-gate:liboqs-final .
+  docker run --rm bubble-gate:liboqs-final
+
+## Gate result, run 1 (GATE_EXIT=0) and run 2 (GATE_EXIT=0)
+
+Two independent runs of the same image produced the same wheel sha256:
+  WHEEL_SHA256=f3046430044131cb345165b1c42f5fe0f78f6d98df93ad349fe34a7bfaaeefc1
+  py_files: 40
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1237 passed, 12 skipped, 131 subtests passed in 22.01s
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=45 killed=45 survived=0 unproven=0 errors=0 score=100.0%
+  (FALCON01 killed; HSM01 and HSM02 killed)
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.6.3
+installed demo: RESULT: 174/174 checks passed
+
+## Review lanes (Claude Code and Mistral, mutant-calibrated)
+
+Packet: Dockerfile, README.md, CHANGELOG.md, docs/BUBBLE-ANNEX.md,
+docs/BUBBLE-CHARTER.md, docs/BUBBLE-THREAT-MODEL.md, docs/ERA-VS-KEYS.md,
+scripts/gate.sh.
+Mutant: the final image copied /opt/liboqs but omitted OQS_INSTALL_PATH and
+LD_LIBRARY_PATH, so liboqs-python could not find the library.
+Claude mutant -> block; Claude real -> clean, findings [].
+Mistral mutant -> block (named the missing discoverability environment);
+Mistral real -> clean, findings [].
+Both calibrations held on the same packet bytes.
