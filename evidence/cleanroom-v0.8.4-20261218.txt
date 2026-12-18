@@ -1,0 +1,130 @@
+# AlgoVoi Bubble v0.8.4 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/v0.8.4-custody-ladder (base be357e1 = v0.8.3 release docs + README validation-matrix link)
+
+## Gated bytes
+
+Gated commit (code): f39c27bfbd4af7a5d17cc03c9dd1133f5893d10e
+Gated tree (git rev-parse HEAD^{tree}): b4897420d4b2e934d2afdd2a7fd1e083713844d3
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.4-py3-none-any.whl, 204,753 bytes, 45 py files,
+Version 0.8.4, sha256
+e746ce9f1998e13ce44418197f15c7862faef9632bedc324cee75acae104907e
+(identical across both gate runs).
+
+## Change in this tree
+
+- Optional, user-selected authority/issuance custody ladder:
+  `src/bubble_custody.py` and the `bubble-custody` console script define four
+  rungs in order: software sandbox (`SandboxSoftwareHsm`, explicit
+  `allow_sandbox=True` only), software PKCS#11, AWS KMS, and enterprise or
+  dedicated PKCS#11 HSM. Software rungs are sandbox/CI only; HSM is the
+  ultimate rung; no rung is required for the core ERA construction and no
+  automatic fallback exists.
+- `src/bubble_hsm_kms.py` adds the explicit AWS KMS backend (not PKCS#11) over
+  the existing `HsmProvider` interface; post-create read-back failure clears
+  the local cache, emits an orphan warning and raises.
+- `src/sign_binding.py` adds the `SigningHalf` seam (`SoftwareSigningHalf`,
+  `HsmSigningHalf`, `bundle_from_halves`); `bundle_for` delegates to
+  `bundle_from_halves` over the same message construction. `BubbleCA` and
+  `BubCRL` support signing halves and refuse a half pair whose public keys do
+  not match the certificate's committed ML-DSA-65 and Ed25519 keys.
+- `RoutedHsm.capabilities()` advertises only algorithms offered by exactly one
+  routed provider, and ambiguous algorithm or key-id resolution is refused.
+- ERA core unchanged: `bubble_life.py`, `epoch_store.py` and `destroy_order.py`
+  are untouched; `era_kdf.py` changes only its module docstring. Public claims
+  now state the retained-seed rederivation, the forward reach of earlier era
+  keys, and that shredding removes the stored copy only. Five claims are pinned
+  by the new `tests/test_era_characterisation.py`.
+- New tests: `tests/test_bubble_custody.py`, `tests/test_bubble_hsm_kms.py`,
+  `tests/test_era_characterisation.py`, and `tests/test_sign_binding.py`.
+- New mutation battery `tools/custody_mutation_check.py` (6 guards, CUST1-CUST6);
+  PKI battery extended with F23 key-identity guards (41/41); CRL battery
+  extended with C6 key-identity guards (8/8); CI runs the custody battery.
+- Version metadata updated to 0.8.4 (45 Python modules, 66 test modules).
+- HSM custody is optional; software-token validation is test/CI/portability
+  evidence only, never HSM-equivalence. Stage 4 live issuance remains
+  owner-approval HOLD; no rung changes that.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, Python 3.12.16, cryptography 51.0.1, cbor2
+6.3.0, pytest 9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0,
+python-pkcs11 0.10.1, liboqs-python 0.17.0.
+SOURCE_DATE_EPOCH=1797617019 (commit timestamp).
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797617019 -t bubble-gate:v084final8 .
+  docker run --rm bubble-gate:v084final8    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo, wheel_verify).
+
+pytest: 1327 passed, 12 skipped, 150 subtests passed (run 1 30.98s; run 2 22.72s)
+unittest (clean-room image, separate check): Ran 1211 tests, OK (skipped=4)
+demo: RESULT: 174/174 checks passed
+bubble-verify --json (installed wheel): rc=0, reported ok true
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 41/41; crl 8/8; custody 6/6; crl_fetch 7/7; root_custody 6/6;
+authority 14/14; kem 18/18; merge_gate 47/47;
+red-team checks=46 sound=46 bypass=0 error=0 fail=0;
+fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, all allowed:0
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import rc=0; installed version 0.8.4;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0 (installed `bubble-verify --json` reported ok true)
+WHEEL_FILE=algovoi_bubble-0.8.4-py3-none-any.whl
+WHEEL_BYTES=204753
+WHEEL_SHA256=e746ce9f1998e13ce44418197f15c7862faef9632bedc324cee75acae104907e
+py_files: 45
+
+Each mutation battery restored its mutated source byte-identically and ended
+green (`missed/unapplied=[]`).
+
+## Review rounds (mutant-calibrated lanes)
+
+On the gated tree:
+- Qwen4 (`qwen4`, custom endpoint): planted fail-open mutant in
+  `src/bubble_custody.py` (`if False:  # MUTANT fail-open`) -> block, F1 names
+  the mutant location; unmutated real packet -> clean, findings [].
+- Mistral (`mistral-large-4`, direct API): the same planted mutant in a focused
+  custody packet -> block, F1 names `src/bubble_custody.py:229`
+  (`if False:  # MUTANT fail-open`); unmutated real packet -> clean, findings [].
+- Claude Code (`claude -p --model sonnet --effort medium`): unmutated real
+  packet -> clean, findings []; but on the same planted-mutant packet it
+  returned clean twice (missed the fail-open guard). Per the calibration rule
+  its verdict is recorded as advisory and was not counted as a gate lane.
+- Earlier in the same release, Claude and Qwen4 both blocked the same fail-open
+  mutant packet; the final-packet calibration above is the one that counts.
+
+Non-blocking advice reviewed and not adopted as code changes: an AWS KMS
+post-create read-back failure leaves the newly created key orphaned with a
+RuntimeWarning; this is the documented behaviour and tests pin the warning
+path. `RoutedHsm._for_new_key` uses `HsmProvider.supports()`, whose base
+implementation is `algorithm in self.capabilities()`; shipped providers do not
+override it, so advertised and routable sets agree for every shipped backend.
+
+Current-state docs arithmetic (v0.8.4, 45 modules, 1327 passed/12 skipped/150
+subtests, Ran 1211 unittest, 63 mutants across 19 modules, PKI 41/41, CRL 8/8,
+custody 6/6, cleanroom-v0.8.4-20261218.txt) was checked against the run.
