@@ -165,12 +165,12 @@ The guards above are not asserted; they are exercised:
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
 - 63 single-point mutants across 19 modules, each killed by a named test:
   63 killed in the clean-room gate image on 2026-12-18
-  (`evidence/cleanroom-v0.8.3-20261218.txt`); GitHub CI without liboqs
+  (`evidence/cleanroom-v0.8.5-20261218.txt`); GitHub CI without liboqs
   reports 62 killed + 1 unproven (FALCON01, whose covering test early-returns
   on the refusal path there, so it is classified unproven, never a pass). The
   MW02 constructor mutant is killed in both. The PKI layer adds
   41 mutants (41/41 killed) via `tools/pki_mutation_check.py`; the
-  merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 6 (6/6),
+  merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 7 (7/7),
   CRL fetch 7 (7/7), root custody 6 (6/6), composite authority 14 (14/14),
   KEM binding 18 (18/18).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families. The

@@ -545,6 +545,11 @@ Types:
   not an automatic fallback for CloudHSM. Check the KMS key spec and, if a
   custom key store is considered, confirm which key types it supports before
   relying on it.
+- Key creation fails closed on a post-create read-back failure: the adapter
+  clears its label caches, then calls `ScheduleKeyDeletion` with the minimum
+  seven-day pending window for the key it just created. If that cleanup call
+  also fails, the refusal and warning report the key as orphaned and name the
+  cleanup failure; the error is never silently downgraded.
 
 #### 4.5.4 Thales Luna and Entrust nShield profiles
 

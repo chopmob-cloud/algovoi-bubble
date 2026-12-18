@@ -216,7 +216,7 @@ class AwsKmsHsmTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             AwsKmsHsm(client=FakeKmsClient(), keys=["not-a-mapping"])
 
-    def test_generate_key_readback_failure_clears_cache_and_warns(self):
+    def test_generate_key_readback_failure_schedules_deletion_and_warns(self):
         import warnings
 
         class ReadbackFailureClient(FakeKmsClient):
@@ -227,7 +227,33 @@ class AwsKmsHsmTests(unittest.TestCase):
         hsm = AwsKmsHsm(client=client)
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            with self.assertRaisesRegex(HsmError, "orphaned"):
+            with self.assertRaisesRegex(HsmError, "scheduled for deletion"):
+                hsm.generate_key(KeySpec(ML_DSA_65, "new-ml"))
+        self.assertEqual(client.keys, {})
+        self.assertEqual(len(client.deleted), 1)
+        self.assertEqual(client.deleted[0][1], 7)
+        self.assertEqual(hsm._keys, {})
+        self.assertEqual(hsm._metadata, {})
+        self.assertTrue(any(issubclass(w.category, RuntimeWarning) and
+                            "scheduled for deletion" in str(w.message)
+                            for w in caught))
+
+    def test_generate_key_readback_failure_warns_when_cleanup_fails(self):
+        import warnings
+
+        class ReadbackAndDeleteFailureClient(FakeKmsClient):
+            def get_public_key(self, KeyId):
+                raise FakeKmsError("ReadbackFailed")
+
+            def schedule_key_deletion(self, KeyId, PendingWindowInDays):
+                raise FakeKmsError("DeleteDenied")
+
+        client = ReadbackAndDeleteFailureClient()
+        hsm = AwsKmsHsm(client=client)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with self.assertRaisesRegex(
+                    HsmError, r"DeleteDenied; the key is orphaned"):
                 hsm.generate_key(KeySpec(ML_DSA_65, "new-ml"))
         self.assertEqual(len(client.keys), 1)
         self.assertEqual(hsm._keys, {})

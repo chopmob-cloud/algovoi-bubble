@@ -1,6 +1,6 @@
 # Bubble Framework Charter
 
-Version 0.3 (v0.8.4 edition). Status: DRAFT for owner sign-off. This document
+Version 0.3 (v0.8.5 edition). Status: DRAFT for owner sign-off. This document
 grants no capability and authorises no live change. Live wiring remains behind
 the server-enforced operator approval gate, unchanged.
 
@@ -86,10 +86,10 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 1327 passed, 12 skipped, 150 subtests passed (v0.8.4 release clean room) | `evidence/cleanroom-v0.8.4-20261218.txt` |
+| test suite | 1328 passed, 12 skipped, 150 subtests passed (v0.8.5 release clean room) | `evidence/cleanroom-v0.8.5-20261218.txt` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 63 single-point mutants across 19 modules; 63 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 62 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 41 PKI mutants (41/41 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 8 CRL (8/8), 6 custody (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/custody_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
+| mutation harness | 63 single-point mutants across 19 modules; 63 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 62 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 41 PKI mutants (41/41 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 8 CRL (8/8), 7 custody (7/7), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/custody_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, stored copy removed and open refused via tombstone; not irreversible against a retained seed or copied material | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |

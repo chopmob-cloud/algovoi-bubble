@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""custody_mutation_check.py — prove the v0.8.4 custody guards are load-bearing.
+"""custody_mutation_check.py — prove the custody ladder guards are load-bearing.
 
 For each guard in bubble_custody.py and bubble_hsm_kms.py, disable it with a
 single-anchor mutation and require the named test to fail; restore the exact
@@ -40,9 +40,9 @@ MUTATIONS = [
         "id": "CUST3-kms-readback-clears-metadata",
         "src": "src/bubble_hsm_kms.py",
         "testfile": "tests/test_bubble_hsm_kms.py",
-        "old": b"            self._keys.pop(spec.label, None)\n            self._metadata.pop(resolved, None)\n            message = (",
-        "new": b"            self._keys.pop(spec.label, None)  # MUT-CUST3: keep stale metadata\n            message = (",
-        "test": "AwsKmsHsmTests::test_generate_key_readback_failure_clears_cache_and_warns",
+        "old": b"            self._keys.pop(spec.label, None)\n            self._metadata.pop(resolved, None)\n            try:",
+        "new": b"            self._keys.pop(spec.label, None)  # MUT-CUST3: keep stale metadata\n            try:",
+        "test": "AwsKmsHsmTests::test_generate_key_readback_failure_schedules_deletion_and_warns",
     },
     {
         "id": "CUST4-kms-raw-message-limit",
@@ -67,6 +67,14 @@ MUTATIONS = [
         "old": b"        if len(matches) > 1:\n            raise HsmError(\n                f\"ambiguous routed key id {key_id!r}: present in multiple providers\"\n            )",
         "new": b"        if False:  # MUT-CUST6: guess the first matching key\n            raise HsmError(\n                f\"ambiguous routed key id {key_id!r}: present in multiple providers\"\n            )",
         "test": "RoutedHsmTests::test_ambiguous_provider_or_key_refused",
+    },
+    {
+        "id": "CUST7-kms-orphan-deletion-scheduled",
+        "src": "src/bubble_hsm_kms.py",
+        "testfile": "tests/test_bubble_hsm_kms.py",
+        "old": b"                self._client.schedule_key_deletion(\n                    KeyId=resolved,\n                    PendingWindowInDays=_KMS_PENDING_WINDOW_DAYS,\n                )",
+        "new": b"                pass  # MUT-CUST7: skip orphan cleanup",
+        "test": "AwsKmsHsmTests::test_generate_key_readback_failure_schedules_deletion_and_warns",
     },
 ]
 

@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] - 2026-12-18
+
+### Fixed
+
+- `AwsKmsHsm.generate_key` now schedules deletion of a key it created when
+  the post-create read-back fails: after clearing the label and ARN caches
+  it calls `ScheduleKeyDeletion` with the seven-day minimum pending window.
+  If that cleanup call also fails, the refusal and warning report both
+  failures and state that the key is orphaned. Previously the key stayed
+  active with only a warning. The KMS suite covers both outcomes and
+  `tools/custody_mutation_check.py` adds CUST7 (7/7).
+
 ## [0.8.4] - 2026-12-18
 
 ### Added

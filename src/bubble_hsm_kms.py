@@ -251,10 +251,24 @@ class AwsKmsHsm(HsmProvider):
         except HsmError as exc:
             self._keys.pop(spec.label, None)
             self._metadata.pop(resolved, None)
+            try:
+                self._client.schedule_key_deletion(
+                    KeyId=resolved,
+                    PendingWindowInDays=_KMS_PENDING_WINDOW_DAYS,
+                )
+            except Exception as cleanup_exc:  # noqa: BLE001 - report the orphan
+                message = (
+                    f"AWS KMS CreateKey created {resolved!r} for {spec.label!r} "
+                    f"but read-back failed: {exc}; ScheduleKeyDeletion failed: "
+                    f"{type(cleanup_exc).__name__}: {cleanup_exc}; the key is "
+                    "orphaned and must be deleted with ScheduleKeyDeletion"
+                )
+                warnings.warn(message, RuntimeWarning, stacklevel=2)
+                raise HsmError(message) from exc
             message = (
                 f"AWS KMS CreateKey created {resolved!r} for {spec.label!r} but "
-                f"read-back failed: {exc}; the key is orphaned and must be "
-                "deleted with ScheduleKeyDeletion"
+                f"read-back failed: {exc}; the key is scheduled for deletion "
+                f"with a {_KMS_PENDING_WINDOW_DAYS}-day pending window"
             )
             warnings.warn(message, RuntimeWarning, stacklevel=2)
             raise HsmError(message) from exc
