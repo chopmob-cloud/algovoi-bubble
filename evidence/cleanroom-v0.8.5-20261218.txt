@@ -1,0 +1,113 @@
+# AlgoVoi Bubble v0.8.5 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/v0.8.5-kms-orphan-cleanup (base 6e40e2b = v0.8.4 release docs)
+
+## Gated bytes
+
+Gated commit (code and docs): 2d4b3cf3f232c3934d719c707b439c5a1a7aa02e
+Gated tree (git rev-parse HEAD^{tree}): 28087fce5d2a7861b3fa08a1e9331bc80d14557d
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.5-py3-none-any.whl, 204,939 bytes, 45 py files,
+Version 0.8.5, sha256
+236e983f27f93b9e309b49d8eef4b3b2c799118a3dfa5d02f546c386e1b52d7d
+(identical across both gate runs).
+
+## Change in this tree
+
+- `AwsKmsHsm.generate_key` now calls `ScheduleKeyDeletion` for the key it
+  created when post-create read-back fails. It clears the label and ARN caches
+  first, then requests deletion with the seven-day minimum pending window. If
+  `ScheduleKeyDeletion` itself fails, the raised `HsmError` and the
+  `RuntimeWarning` report the read-back failure, the cleanup failure and that
+  the key is orphaned. Previously the caches were cleared and a warning named
+  the orphan, but no deletion was scheduled and the key stayed active.
+- `tests/test_bubble_hsm_kms.py` covers the cleanup-success path (deletion
+  scheduled with a seven-day window, caches empty, warning emitted) and the
+  cleanup-failure path (key remains, refusal and warning name both failures
+  and the orphan).
+- `tools/custody_mutation_check.py` updates CUST3 to the renamed test and adds
+  CUST7 for the cleanup call, so the custody battery is 7 guards (7/7).
+- Version metadata updated to 0.8.5; CHANGELOG, README, SECURITY-VALIDATION,
+  BUBBLE-CHARTER, BUBBLE-THREAT-MODEL and HSM-CUSTODY-DESIGN record the fix
+  and the measured figures. 45 src modules; 66 test modules.
+- ERA and the optional custody ladder are otherwise unchanged; Stage 4 live
+  issuance remains owner-approval HOLD.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, Python 3.12.16, cryptography 51.0.1, cbor2
+6.3.0, pytest 9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0,
+python-pkcs11 0.10.1, liboqs-python 0.17.0.
+SOURCE_DATE_EPOCH=1797625600.
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797625600 -t bubble-gate:v085final .
+  docker run --rm bubble-gate:v085final    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, custody, kem,
+merge_gate, redteam, fault, gen_catalogue, gen_table, build, wheel_install,
+wheel_import, wheel_demo, wheel_verify).
+
+pytest: 1328 passed, 12 skipped, 150 subtests passed (run 1 22.78s; run 2 22.43s)
+unittest (clean-room image, separate check): Ran 1212 tests, OK (skipped=4)
+collected: 1340 tests (pytest --collect-only)
+demo: RESULT: 174/174 checks passed
+bubble-verify --json (installed wheel): rc=0, reported ok true
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 41/41; crl 8/8; custody 7/7; crl_fetch 7/7; root_custody 6/6;
+authority 14/14; kem 18/18; merge_gate 47/47;
+red-team checks=46 sound=46 bypass=0 error=0 fail=0;
+fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, all allowed:0
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import rc=0; installed version 0.8.5;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0 (installed `bubble-verify --json` reported ok true)
+WHEEL_FILE=algovoi_bubble-0.8.5-py3-none-any.whl
+WHEEL_BYTES=204939
+WHEEL_SHA256=236e983f27f93b9e309b49d8eef4b3b2c799118a3dfa5d02f546c386e1b52d7d
+py_files: 45
+
+Each mutation battery restored its mutated source byte-identically and ended
+green (`missed/unapplied=[]`).
+
+## Review rounds (mutant-calibrated lanes)
+
+On the gated tree:
+- Qwen4 (`qwen4`, custom endpoint): planted mutant skipping the KMS orphan
+  cleanup (`pass  # MUTANT skip orphan cleanup` in `src/bubble_hsm_kms.py`)
+  -> block, F1 names the mutated block in `generate_key`; unmutated real
+  packet -> clean, findings [].
+- Mistral (`mistral-large-4`, direct API): the same planted mutant packet
+  -> block, F1 names `src/bubble_hsm_kms.py:255-258` and the
+  `pass  # MUTANT skip orphan cleanup` line; unmutated real packet -> clean,
+  findings [].
+- Claude Code (`claude -p --model sonnet --effort medium`): not run to a
+  verdict on this tree; both the workstation and VM2 returned the account
+  session limit (reset 22:10 Europe/London / UTC). No Claude verdict exists
+  for v0.8.5; the lane is recorded as unavailable, not as clean. Qwen4 and
+  Mistral carry the two calibrated verdicts on the final bytes.
+
+Current-state docs arithmetic (v0.8.5, 45 modules, 1328 passed/12 skipped/150
+subtests, Ran 1212 unittest, 1340 collected, 63 mutants across 19 modules,
+PKI 41/41, CRL 8/8, custody 7/7, cleanroom-v0.8.5-20261218.txt) was checked
+against the run.
