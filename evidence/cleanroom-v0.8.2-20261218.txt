@@ -1,0 +1,94 @@
+# AlgoVoi Bubble v0.8.2 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/v0.9.0 (base b27da71 = v0.8.1), retargeted from v0.9.0 to the
+v0.8.2 patch series per founder direction.
+
+## Gated bytes
+
+Gated commit: 61a533f0932a64205cbe51cc643a7c7143860829
+Gated tree (git rev-parse HEAD^{tree}): a4e5534b880ba9880e764c31f41aa57c47c3f03b
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.2-py3-none-any.whl, 193,020 bytes, 43 py files,
+Version 0.8.2, sha256
+e7384dc310c0dc12cd6c2433a2bb4e6f459ff2c2f1a983d7948cc808ef33c860
+(identical across both gate runs and the extracted release asset).
+
+## Change in this tree
+
+- New `src/era_verify.py`: the ERA front door. Default `bubble-verify` run
+  creates a temporary EpochStore, seals a demo message under an era key,
+  verifies it opens, calls `EpochStore.prune` to zero-overwrite and remove the
+  era, and shows the same seal refused with `era has been destroyed`. Also
+  accepts a seal JSON file, `--store`, `--vault-key-file`, `--shred`,
+  `--window` and `--json`; malformed records raise `EraVerifyError`.
+- New `bubble-verify` console script; `era_verify` added to `py-modules`
+  (42 -> 43 modules).
+- 14 tests in `tests/test_era_verify.py`; 5 mutants in `mutation_harness.py`
+  (ERA01-ERA05; harness total 58 -> 63 across 19 modules).
+- `scripts/gate.sh` stage 20 now imports `era_verify` and runs the installed
+  `bubble-verify --json` console script (`wheel_verify rc=0`).
+- Versions and current-state docs updated to 0.8.2; historical v0.8.1 records
+  unchanged. v0.9.0 is deliberately not claimed here.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, cryptography 51.0.1, cbor2 6.3.0, pytest
+9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1,
+liboqs-python 0.17.0. SOURCE_DATE_EPOCH=1797598048 (commit timestamp).
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797598048 -t bubble-gate:v082 .
+  docker run --rm bubble-gate:v082    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo, wheel_verify).
+
+pytest: 1286 passed, 12 skipped, 150 subtests passed in 25.72s (run 2: 22.04s)
+unittest (clean-room image, separate check): Ran 1171 tests, OK (skipped=4)
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+  (ERA01-ERA05 all KILLED; ERA03-shred-current-wrong KILLED)
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, all allowed:0
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.8.2;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0 (installed `bubble-verify --json` reported ok true)
+WHEEL_SHA256=e7384dc310c0dc12cd6c2433a2bb4e6f459ff2c2f1a983d7948cc808ef33c860
+py_files: 43
+
+## Review rounds (Claude Code and Qwen4 lanes, mutant-calibrated)
+
+Round 1 findings fixed before the final gate: README wheel row still said 42
+modules; `verify_seal`/`shred_era` hardcoded window=1 with no CLI override;
+`pyproject.toml` was rewritten CRLF across the whole file; tests and mutant
+anchors were rechecked against the corrected source.
+
+Round 2 (on the final bytes, same packet for mutant and real runs): Claude
+mutant -> block (planted ERA03 `shred_era` threshold defect found); Claude real
+-> clean, findings []. Qwen4 mutant -> block (same defect); Qwen4 real -> clean,
+findings []. Current-state docs arithmetic (43 modules, 1286/12/150, 1171
+unittest, 63 mutants, v0.8.2, cleanroom-v0.8.2 name) was checked against the
+diff.
