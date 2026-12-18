@@ -54,3 +54,5 @@ dist/
 
 # Generated mutation evidence (regenerate with tools/pki_mutation_check.py)
 pki-mutation-result.json
+crl-mutation-result.json
+custody-mutation-result.json

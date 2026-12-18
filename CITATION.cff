@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "AlgoVoi Bubble"
-abstract: "A post-quantum era-key composition: an HKDF era ratchet over hybrid KEM shares, with per-era seals that can expire, require independent devices, and be permanently destroyed."
+abstract: "A post-quantum era-key composition: an HKDF era ratchet over hybrid KEM shares, with per-era seals that can expire, require independent devices, and have stored era keys retired by shredding."
 type: software
 authors:
   - family-names: Hopley
@@ -12,7 +12,7 @@ authors:
 repository-code: "https://github.com/chopmob-cloud/algovoi-bubble"
 url: "https://chopmob-cloud.github.io/algovoi-bubble/"
 license: Apache-2.0
-version: 0.8.3
+version: 0.8.4
 date-released: 2026-12-18
 keywords:
   - post-quantum

@@ -507,9 +507,10 @@ class TestSurface(unittest.TestCase):
 
     def test_sign_binding_surface(self):
         expected = {"Ed25519PrivateKey", "HYBRID_PQC_AVAILABLE",
-                    "SignatureBundle", "annotations", "bundle_for",
-                    "context_string", "hashlib", "new_key", "new_pqc_key",
-                    "pqc_key_from_seed", "re", "sign", "verify"}
+                    "HsmSigningHalf", "SignatureBundle", "SoftwareSigningHalf",
+                    "annotations", "bundle_for", "bundle_from_halves",
+                    "context_string", "hashlib", "is_signing_half", "new_key",
+                    "new_pqc_key", "pqc_key_from_seed", "re", "sign", "verify"}
         self.assertEqual({n for n in dir(SB) if not n.startswith("_")},
                          expected)
 

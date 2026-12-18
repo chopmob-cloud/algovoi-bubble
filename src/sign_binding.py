@@ -158,6 +158,91 @@ class SignatureBundle:
                            suite_id=suite_id, era=era, payload=payload))
 
 
+class SoftwareSigningHalf:
+    """SigningHalf backed by an in-memory cryptography private key.
+
+    The explicit sandbox/software half.  Production custody uses
+    :class:`HsmSigningHalf`; raw private-key bytes are never accepted as a
+    half (F8).
+    """
+
+    def __init__(self, private_key) -> None:
+        if not (isinstance(private_key, Ed25519PrivateKey)
+                or (hasattr(private_key, "sign")
+                    and hasattr(private_key, "public_key"))):
+            raise TypeError("private_key must be a cryptography private key object")
+        self._key = private_key
+
+    def public_key_bytes(self) -> bytes:
+        return self._key.public_key().public_bytes_raw()
+
+    def sign(self, message: bytes) -> bytes:
+        if not isinstance(message, (bytes, bytearray, memoryview)):
+            raise TypeError("message must be bytes-like")
+        return self._key.sign(bytes(message))
+
+
+class HsmSigningHalf:
+    """SigningHalf backed by an ``bubble_hsm.HsmKey``.
+
+    Only the opaque key handle is held here; every signature is produced by
+    the provider and the private key never crosses this boundary.
+    """
+
+    def __init__(self, hsm_key) -> None:
+        if not (callable(getattr(hsm_key, "public_key_bytes", None))
+                and callable(getattr(hsm_key, "sign", None))):
+            raise TypeError("hsm_key must expose public_key_bytes() and sign()")
+        self._key = hsm_key
+
+    def public_key_bytes(self) -> bytes:
+        return self._key.public_key_bytes()
+
+    def sign(self, message: bytes) -> bytes:
+        if not isinstance(message, (bytes, bytearray, memoryview)):
+            raise TypeError("message must be bytes-like")
+        return self._key.sign(bytes(message))
+
+
+def is_signing_half(value) -> bool:
+    """True for a HSM/software half object, never for raw bytes."""
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return False
+    return (callable(getattr(value, "public_key_bytes", None))
+            and callable(getattr(value, "sign", None)))
+
+
+def _half_public_bytes(half, name: str) -> bytes:
+    if not is_signing_half(half):
+        raise TypeError(
+            f"{name} must be a SigningHalf with public_key_bytes() and sign(); "
+            "raw key bytes are refused (F8)")
+    raw = half.public_key_bytes()
+    if not isinstance(raw, (bytes, bytearray, memoryview)) or not raw:
+        raise ValueError(f"{name}.public_key_bytes() must return non-empty bytes")
+    return bytes(raw)
+
+
+def bundle_from_halves(*, classical_half, pqc_half, suite_id: str, era: int,
+                       payload: bytes) -> SignatureBundle:
+    """Sign both halves via SigningHalf objects over the same message.
+
+    Keeps ``sign_binding``'s exact message construction.  A SigningHalf is
+    an object with ``public_key_bytes()`` and ``sign(message)``; a raw byte
+    string is refused (F8).  The two halves must be distinct public keys.
+    """
+    classical_pub = _half_public_bytes(classical_half, "classical_half")
+    pqc_pub = _half_public_bytes(pqc_half, "pqc_half")
+    if classical_pub == pqc_pub:
+        raise ValueError(
+            "classical and PQC keys must be distinct: one key cannot occupy both roles")
+    message = _message(suite_id=suite_id, era=era, payload=payload)
+    return SignatureBundle(
+        classical_sig=classical_half.sign(message),
+        pqc_sig=pqc_half.sign(message),
+    )
+
+
 def bundle_for(*, classical_key: Ed25519PrivateKey, pqc_key,
                suite_id: str, era: int, payload: bytes) -> SignatureBundle:
     """Sign both halves over the same context-bound message.
@@ -173,8 +258,8 @@ def bundle_for(*, classical_key: Ed25519PrivateKey, pqc_key,
     if _public_bytes(classical_key.public_key()) == _public_bytes(pqc_key.public_key()):
         raise ValueError(
             "classical and PQC keys must be distinct: one key cannot occupy both roles")
-    return SignatureBundle(
-        classical_sig=sign(classical_key, suite_id=suite_id, era=era,
-                           payload=payload),
-        pqc_sig=sign(pqc_key, suite_id=suite_id, era=era, payload=payload),
+    return bundle_from_halves(
+        classical_half=SoftwareSigningHalf(classical_key),
+        pqc_half=SoftwareSigningHalf(pqc_key),
+        suite_id=suite_id, era=era, payload=payload,
     )

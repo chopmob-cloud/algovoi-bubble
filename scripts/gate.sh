@@ -95,6 +95,11 @@ $PY tools/authority_mutation_check.py > /tmp/bubble-authority.out 2>&1
 note $? authority
 tail -2 /tmp/bubble-authority.out
 
+echo "=== 13b. custody battery ==="
+$PY tools/custody_mutation_check.py > /tmp/bubble-custody.out 2>&1
+note $? custody
+tail -2 /tmp/bubble-custody.out
+
 echo "=== 14. kem_binding battery ==="
 $PY conformance/kem_mutation_check.py > /tmp/bubble-kem.out 2>&1
 note $? kem
@@ -152,7 +157,7 @@ env -u PYTHONPATH $PY -m pip install --quiet --force-reinstall dist/*.whl > /tmp
 note $? wheel_install
 (
   cd /tmp || exit 1
-  env -u PYTHONPATH $PY -c "import bubble_hsm, bubble_hsm_pkcs11, bubble_demo, era_verify; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
+  env -u PYTHONPATH $PY -c "import bubble_custody, bubble_hsm, bubble_hsm_kms, bubble_hsm_pkcs11, bubble_demo, era_verify; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
 )
 note $? wheel_import
 cat /tmp/bubble-wheelimport.out
@@ -171,6 +176,8 @@ grep -E '"ok": true' /tmp/bubble-wheelverify.out | tail -1
 
 echo "=== 21. wheel sha and file count ==="
 WHEEL_SHA="$(sha256sum dist/*.whl | cut -d' ' -f1)"
+echo "WHEEL_FILE=$(basename dist/*.whl)"
+echo "WHEEL_BYTES=$(stat -c %s dist/*.whl)"
 echo "WHEEL_SHA256=$WHEEL_SHA"
 $PY -c "import zipfile,glob; z=zipfile.ZipFile(glob.glob('dist/*.whl')[0]); print('py_files:', len([n for n in z.namelist() if n.endswith('.py')]))"
 if [ -n "${EXPECTED_WHEEL_SHA256:-}" ]; then

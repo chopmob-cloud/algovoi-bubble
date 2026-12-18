@@ -117,14 +117,14 @@ MUTATIONS = [
     },
     {
         "id": "F8-key-object-type",
-        "old": b'        if not isinstance(ml_dsa_private_key, MLDSA65PrivateKey):\n            raise BubCertError("ml_dsa_private_key must be an MLDSA65PrivateKey")',
-        "new": b'        if False:  # MUT-F8\n            raise BubCertError("ml_dsa_private_key must be an MLDSA65PrivateKey")',
+        "old": b'        if not (software_pair or half_pair):\n            raise BubCertError(\n                "keys must be an MLDSA65PrivateKey/Ed25519PrivateKey pair or "\n                "a SigningHalf pair (raw bytes are refused, F8)")',
+        "new": b'        if False:  # MUT-F8\n            raise BubCertError(\n                "keys must be an MLDSA65PrivateKey/Ed25519PrivateKey pair or "\n                "a SigningHalf pair (raw bytes are refused, F8)")',
         "test": "F8KeyObjectTests::test_ca_refuses_raw_key_bytes",
     },
     {
         "id": "F8-ed25519-key-type",
-        "old": b'        if not isinstance(ed25519_private_key, Ed25519PrivateKey):\n            raise BubCertError("ed25519_private_key must be an Ed25519PrivateKey")',
-        "new": b'        if False:  # MUT-F8B\n            raise BubCertError("ed25519_private_key must be an Ed25519PrivateKey")',
+        "old": b'        software_pair = (isinstance(ml_dsa_private_key, MLDSA65PrivateKey)\n                         and isinstance(ed25519_private_key, Ed25519PrivateKey))',
+        "new": b'        software_pair = (isinstance(ml_dsa_private_key, MLDSA65PrivateKey))  # MUT-F8B',
         "test": "F8KeyObjectTests::test_ca_refuses_non_ed25519_for_classical",
     },
     {
@@ -268,6 +268,18 @@ MUTATIONS = [
         "new": b'            shape = _negotiate_suite(suite_registry, era_start)\n            pass  # MUT-G3-shape-check-disabled\n            alg = shape[0]\n        issuer_digest = self._own_cert.cert_digest()',
         "test": "RegistryWiredIssuanceTests::test_check_against_shape_mismatch_refused",
         "testfile": AGILITY_TESTFILE,
+    },
+    {
+        "id": "F23-own-cert-ml-key-identity",
+        "old": b'            if bytes(ml_pub) != bytes(own_ml):\n                raise BubCertError(\n                    "ML-DSA-65 signing half does not match own_cert signing key")',
+        "new": b'            if False:  # MUT-F23\n                raise BubCertError(\n                    "ML-DSA-65 signing half does not match own_cert signing key")',
+        "test": "F8KeyObjectTests::test_ca_refuses_own_cert_key_identity_mismatch",
+    },
+    {
+        "id": "F23-own-cert-ed-key-identity",
+        "old": b'            if bytes(ed_pub) != bytes(own_ed):\n                raise BubCertError(\n                    "Ed25519 signing half does not match own_cert classical key")',
+        "new": b'            if False:  # MUT-F23B\n                raise BubCertError(\n                    "Ed25519 signing half does not match own_cert classical key")',
+        "test": "F8KeyObjectTests::test_ca_refuses_own_cert_key_identity_mismatch",
     },
 ]
 

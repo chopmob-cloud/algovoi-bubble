@@ -287,6 +287,16 @@ class F8KeyObjectTests(unittest.TestCase):
         with self.assertRaisesRegex(BubCertError, "Ed25519PrivateKey"):
             BubbleCA("x", ml, b"raw", HAB_A, sandbox=True)
 
+    def test_ca_refuses_own_cert_key_identity_mismatch(self):
+        ed, ml, _, _ = _keys()
+        ca = BubbleCA("root", ml, ed, HAB_A, sandbox=True)
+        cert = ca.self_sign((0, 1000))
+        other_ed, other_ml, _, _ = _keys()
+        with self.assertRaisesRegex(BubCertError, "does not match own_cert"):
+            BubbleCA("root", other_ml, ed, HAB_A, own_cert=cert, sandbox=True)
+        with self.assertRaisesRegex(BubCertError, "does not match own_cert"):
+            BubbleCA("root", ml, other_ed, HAB_A, own_cert=cert, sandbox=True)
+
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
 class F9ChainTests(unittest.TestCase):

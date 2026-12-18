@@ -193,10 +193,40 @@ class BubCRL:
             )
         if not getattr(issuer_cert, "is_ca", False):
             raise BubCRLError("CRL issuer cert is not a CA (basicConstraints)")
-        if not isinstance(ml_dsa_private_key, MLDSA65PrivateKey):
-            raise BubCRLError("ml_dsa_private_key must be an MLDSA65PrivateKey")
-        if not isinstance(ed25519_private_key, Ed25519PrivateKey):
-            raise BubCRLError("ed25519_private_key must be an Ed25519PrivateKey")
+        software_pair = (isinstance(ml_dsa_private_key, MLDSA65PrivateKey)
+                         and isinstance(ed25519_private_key, Ed25519PrivateKey))
+        half_pair = (sign_binding.is_signing_half(ml_dsa_private_key)
+                     and sign_binding.is_signing_half(ed25519_private_key))
+        if not (software_pair or half_pair):
+            raise BubCRLError(
+                "keys must be an MLDSA65PrivateKey/Ed25519PrivateKey pair or "
+                "a SigningHalf pair (raw bytes are refused, F8)")
+        if half_pair and not software_pair:
+            ed_half = ed25519_private_key
+            ml_half = ml_dsa_private_key
+        else:
+            ed_half = sign_binding.SoftwareSigningHalf(ed25519_private_key)
+            ml_half = sign_binding.SoftwareSigningHalf(ml_dsa_private_key)
+        try:
+            ml_pub = ml_half.public_key_bytes()
+            ed_pub = ed_half.public_key_bytes()
+        except Exception as exc:  # noqa: BLE001
+            raise BubCRLError("signing half public key is invalid") from exc
+        if not isinstance(ml_pub, (bytes, bytearray)) or len(ml_pub) != 1952:
+            raise BubCRLError("ML-DSA-65 signing half must expose 1952-byte public key")
+        if not isinstance(ed_pub, (bytes, bytearray)) or len(ed_pub) != 32:
+            raise BubCRLError("Ed25519 signing half must expose 32-byte public key")
+        try:
+            issuer_ml = issuer_cert.signing_key_bytes
+            issuer_ed = issuer_cert.classical_key_bytes
+        except Exception as exc:  # noqa: BLE001 - malformed cert is a refusal
+            raise BubCRLError("issuer cert public keys are invalid") from exc
+        if bytes(ml_pub) != bytes(issuer_ml):
+            raise BubCRLError(
+                "CRL ML-DSA-65 signing half does not match issuer cert signing key")
+        if bytes(ed_pub) != bytes(issuer_ed):
+            raise BubCRLError(
+                "CRL Ed25519 signing half does not match issuer cert classical key")
         issuer_id = issuer_cert.subject_id
         habitat = issuer_cert.habitat
         revoked = [bytes(d) for d in revoked]
@@ -204,8 +234,8 @@ class BubCRL:
         tbs_map = _crl_tbs_map(issuer_id=issuer_id, era=era, habitat=habitat,
                                 revoked=sorted(revoked))
         tbs = cbor2.dumps(tbs_map, canonical=True)
-        bundle = sign_binding.bundle_for(
-            classical_key=ed25519_private_key, pqc_key=ml_dsa_private_key,
+        bundle = sign_binding.bundle_from_halves(
+            classical_half=ed_half, pqc_half=ml_half,
             suite_id=CRL_SUITE, era=era, payload=tbs,
         )
         return cls(issuer_id=issuer_id, era=era, habitat=habitat, revoked=revoked,

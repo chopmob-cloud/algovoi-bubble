@@ -47,6 +47,7 @@ jobs:
           python tools/pki_redteam_battery.py
           python tools/pki_sidechannel_fault_check.py
           python tools/crl_mutation_check.py
+          python tools/custody_mutation_check.py
           python tools/crl_fetch_mutation_check.py
           python tools/root_custody_mutation_check.py
           python tools/authority_mutation_check.py

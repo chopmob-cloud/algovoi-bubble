@@ -19,11 +19,13 @@ specific language governing permissions and limitations under the License.
 --------------------------------------------------------------------------------
 Scope of this edition
 
-This repository publishes the Bubble reference implementation: src/ (43
+This repository publishes the Bubble reference implementation: src/ (45
 modules — key derivation, era management, algorithm migration, intent shredding,
 sign binding, SCITT adapter, chain context, the PKI layer, CRL and CRL fetch,
 root custody, composite authority, KEM binding, the HSM custody adapters
-(ECDSA P-256, Ed25519 and ML-DSA-65 PKCS#11), X448 key agreement
+(ECDSA P-256, Ed25519 and ML-DSA-65 PKCS#11), the optional authority-key
+custody ladder and AWS KMS adapter (`bubble_custody.py`, `bubble_hsm_kms.py`),
+X448 key agreement
 (`x448_agility.py`), the Shamir threshold split (`shamir_split.py`), the ERA front door
 (`era_verify.py`, console script `bubble-verify`), and the
 operational core:

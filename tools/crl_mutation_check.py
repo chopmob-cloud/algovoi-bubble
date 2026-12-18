@@ -64,6 +64,18 @@ MUTATIONS = [
         "new": b'        if False:  # MUT-C5\n            raise BubCRLError("each revoked entry must be a 32-byte digest")',
         "test": "C5DigestLengthTests::test_short_digest_refused_at_issue",
     },
+    {
+        "id": "C6-issuer-ml-key-identity",
+        "old": b'        if bytes(ml_pub) != bytes(issuer_ml):\n            raise BubCRLError(\n                "CRL ML-DSA-65 signing half does not match issuer cert signing key")',
+        "new": b'        if False:  # MUT-C6\n            raise BubCRLError(\n                "CRL ML-DSA-65 signing half does not match issuer cert signing key")',
+        "test": "IssuerKeyIdentityTests::test_issue_refuses_keys_not_matching_issuer_cert",
+    },
+    {
+        "id": "C6-issuer-ed-key-identity",
+        "old": b'        if bytes(ed_pub) != bytes(issuer_ed):\n            raise BubCRLError(\n                "CRL Ed25519 signing half does not match issuer cert classical key")',
+        "new": b'        if False:  # MUT-C6B\n            raise BubCRLError(\n                "CRL Ed25519 signing half does not match issuer cert classical key")',
+        "test": "IssuerKeyIdentityTests::test_issue_refuses_keys_not_matching_issuer_cert",
+    },
 ]
 
 

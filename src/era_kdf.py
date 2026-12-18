@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """era_kdf.py — executable model of charter v0.2 P1 / E3 (hybrid era KDF).
 
-Era keys derive from HKDF-SHA256 over the concatenated secret shares
-(x25519 || mlkem), with info binding FIVE fields: suite_id, era,
-habitat_digest, mlkem_ct_digest, purpose. The ratchet walks one HKDF step
-per era with no inverse: yesterday's key cannot open today's blob, and a
-captured key does not reach forward or back.
+Era keys derive from HKDF-SHA256 over a caller-supplied secret, with info
+binding FIVE fields: suite_id, era, habitat_digest, mlkem_ct_digest, purpose.
+The ratchet walks one HKDF step per era and has no inverse: a later era key
+cannot recover an earlier key. An earlier era key can derive every later era
+key by repeated ratchet steps, and the root secret derives every era; protect
+the root seed and every earlier key accordingly. This module performs no KEM
+encapsulation or decapsulation itself.
 
 Golden KAT vectors are published inside test_era_kdf.py (P5 seed): fixed
 inputs, fixed expected outputs, so any drift in the derivation fails.

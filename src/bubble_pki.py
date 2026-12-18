@@ -701,12 +701,43 @@ class BubbleCA:
             raise BubCertError("ca_id must be a non-empty str")
         if not isinstance(habitat, (bytes, bytearray)) or len(habitat) != _HABITAT_LEN:
             raise BubCertError(f"habitat must be {_HABITAT_LEN} bytes")
-        if not isinstance(ml_dsa_private_key, MLDSA65PrivateKey):
-            raise BubCertError("ml_dsa_private_key must be an MLDSA65PrivateKey")
-        if not isinstance(ed25519_private_key, Ed25519PrivateKey):
-            raise BubCertError("ed25519_private_key must be an Ed25519PrivateKey")
+        software_pair = (isinstance(ml_dsa_private_key, MLDSA65PrivateKey)
+                         and isinstance(ed25519_private_key, Ed25519PrivateKey))
+        half_pair = (sign_binding.is_signing_half(ml_dsa_private_key)
+                     and sign_binding.is_signing_half(ed25519_private_key))
+        if not (software_pair or half_pair):
+            raise BubCertError(
+                "keys must be an MLDSA65PrivateKey/Ed25519PrivateKey pair or "
+                "a SigningHalf pair (raw bytes are refused, F8)")
+        if half_pair and not software_pair:
+            ml_half = ml_dsa_private_key
+            ed_half = ed25519_private_key
+        else:
+            ml_half = sign_binding.SoftwareSigningHalf(ml_dsa_private_key)
+            ed_half = sign_binding.SoftwareSigningHalf(ed25519_private_key)
+        try:
+            ml_pub = ml_half.public_key_bytes()
+            ed_pub = ed_half.public_key_bytes()
+        except Exception as exc:  # noqa: BLE001 - bad half is a refusal
+            raise BubCertError("signing half public key is invalid") from exc
+        if not isinstance(ml_pub, (bytes, bytearray)) or len(ml_pub) != 1952:
+            raise BubCertError("ML-DSA-65 signing half must expose 1952-byte public key")
+        if not isinstance(ed_pub, (bytes, bytearray)) or len(ed_pub) != 32:
+            raise BubCertError("Ed25519 signing half must expose 32-byte public key")
         if own_cert is not None and not isinstance(own_cert, BubCert):
             raise BubCertError("own_cert must be a BubCert or None")
+        if own_cert is not None:
+            try:
+                own_ml = own_cert.signing_key_bytes
+                own_ed = own_cert.classical_key_bytes
+            except Exception as exc:  # noqa: BLE001 - malformed cert is a refusal
+                raise BubCertError("own_cert public keys are invalid") from exc
+            if bytes(ml_pub) != bytes(own_ml):
+                raise BubCertError(
+                    "ML-DSA-65 signing half does not match own_cert signing key")
+            if bytes(ed_pub) != bytes(own_ed):
+                raise BubCertError(
+                    "Ed25519 signing half does not match own_cert classical key")
         if not sandbox and transparency is None:
             raise BubCertError(
                 "a production CA requires a transparency backend; pass sandbox=True "
@@ -715,6 +746,8 @@ class BubbleCA:
         self._id = ca_id
         self._ml = ml_dsa_private_key
         self._ed = ed25519_private_key
+        self._ml_half = ml_half
+        self._ed_half = ed_half
         self._hab = bytes(habitat)
         self._own_cert = own_cert
         self._transparency = transparency
@@ -730,6 +763,12 @@ class BubbleCA:
         """Primary constructor: takes live cryptography key objects."""
         return cls(ca_id, ml_dsa_private_key, ed25519_private_key, habitat, **kwargs)
 
+    @classmethod
+    def from_signing_halves(cls, ca_id, ml_dsa_half, ed25519_half, habitat,
+                            **kwargs) -> "BubbleCA":
+        """Build a CA from HSM/software SigningHalf objects (no raw bytes)."""
+        return cls(ca_id, ml_dsa_half, ed25519_half, habitat, **kwargs)
+
     @property
     def ca_id(self) -> str:
         return self._id
@@ -743,10 +782,10 @@ class BubbleCA:
         return self._own_cert
 
     def _dsa_pub(self) -> bytes:
-        return self._ml.public_key().public_bytes_raw()
+        return self._ml_half.public_key_bytes()
 
     def _ed_pub(self) -> bytes:
-        return self._ed.public_key().public_bytes_raw()
+        return self._ed_half.public_key_bytes()
 
     # --- signing -----------------------------------------------------------
 
@@ -875,8 +914,8 @@ class BubbleCA:
     # --- internals ---------------------------------------------------------
 
     def _sign(self, tbs: bytes, *, signed_at: int, alg: str = ALG) -> tuple[bytes, bytes]:
-        bundle = sign_binding.bundle_for(
-            classical_key=self._ed, pqc_key=self._ml,
+        bundle = sign_binding.bundle_from_halves(
+            classical_half=self._ed_half, pqc_half=self._ml_half,
             suite_id=_suite_for_alg(alg), era=signed_at, payload=tbs,
         )
         return bundle.classical_sig, bundle.pqc_sig

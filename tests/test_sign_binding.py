@@ -106,6 +106,57 @@ class ContextBinding(_Keys):
                          "bubble-sig-v1|bubble-suite-A|era=3")
 
 
+class SigningHalfParity(unittest.TestCase):
+    """The half seam must not alter the message or the wire bundle."""
+
+    def _pqc_key(self):
+        return SB.new_pqc_key() if SB.HYBRID_PQC_AVAILABLE else SB.new_key()
+
+    def test_software_halves_match_bundle_for(self):
+        classical = SB.new_key()
+        pqc = self._pqc_key()
+        direct = SB.bundle_for(
+            classical_key=classical, pqc_key=pqc,
+            suite_id=SUITE, era=ERA, payload=PAYLOAD)
+        via_halves = SB.bundle_from_halves(
+            classical_half=SB.SoftwareSigningHalf(classical),
+            pqc_half=SB.SoftwareSigningHalf(pqc),
+            suite_id=SUITE, era=ERA, payload=PAYLOAD)
+        self.assertEqual(via_halves.classical_sig, direct.classical_sig)
+        for bundle in (direct, via_halves):
+            self.assertTrue(bundle.verify(
+                classical_public_key=classical.public_key(),
+                pqc_public_key=pqc.public_key(),
+                suite_id=SUITE, era=ERA, payload=PAYLOAD))
+
+    def test_hsm_halves_match_software_bundle(self):
+        class _FakeHsmKey:
+            def __init__(self, private_key):
+                self._private_key = private_key
+
+            def public_key_bytes(self):
+                return self._private_key.public_key().public_bytes_raw()
+
+            def sign(self, message):
+                return self._private_key.sign(message)
+
+        classical = SB.new_key()
+        pqc = self._pqc_key()
+        direct = SB.bundle_for(
+            classical_key=classical, pqc_key=pqc,
+            suite_id=SUITE, era=ERA, payload=PAYLOAD)
+        via_hsm = SB.bundle_from_halves(
+            classical_half=SB.HsmSigningHalf(_FakeHsmKey(classical)),
+            pqc_half=SB.HsmSigningHalf(_FakeHsmKey(pqc)),
+            suite_id=SUITE, era=ERA, payload=PAYLOAD)
+        self.assertEqual(via_hsm.classical_sig, direct.classical_sig)
+        for bundle in (direct, via_hsm):
+            self.assertTrue(bundle.verify(
+                classical_public_key=classical.public_key(),
+                pqc_public_key=pqc.public_key(),
+                suite_id=SUITE, era=ERA, payload=PAYLOAD))
+
+
 class ContextValidation(unittest.TestCase):
     """Stage 3 regression: separators must not be forgeable inside fields."""
 

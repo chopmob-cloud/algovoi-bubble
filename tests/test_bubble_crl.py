@@ -126,6 +126,19 @@ class C5DigestLengthTests(unittest.TestCase):
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
+class IssuerKeyIdentityTests(unittest.TestCase):
+    def test_issue_refuses_keys_not_matching_issuer_cert(self):
+        root_ca, root_cert, root_ml, root_ed = _root_ca()
+        other_ed, other_ml, _, _ = _keys()
+        with self.assertRaisesRegex(BubCRLError, "does not match issuer cert"):
+            BubCRL.issue(issuer_cert=root_cert, ml_dsa_private_key=other_ml,
+                         ed25519_private_key=root_ed, era=0, revoked=[])
+        with self.assertRaisesRegex(BubCRLError, "does not match issuer cert"):
+            BubCRL.issue(issuer_cert=root_cert, ml_dsa_private_key=root_ml,
+                         ed25519_private_key=other_ed, era=0, revoked=[])
+
+
+@unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
 class RoundTripTests(unittest.TestCase):
     def test_valid_crl_verifies_and_reports_revocation(self):
         root_ca, root_cert, root_ml, root_ed = _root_ca()

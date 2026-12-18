@@ -4,6 +4,44 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.4] - 2026-12-18
+
+### Added
+
+- `bubble_custody.py` and the `bubble-custody` console script: the
+  user-selectable custody ladder for authority and issuance keys. The four
+  rungs are software (sandbox), software PKCS#11, AWS KMS, and enterprise
+  PKCS#11 HSM as the ultimate option. HSM custody is optional; software
+  remains the default, and no rung falls back automatically.
+- `bubble_hsm_kms.py`: AWS KMS `HsmProvider` for Ed25519 and ML-DSA-65,
+  with the 4096-byte RAW limit, local signature verification, no software
+  fallback, and the optional `.[kms]` extra. On a post-create read-back
+  failure the cache is cleared and an orphaned-key warning is raised.
+- `SigningHalf` support in `sign_binding.py`, `BubbleCA` and `BubCRL`:
+  authority keys may be software objects or HSM/KMS signing halves, while
+  raw secret bytes remain refused (F8). `BubbleCA` refuses halves that do
+  not match `own_cert`; `BubCRL.issue` refuses halves that do not match
+  `issuer_cert`; `RoutedHsm.capabilities()` omits ambiguous algorithms.
+- `tests/test_era_characterisation.py` pins the intact ERA construction:
+  earlier era keys derive later keys, a retained seed rederives an era after
+  `EpochStore.prune`, `bubble-verify` uses `bubble_life.key_at` and no
+  ML-KEM call, the two ERA constructions differ, and `execute_destroy`
+  removes process copies without preventing rederivation from the seed.
+- Mutation coverage: `tools/pki_mutation_check.py` adds the two own_cert
+  key-identity guards (41/41), `tools/crl_mutation_check.py` adds the two
+  issuer key-identity guards (8/8), and the new
+  `tools/custody_mutation_check.py` adds six guards (6/6); sign_binding
+  parity tests pin software and HSM half bundles to `bundle_for`.
+
+### Changed
+
+- ERA claims corrected to match the unchanged core: the docs now state the
+  root seed opens every era, an earlier era key derives every later key, and
+  shredding removes the stored copy without erasing a retained seed or a
+  copied ciphertext. The at-rest comparison is labelled as the derivation
+  model; end-to-end PQC encryption is not claimed. Module count 43 -> 45,
+  test module count 63 -> 66.
+
 ## [0.8.3] - 2026-12-18
 
 ### Fixed

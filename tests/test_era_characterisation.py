@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Characterisation tests for the intact ERA construction.
+
+These tests are not fixes. They pin what the shipped code does so the public
+claims cannot drift from the implementation again:
+
+* earlier era keys derive every later era key through the ratchet;
+* a retained seed rederives an era key after EpochStore.prune removes the
+  stored copy;
+* bubble-verify uses bubble_life.key_at and does not call ML-KEM;
+* era_kdf.derive_era_key and bubble_life.key_at are distinct constructions;
+* destroy_order removes process copies but does not prevent rederivation from
+  a retained seed.
+"""
+
+import tempfile
+import unittest
+from unittest import mock
+
+import bubble_life
+import chain_context
+import destroy_order
+import era_kdf
+import era_verify
+import epoch_store
+
+SEED = bytes(range(32))
+HABITAT = chain_context.make_habitat_digest_evm(11155111, "sepolia")
+SUITE = "bubble-era-characterisation-v1"
+MLKEM_CT_DIGEST = bytes(range(32, 64))
+PURPOSE = "era"
+
+
+def _derive(secret, era):
+    return era_kdf.derive_era_key(
+        secret,
+        suite_id=SUITE,
+        era=era,
+        habitat_digest=HABITAT,
+        mlkem_ct_digest=MLKEM_CT_DIGEST,
+        purpose=PURPOSE,
+    )
+
+
+class EraRatchetForwardReachTests(unittest.TestCase):
+    def test_earlier_era_key_derives_every_later_key(self):
+        k1 = _derive(SEED, 1)
+        k2 = era_kdf.ratchet_step(k1, 2)
+        k3 = era_kdf.ratchet_step(k2, 3)
+        chain = era_kdf.era_key_chain(
+            SEED,
+            range(1, 4),
+            suite_id=SUITE,
+            habitat_digest=HABITAT,
+            mlkem_ct_digest=MLKEM_CT_DIGEST,
+            purpose=PURPOSE,
+        )
+        self.assertEqual(chain[1], k1)
+        self.assertEqual(chain[2], k2)
+        self.assertEqual(chain[3], k3)
+        self.assertNotEqual(k1, k2)
+
+
+class EraStoreRetainedSeedTests(unittest.TestCase):
+    def test_retained_seed_rederives_era_after_prune(self):
+        seed = bytes(reversed(range(32)))
+        vault_key = bytes([0x5A]) * 32
+        era = 3
+        key = bubble_life.key_at(seed, era)
+        with tempfile.TemporaryDirectory() as root:
+            store = epoch_store.EpochStore(root, window=1)
+            store.put(era, key, vault_key=vault_key)
+            self.assertEqual(store.get(era, vault_key=vault_key), key)
+            destroyed = store.prune(current=era + store.window + 1,
+                                    vault_key=vault_key)
+            self.assertIn(era, destroyed)
+            with self.assertRaisesRegex(epoch_store.StoreError, "destroyed"):
+                store.get(era, vault_key=vault_key)
+            self.assertEqual(bubble_life.key_at(seed, era), key)
+
+
+class BubbleVerifyDemoPathTests(unittest.TestCase):
+    def test_demo_seal_uses_bubble_life_key_at_not_ml_kem(self):
+        with tempfile.TemporaryDirectory() as root:
+            with mock.patch.object(bubble_life, "key_at",
+                                   wraps=bubble_life.key_at) as spy:
+                record = era_verify.make_demo_seal(root, era=era_verify.DEMO_ERA)
+            spy.assert_any_call(era_verify.DEMO_SEED, era_verify.DEMO_ERA)
+        self.assertFalse(hasattr(era_verify, "kem_binding"))
+        self.assertFalse(hasattr(era_verify, "x448_agility"))
+        key = bubble_life.key_at(era_verify.DEMO_SEED, era_verify.DEMO_ERA)
+        plain = bubble_life.open_(
+            key,
+            __import__("base64").b64decode(record["blob"]),
+            epoch=record["epoch"],
+            habitat=bytes.fromhex(record["habitat"]),
+        )
+        self.assertEqual(plain, era_verify.DEMO_MESSAGE)
+
+
+class TwoEraConstructionsTests(unittest.TestCase):
+    def test_era_kdf_and_bubble_life_are_different_constructions(self):
+        era = 7
+        era_kdf_key = _derive(SEED, era)
+        life_key = bubble_life.key_at(SEED, era)
+        self.assertNotEqual(era_kdf_key, life_key)
+
+
+class DestroyOrderRetainedSeedTests(unittest.TestCase):
+    def test_destroy_removes_copies_but_retained_seed_rederives_key(self):
+        era = 7
+        message = b"bubble characterisation message"
+        key = _derive(SEED, era)
+        blob = bubble_life.seal(key, message, epoch=era, habitat=HABITAT)
+        store = destroy_order.Store()
+        envelope = destroy_order.Envelope()
+        store.seal(era, key)
+        envelope.seal(era, blob)
+        result = destroy_order.execute_destroy(store, envelope, era)
+        self.assertEqual(result["status"], "COMPLETE")
+        self.assertFalse(store.has(era))
+        with self.assertRaises(KeyError):
+            envelope.open(era)
+        rederived = _derive(SEED, era)
+        self.assertEqual(rederived, key)
+        self.assertEqual(
+            bubble_life.open_(rederived, blob, epoch=era, habitat=HABITAT),
+            message,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

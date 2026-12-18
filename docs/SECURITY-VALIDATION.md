@@ -1,5 +1,50 @@
 # Security validation
 
+## v0.8.4 release validation record (2026-12-18)
+
+Custody ladder release: `bubble_custody.py` and the `bubble-custody` console
+script add the user-selectable authority-key ladder (software, software
+PKCS#11, AWS KMS and enterprise PKCS#11 HSM, with HSM as the ultimate option);
+`bubble_hsm_kms.py` adds the AWS KMS provider; `sign_binding` adds the
+`SigningHalf` seam. `BubbleCA` and `BubCRL` refuse signing halves that do not
+match the certificate's committed keys; `RoutedHsm.capabilities()` omits
+ambiguous routes; and `AwsKmsHsm.generate_key` clears its cache and raises an
+orphaned-key warning if post-create read-back fails. ERA claims are corrected
+to match the unchanged core: a retained root seed rederives any era, an earlier
+era key derives later eras, and shredding removes the stored copy only; these
+properties are pinned by `tests/test_era_characterisation.py`. HSM custody is
+optional; Stage 4 live issuance remains owner-approval HOLD.
+
+Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
+liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) against
+the v0.8.4 release tree. Raw log:
+`evidence/cleanroom-v0.8.4-20261218.txt`.
+
+| measure | result |
+|---|---|
+| test suite | 1327 passed, 12 skipped, 150 subtests passed |
+| unittest | Ran 1211 tests, OK (skipped=4) |
+| demo (module and documented path) | 174 / 174 checks passed |
+| bubble-verify front door (installed wheel) | rc=0, `ok: true` |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
+| private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
+| PKI mutation battery | 41 / 41 caught |
+| CRL mutation battery | 8 / 8 caught |
+| custody mutation battery | 6 / 6 caught |
+| CRL fetch mutation battery | 7 / 7 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| KEM binding mutation battery | 18 / 18 killed |
+| merge gate mutation battery | 47 / 47 caught |
+| PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
+| wheel build / install / import | RC_wheel=0, RC_wheel_install=0, RC_wheel_import=0; installed version 0.8.4; 45 py files; size and sha256 recorded in the evidence log |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
 ## v0.8.3 release validation record (2026-12-18)
 
 Patch release fixing Ed25519 key generation on PKCS#11 tokens that require
