@@ -6,6 +6,15 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The clean-room gate image now builds liboqs 0.17.0 from source (tag and
+  commit pinned) in a builder stage and installs `liboqs-python==0.17.0`, so
+  the gate exercises the FALCON01 mutant: 45 mutants, 45 killed, 0 unproven,
+  score 100.0%, and the KAT ML-KEM-768 VAL lane reports 10/55 matched with 45
+  unreachable and 0 failed. GitHub CI remains without liboqs and reports 44
+  killed + 1 unproven. Evidence: `evidence/cleanroom-liboqs-gate-20261218.txt`.
+
 ### Fixed
 
 - `bubble_hsm_mldsa.generate_key` now wraps the `get_mechanisms` re-query in

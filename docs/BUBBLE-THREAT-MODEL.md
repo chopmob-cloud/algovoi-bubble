@@ -138,17 +138,16 @@ Explicitly not covered, and not claimed:
   digest, the window and the destination, and a destination that already holds
   a bubble is refused. A deployment that merges into reusable, empty
   destinations should supply single-use nonces from its own authority.
-- **FALCON01 unproven in the liboqs-less clean room, proven on a liboqs host.**
-  `falcon_agility.py` is optional agility code; its verify guard mutant is
-  classified unproven in the pinned clean room, where its covering test skips
-  because liboqs is absent. On a liboqs host (2026-12-15, liboqs 0.18.0-dev +
-  oqs-python 0.17.0) it is killed: 42/42 mutants, score 100.0%
-  (`evidence/cleanroom-liboqs-20261215.txt`); the other 41 single-point
-  mutants are killed in the pinned clean room. The harness now carries 45
-  mutants (MW02, the constructor bypass, was added on 2026-12-16, and HSM01
-  and HSM02, the PKCS#11 mechanism-wrap and describe-failure honesty guards,
-  on 2026-12-17; all three are killed in the clean room: 44 killed + 1
-  unproven).
+- **FALCON01 is killed in the clean-room gate image and still unproven in CI
+  without liboqs.** `falcon_agility.py` is optional agility code; its verify
+  guard mutant is exercised wherever liboqs is present. The clean-room gate
+  image builds liboqs 0.17.0 with `liboqs-python` 0.17.0, and the 2026-12-18
+  run reports 45/45 killed, score 100.0%
+  (`evidence/cleanroom-liboqs-gate-20261218.txt`). GitHub CI (ubuntu-latest,
+  no liboqs) still classifies the mutant unproven, its covering test
+  early-returning on the refusal path; it is never counted as a pass. An
+  earlier liboqs-host record (`evidence/cleanroom-liboqs-20261215.txt`,
+  42/42) predates MW02 and the HSM01/HSM02 mutants.
 
 ## 5. Empirical validation
 
@@ -161,11 +160,11 @@ The guards above are not asserted; they are exercised:
   (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
 - 45 single-point mutants across 16 modules, each killed by a named test:
-  44 killed + 1 unproven in the clean room and CI
-  (FALCON01 needs liboqs; its covering test early-returns on the refusal
-  path, so it is classified unproven, never a pass; killed on the liboqs host,
-  `evidence/cleanroom-liboqs-20261215.txt`; the new MW02 constructor mutant is
-  killed in the clean room). The PKI layer adds
+  45 killed in the clean-room gate image on 2026-12-18
+  (`evidence/cleanroom-liboqs-gate-20261218.txt`); GitHub CI without liboqs
+  reports 44 killed + 1 unproven (FALCON01, whose covering test early-returns
+  on the refusal path there, so it is classified unproven, never a pass). The
+  MW02 constructor mutant is killed in both. The PKI layer adds
   39 mutants (39/39 killed) via `tools/pki_mutation_check.py`; the
   merge-gate battery 47 mutants (47/47 killed); CRL 6 (6/6), CRL fetch 7 (7/7),
   root custody 6 (6/6), composite authority 14 (14/14), KEM binding 18 (18/18).
