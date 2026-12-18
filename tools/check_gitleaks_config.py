@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
 """Regression check for the vendored gitleaks allowlist rewrite.
 
 The 16 upstream gitleaks v8.24.3 sample keys in the gcp-api-key allowlist were

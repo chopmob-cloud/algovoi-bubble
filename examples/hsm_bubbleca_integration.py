@@ -1,11 +1,19 @@
-"""Example: Using HSM-backed keys with BubbleCA.
+# SPDX-License-Identifier: Apache-2.0
+"""Example: HSM-backed ML-DSA-65 and Ed25519 signing keys for Bubble.
 
-This demonstrates how to wire HSM keys into the Bubble PKI certificate authority.
-No changes to bubble_pki.py are required — HSM keys are interface-compatible
-with sign_binding, which BubbleCA uses internally.
+Generates an ML-DSA-65 key pair with the PKCS#11 ML-DSA provider
+(`bubble_hsm_mldsa.MlDsa65Pkcs11Hsm`) and an Ed25519 key pair with the
+standard PKCS#11 provider (`bubble_hsm_pkcs11.Pkcs11Hsm`), then shows the
+shared `HsmKey` signing facade.
+
+`BubbleCA.from_private_keys` currently accepts only in-memory `cryptography`
+key objects (it checks `isinstance(..., MLDSA65PrivateKey)` and
+`isinstance(..., Ed25519PrivateKey)`), so wiring HSM-backed keys into a
+BubbleCA is Stage 4 (owner-approval HOLD, docs/HSM-CUSTODY-DESIGN.md) and
+is not shown here.
 
 Prerequisites:
-    pip install algovoi-bubble[hsm]  # adds python-pkcs11>=0.9
+    pip install "algovoi-bubble[hsm]"  # adds python-pkcs11>=0.10.1
 
 Environment:
     export BUBBLE_HSM_PKCS11_MODULE=/usr/lib/softhsm/libsofthsm2.so
@@ -13,41 +21,38 @@ Environment:
     export BUBBLE_HSM_USER_PIN=1234
 """
 
-from bubble_hsm_pkcs11 import Pkcs11Hsm
-from bubble_hsm import KeySpec, ECDSA_P256_SHA256, ED25519
-from bubble_pki import BubbleCA
 import os
 
-# Initialize HSM provider
-hsm = Pkcs11Hsm(
-    os.environ["BUBBLE_HSM_PKCS11_MODULE"],
-    token_label=os.environ["BUBBLE_HSM_TOKEN_LABEL"],
-    user_pin=os.environ["BUBBLE_HSM_USER_PIN"],
-)
+from bubble_hsm import ED25519, ML_DSA_65, HsmKey, KeySpec
+from bubble_hsm_mldsa import MlDsa65Pkcs11Hsm
+from bubble_hsm_pkcs11 import Pkcs11Hsm
 
-# Generate keys in HSM (non-extractable, require login)
-ml_dsa_key = hsm.generate_key(KeySpec(ECDSA_P256_SHA256, "ca-ml-dsa"))
-ed25519_key = hsm.generate_key(KeySpec(ED25519, "ca-ed25519"))
+module = os.environ["BUBBLE_HSM_PKCS11_MODULE"]
+token_label = os.environ["BUBBLE_HSM_TOKEN_LABEL"]
+user_pin = os.environ["BUBBLE_HSM_USER_PIN"]
 
-# Create BubbleCA with HSM keys
-# BubbleCA accepts any key object that implements sign_binding interface
-ca = BubbleCA.from_private_keys(
-    ca_id="example-ca",
-    ml_dsa_private_key=ml_dsa_key,
-    ed25519_private_key=ed25519_key,
-    habitat=b"\x00" * 32,  # 32-byte habitat digest
-    sandbox=True,  # Set to False for production (requires transparency backend)
-)
+# An ML-DSA-65 key needs the ML-DSA provider; the Ed25519 key uses the
+# standard PKCS#11 provider.
+ml_dsa_hsm = MlDsa65Pkcs11Hsm(
+    module, token_label=token_label, user_pin=user_pin)
+ed25519_hsm = Pkcs11Hsm(
+    module, token_label=token_label, user_pin=user_pin)
 
-# Issue certificates — HSM keys sign transparently
-cert = ca.self_sign(era=(0, 1000))
-print(f"Issued cert: {cert.subject_id}")
-print(f"ML-DSA public key: {cert.signing_key_bytes.hex()[:32]}...")
-print(f"Ed25519 public key: {cert.classical_key_bytes.hex()}")
+ml_dsa_info = ml_dsa_hsm.generate_key(KeySpec(ML_DSA_65, "example-mldsa"))
+ed25519_info = ed25519_hsm.generate_key(KeySpec(ED25519, "example-ed25519"))
 
-# Clean up HSM keys when done
-hsm.destroy_key(ml_dsa_key.key_id)
-hsm.destroy_key(ed25519_key.key_id)
-hsm.close()
+# HsmKey gives both keys the sign/verify facade Bubble's signing helpers use.
+ml_dsa_key = HsmKey(ml_dsa_hsm, ml_dsa_info.key_id)
+ed25519_key = HsmKey(ed25519_hsm, ed25519_info.key_id)
+
+message = b"example payload"
+print("ML-DSA-65 signature bytes:", len(ml_dsa_key.sign(message)))
+print("Ed25519 signature bytes:", len(ed25519_key.sign(message)))
+print("ML-DSA-65 public key:", ml_dsa_key.public_key_bytes().hex()[:32], "...")
+
+ml_dsa_hsm.destroy_key(ml_dsa_info.key_id)
+ed25519_hsm.destroy_key(ed25519_info.key_id)
+ml_dsa_hsm.close()
+ed25519_hsm.close()
 
 print("HSM keys destroyed. ERA preserved: keys were computable, not stored.")

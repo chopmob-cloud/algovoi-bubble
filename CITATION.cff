@@ -12,8 +12,8 @@ authors:
 repository-code: "https://github.com/chopmob-cloud/algovoi-bubble"
 url: "https://chopmob-cloud.github.io/algovoi-bubble/"
 license: Apache-2.0
-version: 0.5.0
-date-released: 2026-12-17
+version: 0.7.0
+date-released: 2026-12-18
 keywords:
   - post-quantum
   - cryptography

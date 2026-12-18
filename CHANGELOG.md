@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-18
 
 ### Changed
 
@@ -13,7 +13,8 @@ All notable changes to this project are recorded here. The format follows
   the gate exercises the FALCON01 mutant: 45 mutants, 45 killed, 0 unproven,
   score 100.0%, and the KAT ML-KEM-768 VAL lane reports 10/55 matched with 45
   unreachable and 0 failed. GitHub CI remains without liboqs and reports 44
-  killed + 1 unproven. Evidence: `evidence/cleanroom-liboqs-gate-20261218.txt`.
+  killed + 1 unproven. Evidence: `evidence/cleanroom-liboqs-gate-20261218.txt`;
+  the v0.7.0 release run is recorded in `evidence/cleanroom-v0.7.0-20261218.txt`.
 
 ### Fixed
 
@@ -39,6 +40,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The clean-room gate ships in the repository (`scripts/gate.sh`,
+  `scripts/reproduce.sh`, `Dockerfile`, `.dockerignore`): `SOURCE_DATE_EPOCH`
+  pins the wheel timestamps so two runs on the pinned image give the same
+  wheel sha256, and an `EXPECTED_WHEEL_SHA256` mismatch fails the gate.
 - `bubble_hsm_mldsa`: a PKCS#11 ML-DSA-65 provider for `bubble_hsm` with
   PKCS#11 v3.2 and vendor profiles (`MlDsaProfile`,
   `aws_cloudhsm_profile`), fail-closed capability probing, custody-template
