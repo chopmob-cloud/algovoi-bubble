@@ -1,0 +1,83 @@
+# AlgoVoi Bubble v0.7.0 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: release/v0.7.0 (base a92e6f2 = main after PR #27)
+
+## Gated bytes
+
+Gated commit: 121715c8c8506ab00c10388d91b9f3e53f59f438
+Gated tree (git rev-parse HEAD^{tree}): dbdcabf27c03e23a1983c334fb88cb1af36a8239
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.7.0-py3-none-any.whl, 183,161 bytes, 40 py files,
+Version 0.7.0, sha256
+827104b52d80398a65fda3d230619533d21e885e84d25f02594c0f2e90287aea
+(identical across both gate runs and the extracted release asset).
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage (tag 0.17.0, commit
+53cad902c0e2b9104de2497c0cf2c86d1f6a2b83 checked), OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, cryptography 51.0.1, cbor2 6.3.0, pytest
+9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1,
+liboqs-python 0.17.0. SOURCE_DATE_EPOCH=1797572945 (commit timestamp).
+
+Command:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797572945 -t bubble-gate:v070-final2 .
+  docker run --rm bubble-gate:v070-final2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+stages rc=0: compileall, pytest, unittest, demo, conform, kat, harness,
+private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo.
+
+pytest: 1237 passed, 12 skipped, 131 subtests passed in 22.50s
+(unittest discover in the same image: Ran 1122 tests, OK (skipped=4))
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=45 killed=45 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (FAULT_SUMMARY certificate=refused:100/implicit:0/
+allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0
+authority_proof=refused:40/implicit:0/allowed:0/unexpected:0
+kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.7.0
+installed demo: RESULT: 174/174 checks passed
+WHEEL_SHA256=827104b52d80398a65fda3d230619533d21e885e84d25f02594c0f2e90287aea
+py_files: 40
+
+## Review rounds (Claude Code and Mistral lanes, mutant-calibrated)
+
+Round 1 on the release draft: both real lanes blocked. Findings held: two
+README tables still cited the pre-release clean-room log and one sentence
+still said "not the v0.5.0 figure" (fixed). Mistral's py-modules count
+finding was refuted: pyproject lists 40 py-modules including kem_binding and
+the gate wheel has 40 py files.
+
+Round 2 on the corrected draft: both real lanes blocked on the example file
+touched by the SPDX pass. Findings held: examples/hsm_bubbleca_integration.py
+generated an ECDSA key as its ML-DSA key, passed HSM KeyInfo objects to
+BubbleCA.from_private_keys (which requires cryptography key objects), and
+its docstring said python-pkcs11>=0.9. The example was rewritten to use
+MlDsa65Pkcs11Hsm for ML-DSA-65, Pkcs11Hsm for Ed25519, HsmKey for both, and
+to state the Stage 4 HOLD and the 0.10.1 floor.
+
+Round 3 on the final tree (mutant = CITATION.cff left at 0.5.0): Claude
+mutant -> block, Claude real -> clean findings []; Mistral mutant -> block,
+Mistral real -> clean findings []; both calibrations held on the same packet
+bytes.
