@@ -206,6 +206,13 @@ hazards:
   exercising code paths, but it is a software token; passing against it does
   not establish that a production HSM enforces attributes, FIPS behaviour or
   mechanism semantics.
+- **Software-token validation matrix (2026-12-18).** Four independent PKCS#11
+  software implementations were exercised against the v0.8.3 provider:
+  standard SoftHSM2 2.6.1, softhsm2pqc 0.1.6, Kryoptic 1.5.5 and NSS softoken
+  3.135.0. SoftHSM2, softhsm2pqc and Kryoptic pass the live suite; NSS passes
+  ECDSA and ML-DSA-65 but its Ed25519 `C_Sign` is broken (NSS bug 2075850) and
+  Bubble fails closed. Details and commands:
+  `evidence/software-token-validation-20261218.md`.
 
 ### 3.2 Cloud HSM and external-key services (surveyed 17 Dec 2026)
 

@@ -42,6 +42,11 @@ the v0.8.3 release tree. Raw log:
 
 Each mutation battery restored its mutated source byte-identically after the run.
 
+Software-token validation matrix (post-release, 2026-12-18): see
+`evidence/software-token-validation-20261218.md` for the four PKCS#11 software
+tokens exercised against the v0.8.3 tree (SoftHSM2 2.6.1, softhsm2pqc 0.1.6,
+Kryoptic 1.5.5 and NSS softoken 3.135.0) and the token-side findings.
+
 ## v0.8.2 release validation record (2026-12-18)
 
 ERA front door release: `era_verify.py` adds the `bubble-verify` console
