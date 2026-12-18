@@ -1,0 +1,101 @@
+# AlgoVoi Bubble v0.8.3 release clean-room validation record
+
+Date: 2026-12-18 (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/v0.8.3 (base 203d8ce = v0.8.2)
+
+## Gated bytes
+
+Gated commit: 407b8624fd3989c96970e67db635247ad811e1c5
+Gated tree (git rev-parse HEAD^{tree}): 588e8ea5631603981203a0e725891ec0edf0d00a
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.8.3-py3-none-any.whl, 193,143 bytes, 43 py files,
+Version 0.8.3, sha256
+f0567ef264306eaca440d526b204147514cfedc1bc53a52af9417f5dc36666b3
+(identical across both gate runs and the extracted release asset).
+
+## Change in this tree
+
+- `bubble_hsm_pkcs11.Pkcs11Hsm.generate_key` now pins `CKA_EC_PARAMS` to the
+  DER-encoded id-Ed25519 OID 1.3.101.112 (`06 03 2b 65 70`) on the
+  `EC_EDWARDS_KEY_PAIR_GEN` public template. Found by third-party software-token
+  testing against `effectivesecurity/softhsm2pqc:0.1.6` (image digest
+  sha256:54bf9c781b0436e216583eb18c51d90fc4f42e428df8f29371e9d34b2605fd54):
+  a bare EC_EDWARDS template failed `TemplateIncomplete`; with the DER OID it
+  succeeds.
+- One new unit test
+  `test_generate_key_pins_ed25519_curve_oid_for_ec_edwards_tokens` in
+  `tests/test_bubble_hsm_pkcs11.py`; the fake token now refuses an
+  EC_EDWARDS template without `CKA_EC_PARAMS` with `TemplateIncomplete`.
+  Pre-fix run of this test failed with
+  `bubble_hsm.HsmError: PKCS#11 key generation failed ... TemplateIncomplete`;
+  post-fix it passes. The reproduction is a test added with the fix; the live
+  token failure recorded below predates the fix.
+- Versions and current-state docs updated to 0.8.3; v0.8.2 record is left
+  historical. Module count still 43; tests 1287 passed; mutants still 63.
+- Third-party live token evidence (Docker image `bubble-pqc-token:test`,
+  Python 3.12.16, cryptography 51.0.1, python-pkcs11 0.10.1, token
+  `bubble-hsm-test` on softhsm2pqc:0.1.6): before the fix `ed25519` live test
+  failed `TemplateIncomplete` (51 passed, 1 failed); after the fix
+  `tests/test_bubble_hsm_pkcs11.py tests/test_bubble_hsm_mldsa.py` ran
+  53 passed, 0 failed. ML-DSA-65 on the same token reports capability
+  `ml-dsa-65`, mechanisms `0x1c`/`0x1d` (`CKM_ML_DSA_KEY_PAIR_GEN` 28,
+  `CKM_ML_DSA` 29), and live generate/sign/private-verify/public-key-verify
+  pass. The token's own `softhsm2pqc-selftest` reported all checks passed.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, cryptography 51.0.1, cbor2 6.3.0, pytest
+9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1,
+liboqs-python 0.17.0. SOURCE_DATE_EPOCH=1797601009 (commit timestamp).
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797601009 -t bubble-gate:v083b .
+  docker run --rm bubble-gate:v083b    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, kem, merge_gate,
+redteam, fault, gen_catalogue, gen_table, build, wheel_install, wheel_import,
+wheel_demo, wheel_verify).
+
+pytest: 1287 passed, 12 skipped, 150 subtests passed in 22.67s (run 2 same counts)
+unittest (clean-room image, separate check): Ran 1171 tests, OK (skipped=4)
+demo: RESULT: 174/174 checks passed
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 39/39; crl 6/6; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+kem 18/18; merge_gate 47/47; red-team checks=46 sound=46 bypass=0 error=0
+fail=0; fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, all allowed:0
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import/demo rc=0; installed version 0.8.3;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0 (installed `bubble-verify --json` reported ok true)
+WHEEL_SHA256=f0567ef264306eaca440d526b204147514cfedc1bc53a52af9417f5dc36666b3
+py_files: 43
+
+## Review rounds (Claude Code and Qwen4 lanes, mutant-calibrated)
+
+On the final bytes: Claude mutant -> block (missing EC_PARAMS in the planted
+mutant found); Claude real -> clean, findings []. Qwen4 mutant -> block (missing
+EC_PARAMS found); Qwen4 real -> clean, findings []. Non-blocking advice carried
+forward: consider checking CKA_EC_PARAMS on the EC_EDWARDS read path as the
+P-256 path does, and assert custody attributes on the Ed25519 test path.
+Current-state docs arithmetic (v0.8.3, 43 modules, 1287 passed/12 skipped/150
+subtests, Ran 1171 unittest, 63 mutants across 19 modules,
+cleanroom-v0.8.3-20261218.txt) was checked against the run.
