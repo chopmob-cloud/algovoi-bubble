@@ -48,16 +48,16 @@ list, not a pass.
 
 | # | Claim | Verdict | Evidence |
 |---|---|---|---|
-| X1 | X448 key agreement matches RFC 7748 section 5.2 scalar-multiplication vectors and the section 6.2 Curve448 Diffie-Hellman vector; malformed and small-order peer keys are refused | PASS | `tests/test_x448_agility.py`; mutations X44801-X44805 |
+| X1 | X448 key agreement matches RFC 7748 section 5.2 scalar-multiplication vectors and the section 6.2 Curve448 Diffie-Hellman vector; malformed and small-order peer keys are refused, and released-buffer/surrogate-suite inputs raise the named error | PASS | `tests/test_x448_agility.py`; mutations X44801-X44807 |
 | X2 | The hybrid combiner binds the X448 secret, the ML-KEM-768 secret, the transcript and the suite label under HKDF-SHA256 with length-prefixed inputs | PASS | `tests/test_x448_agility.py` (`HybridCombinerTests`, frozen vector `5d619df1...`) |
 | S1 | Any threshold shards reconstruct; fewer than threshold, duplicate x, x=0 and inconsistent shards are refused; commitments refuse tampered or shifted shards | PASS | `tests/test_shamir_split.py`; mutations SHAMIR01-SHAMIR06 |
 
 ## Mutation coverage
 
-56 single-point mutants across 18 modules, each a unique anchor killed by a
+58 single-point mutants across 18 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
-liboqs-python 0.17.0, so the Falcon mutant is exercised: all 56 are killed
-(`evidence/cleanroom-v0.8.0-20261218.txt`). GitHub CI runs without liboqs
+liboqs-python 0.17.0, so the Falcon mutant is exercised: all 58 are killed
+(`evidence/cleanroom-v0.8.1-20261218.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
 MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational

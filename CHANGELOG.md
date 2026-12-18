@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-18
+
+### Fixed
+
+- `x448_agility.py`: released `memoryview` inputs now raise
+  `X448ValidationError` ("must be bytes") instead of a raw `ValueError`, and a
+  `suite` label containing a lone UTF-16 surrogate raises
+  `X448ValidationError` ("suite must be valid UTF-8") instead of
+  `UnicodeEncodeError`.
+- Two new `mutation_harness.py` mutants (X44806, X44807) cover both guards and
+  two tests in `tests/test_x448_agility.py` pin them (18 tests in that file).
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

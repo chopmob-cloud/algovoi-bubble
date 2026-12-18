@@ -118,6 +118,16 @@ class ExchangeRefusalTests(unittest.TestCase):
         with self.assertRaises(X.X448ValidationError):
             X.exchange(bytes(range(56)), "not bytes")
 
+    def test_released_memoryview_is_refused_with_named_error(self):
+        view = memoryview(bytearray(56))
+        view.release()
+        with self.assertRaisesRegex(X.X448ValidationError, "must be bytes"):
+            X.exchange(view, bytes(range(56)))
+        mlkem_view = memoryview(bytearray(32))
+        mlkem_view.release()
+        with self.assertRaisesRegex(X.X448ValidationError, "must be bytes"):
+            X.hybrid_combine(bytes(56), mlkem_view, transcript=b"t")
+
     def test_zero_peer_key_is_refused_by_cryptography_and_wrapped(self):
         with self.assertRaises(X.X448ValidationError):
             X.exchange(bytes(range(1, 57)), bytes(56))
@@ -164,6 +174,12 @@ class HybridCombinerTests(unittest.TestCase):
         base = X.hybrid_combine(x, m, transcript=b"t")
         self.assertNotEqual(base, X.hybrid_combine(bytes(reversed(x)), m, transcript=b"t"))
         self.assertNotEqual(base, X.hybrid_combine(x, bytes(reversed(m)), transcript=b"t"))
+
+    def test_suite_with_lone_surrogate_is_refused_with_named_error(self):
+        with self.assertRaisesRegex(X.X448ValidationError, "valid UTF-8"):
+            X.hybrid_combine(
+                bytes(56), bytes(32), transcript=b"t", suite="a\ud800b"
+            )
 
     def test_hybrid_exchange_matches_combine(self):
         a_priv, a_pub = X.generate_keypair()

@@ -75,7 +75,10 @@ def _as_bytes(value, name: str) -> bytes:
     if isinstance(value, bytes):
         return value
     if isinstance(value, (bytearray, memoryview)):
-        return bytes(value)
+        try:
+            return bytes(value)
+        except (ValueError, BufferError) as exc:
+            raise X448ValidationError(f"{name} must be bytes") from exc
     raise X448ValidationError(f"{name} must be bytes")
 
 
@@ -182,11 +185,15 @@ def hybrid_combine(x448_shared, mlkem_shared, *, transcript, suite=SUITE_ID) -> 
         raise X448ValidationError("transcript must not be empty")
     if not isinstance(suite, str) or not suite:
         raise X448ValidationError("suite must be a non-empty string")
+    try:
+        suite_info = (suite + " hybrid-kdf").encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise X448ValidationError("suite must be valid UTF-8") from exc
     hkdf = HKDF(
         algorithm=hashes.SHA256(),
         length=HYBRID_SHARED_SECRET_BYTES,
         salt=t,
-        info=(suite + " hybrid-kdf").encode("utf-8"),
+        info=suite_info,
     )
     return hkdf.derive(_lp(x) + _lp(m))
 
