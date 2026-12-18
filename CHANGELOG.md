@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.2] - 2026-12-18
+
+### Added
+
+- `era_verify.py` and the `bubble-verify` console script: the ERA front door.
+  With no arguments it creates a temporary era store, seals a message under an
+  era key, opens it while the era is present, shreds the era (zero-overwrite
+  and removal through `EpochStore.prune`), and shows the same seal refused with
+  `era has been destroyed`. It also accepts a seal JSON file, an era store,
+  an optional vault-key file, `--shred` and `--json`, and refuses malformed
+  records with `EraVerifyError`.
+- 14 tests in `tests/test_era_verify.py` and five `mutation_harness.py`
+  mutants (ERA01-ERA05), including a can-fail control proving the demo reports
+  failure when an era is not actually destroyed. Module count 42 -> 43;
+  `pyproject.toml` adds `era_verify` and the `bubble-verify` script.
+
 ## [0.8.1] - 2026-12-18
 
 ### Fixed

@@ -68,6 +68,7 @@ ALL_TESTS = [
     "tests/test_bubble_hsm_pkcs11.py",
     "tests/test_x448_agility.py",
     "tests/test_shamir_split.py",
+    "tests/test_era_verify.py",
 ]
 
 # (name, target_file_under_src, old, new, [covering test files])
@@ -304,6 +305,26 @@ MUTANTS = [
      "    return _gf_pow(a, 254)",
      "    return _gf_pow(a, 253)  # SHAMIR06: wrong inverse exponent",
      ["tests/test_shamir_split.py"]),
+    ("ERA01-format-check-bypass", "era_verify.py",
+     "    if fmt != FORMAT:",
+     "    if False:  # ERA01: seal format check bypassed",
+     ["tests/test_era_verify.py"]),
+    ("ERA02-digest-check-bypass", "era_verify.py",
+     "    if actual != expected:",
+     "    if False:  # ERA02: plaintext digest check bypassed",
+     ["tests/test_era_verify.py"]),
+    ("ERA03-shred-current-wrong", "era_verify.py",
+     "    return store.prune(current=era + window + 1, vault_key=vault_key)",
+     "    return store.prune(current=era, vault_key=vault_key)  # ERA03: prune threshold not reached",
+     ["tests/test_era_verify.py"]),
+    ("ERA04-destroy-check-always-true", "era_verify.py",
+     '        ("era listed as destroyed", record["era"] in destroyed),',
+     '        ("era listed as destroyed", True),  # ERA04: destroy check bypassed',
+     ["tests/test_era_verify.py"]),
+    ("ERA05-bool-era-accepted", "era_verify.py",
+     "    if isinstance(value, bool) or not isinstance(value, int):",
+     "    if not isinstance(value, int):  # ERA05: bool accepted as an era",
+     ["tests/test_era_verify.py"]),
 ]
 
 # Mutants whose covering path only exists when an optional backend is present.

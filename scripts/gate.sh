@@ -147,12 +147,12 @@ $PY -m build --wheel > /tmp/bubble-build.out 2>&1
 note $? build
 tail -2 /tmp/bubble-build.out
 
-echo "=== 20. wheel install, import, demo ==="
+echo "=== 20. wheel install, import, demo, verify ==="
 env -u PYTHONPATH $PY -m pip install --quiet --force-reinstall dist/*.whl > /tmp/bubble-wheelinstall.out 2>&1
 note $? wheel_install
 (
   cd /tmp || exit 1
-  env -u PYTHONPATH $PY -c "import bubble_hsm, bubble_hsm_pkcs11, bubble_demo; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
+  env -u PYTHONPATH $PY -c "import bubble_hsm, bubble_hsm_pkcs11, bubble_demo, era_verify; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
 )
 note $? wheel_import
 cat /tmp/bubble-wheelimport.out
@@ -162,6 +162,12 @@ cat /tmp/bubble-wheelimport.out
 )
 note $? wheel_demo
 grep -E "RESULT" /tmp/bubble-wheeldemo.out | tail -1
+(
+  cd /tmp || exit 1
+  env -u PYTHONPATH bubble-verify --json > /tmp/bubble-wheelverify.out 2>&1
+)
+note $? wheel_verify
+grep -E '"ok": true' /tmp/bubble-wheelverify.out | tail -1
 
 echo "=== 21. wheel sha and file count ==="
 WHEEL_SHA="$(sha256sum dist/*.whl | cut -d' ' -f1)"

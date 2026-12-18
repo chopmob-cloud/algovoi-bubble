@@ -20,7 +20,8 @@ sales conversation, a README or a handover.
 > modules that ship in this repository and the shipped tests that enforce them are
 > mapped in the Shipped edition table further down. Stage 4 live wiring and HSM
 > custody remain HOLD/unshipped; X448 key agreement and the Shamir threshold split
-> ship as of v0.8.0 (`x448_agility.py`, `shamir_split.py`).
+> ship as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the ERA front door
+> `era_verify.py` and `bubble-verify` ship as of v0.8.2.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|
@@ -85,6 +86,7 @@ stops doing what it says. These are the claims a reader of *this* repository can
 | `sats_limits.py` | `test_limits.py`, `test_limits_wiring.py` | path depth, segment size, block count, ledger and artefact sizes are bounded at the entry points |
 | `x448_agility.py` | `test_x448_agility.py` | X448 matches the RFC 7748 vectors, malformed and small-order peers are refused, and the hybrid combiner binds both secrets, transcript and suite under HKDF-SHA256 |
 | `shamir_split.py` | `test_shamir_split.py` | any threshold shards reconstruct; too-few, duplicate-x, x=0 and inconsistent shards are refused; commitments refuse tampered shards |
+| `era_verify.py` | `test_era_verify.py` | a seal opens under its era key and is refused with `era has been destroyed` after the era is shredded; malformed records are refused with `EraVerifyError` |
 | `sats_seal.py` | `test_seal.py`, `test_repro.py`, `test_limits_wiring.py` | seal, verify, stage and reproduction writes are atomic, size-budgeted and refuse malformed manifests or belongings |
 
 `test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
