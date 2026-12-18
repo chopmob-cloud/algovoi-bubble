@@ -19,18 +19,20 @@ specific language governing permissions and limitations under the License.
 --------------------------------------------------------------------------------
 Scope of this edition
 
-This repository publishes the Bubble reference implementation: src/ (40
+This repository publishes the Bubble reference implementation: src/ (42
 modules — key derivation, era management, algorithm migration, intent shredding,
 sign binding, SCITT adapter, chain context, the PKI layer, CRL and CRL fetch,
 root custody, composite authority, KEM binding, the HSM custody adapters
-(ECDSA P-256, Ed25519 and ML-DSA-65 PKCS#11), and the operational core:
+(ECDSA P-256, Ed25519 and ML-DSA-65 PKCS#11), X448 key agreement
+(`x448_agility.py`), the Shamir threshold split (`shamir_split.py`), and the
+operational core:
 sealing, custody, ledger/key anchoring, epoch storage, lifecycle, signing, pack
 verification, canonicalisation, domain separation, limits and gate logging),
 tests/, golden conformance vectors (vectors/), NIST CAVP KAT fixtures
 (kat/cavp/), the mutation harness and batteries (tools/), documentation (docs/),
 evidence logs (evidence/), and media (media/).
 
-X448 and the Shamir threshold split are not shipped in this edition. Stage 4
+X448 key agreement and the Shamir threshold split ship in this edition. Stage 4
 (live wiring) remains owner-approval HOLD. No live wiring and no destructive
 capability are granted by this edition.
 

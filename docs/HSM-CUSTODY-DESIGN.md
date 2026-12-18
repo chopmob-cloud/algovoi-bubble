@@ -73,7 +73,6 @@ date; HSM roadmaps move quickly and must be re-checked before implementation.
 - Implementation, stubs or wiring; live key material; contract negotiations;
   HSM procurement.
 - Stage 4 live issuance / live wiring (remains HOLD).
-- X448 and the Shamir threshold split (still unshipped).
 - HSM-internal threshold signing. Bubble's threshold remains
   `CompositeAuthority`'s k-of-n over distinct lineages.
 - Making the HKDF era ratchet or the life seed run inside an HSM; making

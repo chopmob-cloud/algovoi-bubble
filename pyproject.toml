@@ -34,7 +34,7 @@ bubble-demo = "bubble_demo:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["bubble_conform", "bubble_crl", "bubble_demo", "bubble_hsm", "bubble_hsm_mldsa", "bubble_hsm_pkcs11", "bubble_kat", "bubble_merge", "bubble_pki", "bubble_version", "bubble_life", "bubble_sign", "canary", "chain_context", "composite_authority", "crl_fetch", "destroy_order", "epoch_store", "era_kdf", "exposure", "exposure_report", "falcon_agility", "gate_run", "kem_binding", "ledger_key", "make_bubble_vectors", "migration_window", "pack_verify", "rng_policy", "root_custody", "sats_canon", "sats_custody", "sats_domain", "sats_limits", "sats_seal", "scitt_binding", "shred_intent", "sign_binding", "suite_providers", "suite_registry"]
+py-modules = ["bubble_conform", "bubble_crl", "bubble_demo", "bubble_hsm", "bubble_hsm_mldsa", "bubble_hsm_pkcs11", "bubble_kat", "bubble_merge", "bubble_pki", "bubble_version", "bubble_life", "bubble_sign", "canary", "chain_context", "composite_authority", "crl_fetch", "destroy_order", "epoch_store", "era_kdf", "exposure", "exposure_report", "falcon_agility", "gate_run", "kem_binding", "ledger_key", "make_bubble_vectors", "migration_window", "pack_verify", "rng_policy", "root_custody", "sats_canon", "sats_custody", "sats_domain", "sats_limits", "sats_seal", "scitt_binding", "shamir_split", "shred_intent", "sign_binding", "suite_providers", "suite_registry", "x448_agility"]
 
 [tool.setuptools.dynamic]
 version = { attr = "bubble_version.__version__" }

@@ -71,6 +71,10 @@ Explicitly not covered, and not claimed:
 | A proof for one merge is retargeted to a different destination, or reused after the parents' content changed | `out_dir` and every alive era digest are bound into the signed challenge; a proof over one act is refused for any other | `MergeBindingAuthorityTests::test_approval_cannot_be_retargeted_to_another_destination`, `::test_change_before_merge_is_refused_by_the_authority`; mutation MG7 |
 | Era-name aliasing (`1` vs `000000000001`), non-canonical names (`01`), numeric names longer than 20 digits, a shared era that differs between parents, or an era-count/size bomb | `_era_files` accepts only canonical unique names, refuses an overlong numeric name, refuses a shared era whose two copies differ, and caps counts/sizes (4096 eras, 64 MiB per era) before hashing | mutations MG43–MG47; `tests/test_bubble_merge.py::MergeBindingChallengeTests` |
 | CRL refetch returns a lower era than the one already accepted, un-revoking a certificate | `CRLFetcher` refuses any fetched CRL whose era is below the latest accepted era for that issuer (T5) | mutation M6; `tests/test_crl_fetch.py::T5RollbackTests` |
+| Small-order or malformed X448 peer public key | explicit length checks, small-order refusal, and an all-zero shared-secret guard | mutations X44801-X44803; `tests/test_x448_agility.py` |
+| Hybrid combiner ambiguity or context transplant | length-prefixed inputs and transcript/suite bound under HKDF-SHA256 | mutations X44804, X44805; frozen hybrid vector; `tests/test_x448_agility.py` |
+| Shamir reconstruction from too few, duplicated or malformed shards | threshold count, x!=0, duplicate-x, length and parameter guards | mutations SHAMIR01-SHAMIR03, SHAMIR05, SHAMIR06; `tests/test_shamir_split.py` |
+| Tampered shard presented for reconstruction | domain-separated SHA-256 commitments checked before interpolation (`combine_verified`) | mutation SHAMIR04; `tests/test_shamir_split.py` |
 
 ## 4. Residual risks
 
@@ -142,12 +146,12 @@ Explicitly not covered, and not claimed:
   without liboqs.** `falcon_agility.py` is optional agility code; its verify
   guard mutant is exercised wherever liboqs is present. The clean-room gate
   image builds liboqs 0.17.0 with `liboqs-python` 0.17.0, and the 2026-12-18
-  run reports 45/45 killed, score 100.0%
-  (`evidence/cleanroom-liboqs-gate-20261218.txt`). GitHub CI (ubuntu-latest,
+  v0.8.0 run reports 56/56 killed, score 100.0%
+  (`evidence/cleanroom-v0.8.0-20261218.txt`). GitHub CI (ubuntu-latest,
   no liboqs) still classifies the mutant unproven, its covering test
   early-returning on the refusal path; it is never counted as a pass. An
   earlier liboqs-host record (`evidence/cleanroom-liboqs-20261215.txt`,
-  42/42) predates MW02 and the HSM01/HSM02 mutants.
+  42/42) predates MW02, the HSM01/HSM02 mutants and the X448/SHAMIR mutants.
 
 ## 5. Empirical validation
 
@@ -159,10 +163,10 @@ The guards above are not asserted; they are exercised:
   (`evidence/cleanroom-public-20261215.txt`); PKI red-team battery 46/46 sound
   (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
-- 45 single-point mutants across 16 modules, each killed by a named test:
-  45 killed in the clean-room gate image on 2026-12-18
-  (`evidence/cleanroom-liboqs-gate-20261218.txt`); GitHub CI without liboqs
-  reports 44 killed + 1 unproven (FALCON01, whose covering test early-returns
+- 56 single-point mutants across 18 modules, each killed by a named test:
+  56 killed in the clean-room gate image on 2026-12-18
+  (`evidence/cleanroom-v0.8.0-20261218.txt`); GitHub CI without liboqs
+  reports 55 killed + 1 unproven (FALCON01, whose covering test early-returns
   on the refusal path there, so it is classified unproven, never a pass). The
   MW02 constructor mutant is killed in both. The PKI layer adds
   39 mutants (39/39 killed) via `tools/pki_mutation_check.py`; the
@@ -188,5 +192,6 @@ The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. As of
 v0.5.0 the operational core (sealing, custody, ledger/key anchoring, epoch
 storage, lifecycle, signing, pack verification, canonicalisation, domain
 separation, limits and gate logging) ships and is covered by the tests and
-mutation battery above. X448, the Shamir threshold split, HSM-backed live
-custody and live wiring remain unshipped or HOLD.
+mutation battery above. X448 key agreement and the Shamir threshold split ship
+as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); HSM-backed live custody
+and live wiring remain HOLD.

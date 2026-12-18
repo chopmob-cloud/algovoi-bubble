@@ -44,15 +44,23 @@ list, not a pass.
 | H2 | Habitat provenance is recorded as a binding kind, never a comment | PASS | `tests/test_chain_context.py`, provenance registry |
 | H3 | The full habitat set is pinned by a single aggregate freeze digest | PASS | `tests/test_chain_context.py`, TestHabitatFreeze |
 
+## X448 and Shamir threshold split
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| X1 | X448 key agreement matches RFC 7748 section 5.2 scalar-multiplication vectors and the section 6.2 Curve448 Diffie-Hellman vector; malformed and small-order peer keys are refused | PASS | `tests/test_x448_agility.py`; mutations X44801-X44805 |
+| X2 | The hybrid combiner binds the X448 secret, the ML-KEM-768 secret, the transcript and the suite label under HKDF-SHA256 with length-prefixed inputs | PASS | `tests/test_x448_agility.py` (`HybridCombinerTests`, frozen vector `5d619df1...`) |
+| S1 | Any threshold shards reconstruct; fewer than threshold, duplicate x, x=0 and inconsistent shards are refused; commitments refuse tampered or shifted shards | PASS | `tests/test_shamir_split.py`; mutations SHAMIR01-SHAMIR06 |
+
 ## Mutation coverage
 
-45 single-point mutants across 16 modules, each a unique anchor killed by a
+56 single-point mutants across 18 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
-liboqs-python 0.17.0, so the Falcon mutant is exercised: all 45 are killed
-(`evidence/cleanroom-liboqs-gate-20261218.txt`). GitHub CI runs without liboqs
+liboqs-python 0.17.0, so the Falcon mutant is exercised: all 56 are killed
+(`evidence/cleanroom-v0.8.0-20261218.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
-MW02 constructor mutant is killed. The operational
+MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational
 core adds 81 mutants in `tools/private_core_mutation_check.py`, 81/81 killed in
 the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`).
 

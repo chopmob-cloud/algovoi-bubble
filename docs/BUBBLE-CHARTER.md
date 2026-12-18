@@ -1,15 +1,16 @@
 # Bubble Framework Charter
 
-Version 0.2 (v0.5.0 edition). Status: DRAFT for owner sign-off. This document
+Version 0.2 (v0.8.0 edition). Status: DRAFT for owner sign-off. This document
 grants no capability and authorises no live change. Live wiring remains behind
 the server-enforced operator approval gate, unchanged.
 
 This edition of the charter covers the reference implementation shipped in
 this repository, including the operational core (sealing, custody, ledger/key
 anchoring, epoch storage, lifecycle, signing, pack verification,
-canonicalisation, domain separation, limits and gate logging). X448, the Shamir
-threshold split, HSM-backed live custody and Stage 4 live wiring remain
-unshipped or on HOLD.
+canonicalisation, domain separation, limits and gate logging), X448 key
+agreement (`x448_agility.py`) and the Shamir threshold split
+(`shamir_split.py`). HSM-backed live custody and Stage 4 live wiring remain
+on HOLD.
 
 ## 0. The sentence an owner would sign
 
@@ -43,10 +44,10 @@ This edition ships key derivation, era management, algorithm migration, intent
 shredding, sign binding, SCITT binding, chain context, the PKI layer and the
 operational core (sealing, custody, ledger/key anchoring, epoch storage,
 lifecycle, signing, pack verification, canonicalisation, domain separation,
-limits and gate logging), with their test suite, golden conformance vectors,
-NIST CAVP KAT fixtures, mutation harness, and evidence logs. X448 and the
-Shamir threshold split are not shipped in this edition; Stage 4 live wiring
-remains owner-approval HOLD.
+limits and gate logging), X448 key agreement and the Shamir threshold split,
+with their test suite, golden conformance vectors, NIST CAVP KAT fixtures,
+mutation harness, and evidence logs. Stage 4 live wiring remains
+owner-approval HOLD.
 
 ## 0.5 Assumptions and non-goals
 
@@ -84,10 +85,10 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 1178 passed, 4 skipped, 131 subtests passed (v0.5.0 release clean room) | `evidence/cleanroom-v0.5.0-20261217.txt` |
+| test suite | 1270 passed, 12 skipped, 150 subtests passed (v0.8.0 release clean room) | `evidence/cleanroom-v0.8.0-20261218.txt` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 45 single-point mutants across 16 modules; 45 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 44 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 39 PKI mutants (39/39 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 6 CRL (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
+| mutation harness | 56 single-point mutants across 18 modules; 56 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 55 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 39 PKI mutants (39/39 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 6 CRL (6/6), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, irreversible in the measured path | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |

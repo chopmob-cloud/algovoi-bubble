@@ -121,7 +121,9 @@ is supplied by an integration owner.
   the remaining mentions are in README.md, CHANGELOG.md, this document, the
   root-key custody design note and the demo transcript, all describing the
   **private, unshipped** custody module, not this repo's code) — see the design
-  note Section 0 for the full citation.
+  note Section 0 for the full citation. v0.8.0 now ships plain Shamir in
+  `shamir_split.py` and X448 in `x448_agility.py`; the wider estate's
+  passphrase-wrapped shard custody remains outside this edition.
 - **No concrete `max_era_span` recommendation** (F21, shipped as an opt-in
   mechanism this session) — the cap is real and enforced, but no specific
   number is recommended anywhere in this repo, since no rotation-cadence

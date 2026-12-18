@@ -4,6 +4,37 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-18
+
+### Added
+
+- `x448_agility.py`: RFC 7748 X448 key agreement with exact 56-byte key and
+  shared-secret lengths, named validation refusals (malformed encodings,
+  invalid and small-order peer public keys, and an explicit all-zero shared
+  secret guard), CSPRNG and vector-only seeded key generation, and
+  `hybrid_combine` / `hybrid_exchange` mixing X448 with ML-KEM-768 under
+  HKDF-SHA256 with length-prefixed inputs and bound transcript and suite
+  label. RFC 7748 section 5.2 scalar-multiplication vectors and the section
+  6.2 Curve448 Diffie-Hellman vector are frozen in the tests.
+- `shamir_split.py`: byte-wise Shamir threshold secret sharing over GF(2^8)
+  (AES polynomial 0x11b), 1 <= threshold <= shares <= 255, strict shard
+  validation (x-coordinate 0 reserved and refused, duplicate x refused across
+  every supplied shard, consistent payload sizes, non-empty secret),
+  domain-separated SHA-256 shard commitments with constant-time verification,
+  and `combine_verified` which checks every shard against its commitment
+  before interpolation. The module states that plain Shamir is a threshold,
+  not a custody control: k shards reconstruct the secret.
+- 33 new tests across `tests/test_x448_agility.py` (16) and
+  `tests/test_shamir_split.py` (17); 11 new `mutation_harness.py` mutants
+  (X44801-X44805 and SHAMIR01-SHAMIR06), all killed in the clean-room gate
+  image. Module count 40 -> 42 and `pyproject.toml` py-modules updated.
+
+### Changed
+
+- README, NOTICE, CITATION, charter, claims, threat model, annex and design
+  notes now record X448 and the Shamir threshold split as shipped primitives
+  rather than unshipped; Stage 4 live issuance remains owner-approval HOLD.
+
 ## [0.7.0] - 2026-12-18
 
 ### Changed

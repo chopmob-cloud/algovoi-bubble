@@ -14,12 +14,12 @@ invariants below are the normative text.
 These are the properties that must survive every change. Each names the code that enforces it and the
 check that fails if it is removed.
 
-> **Scope.** As of v0.5.0 the modules named below ship in `src/` with their tests
+> **Scope.** As of v0.8.0 the modules named below ship in `src/` with their tests
 > in `tests/`: `bubble_merge.py`, `bubble_conform.py`, `bubble_kat.py`,
 > `epoch_store.py`, `bubble_life.py`, `gate_run.py`, `sats_seal.py`,
-> `pack_verify.py`, `exposure.py` and `exposure_report.py`. The commands in this
-> document can be run from a repository clone. X448, the Shamir threshold split
-> and Stage 4 live wiring are not part of this edition.
+> `pack_verify.py`, `exposure.py`, `exposure_report.py`, `x448_agility.py` and
+> `shamir_split.py`. The commands in this document can be run from a repository
+> clone. Stage 4 live wiring is not part of this edition.
 
 ## I1 — The era is the unit of risk, and a shredded era never returns
 
