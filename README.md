@@ -126,6 +126,11 @@ build, install and import checks pass inside the same container. HSM live custod
 was proven in a separate SoftHSM2 container on 2026-12-17 (see
 [`evidence/cleanroom-v0.6.0-20261217.txt`](evidence/cleanroom-v0.6.0-20261217.txt)).
 
+The software-token validation matrix across four PKCS#11 tokens (SoftHSM2 2.6.1,
+softhsm2pqc 0.1.6, Kryoptic 1.5.5 and NSS softoken 3.135.0) is recorded in
+[`evidence/software-token-validation-20261218.md`](evidence/software-token-validation-20261218.md);
+software tokens are portability evidence only, not hardware custody.
+
 Earlier clean-room logs are retained as history:
 [`evidence/cleanroom-v0.5.0-20261217.txt`](evidence/cleanroom-v0.5.0-20261217.txt),
 [`evidence/cleanroom-public-20261215.txt`](evidence/cleanroom-public-20261215.txt),
