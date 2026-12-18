@@ -37,6 +37,9 @@ regexes = [
     # Bubble docs: the type name in a docstring is not a secret
     # (src/kem_binding.py: "private_key: MLKEM768PrivateKey object.").
     '''^MLKEM768PrivateKey$''',
+    # Bubble mutation harness: the mutant id literal "X44801-zero-shared-secret"
+    # precedes this module filename, which generic-api-key reads as a secret.
+    '''^x448_agility\.py$''',
 ]
 paths = [
     '''gitleaks\.toml''',
