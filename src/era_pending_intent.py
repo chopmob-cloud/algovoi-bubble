@@ -275,6 +275,10 @@ class PendingJournal:
                 self._load()
             else:
                 self._load()
+                if not self.anchor_path.exists():
+                    # Establish an empty anchor before the first append so a
+                    # first-append crash still has a valid prefix to recover to.
+                    self._write_anchor(0, _EMPTY_PREV)
 
     @classmethod
     def recover(cls, path: pathlib.Path | str, *, mac_key: bytes,
@@ -284,8 +288,9 @@ class PendingJournal:
 
         This is the fresh-process form of :meth:`recover_anchor`: the full
         chain is verified and the existing anchor must be a prefix of it before
-        the anchor is rewritten. The returned instance is then reopened with
-        the normal anchor check.
+        the anchor is rewritten. A missing anchor is refused when the journal
+        is non-empty; the returned instance is then reopened with the normal
+        anchor check.
         """
         return cls(
             path, mac_key=mac_key, anchor_path=anchor_path,
@@ -499,12 +504,16 @@ class PendingJournal:
                 raise PendingJournalError("journal empty but anchor is non-empty")
             target_seq, target_mac = 0, _EMPTY_PREV
         else:
-            if anchor is not None and anchor["seq"] != 0:
+            if anchor is None:
+                raise PendingJournalError(
+                    "non-empty journal has no anchor; refusing recovery without a prefix"
+                )
+            if anchor["seq"] != 0:
                 if anchor["seq"] > len(records) or not hmac.compare_digest(
                     records[anchor["seq"] - 1]["mac"], anchor["mac"]
                 ):
                     raise PendingJournalError("anchor is not a prefix of the journal chain")
-            elif anchor is not None and anchor["mac"] != _EMPTY_PREV:
+            elif anchor["mac"] != _EMPTY_PREV:
                 raise PendingJournalError("empty anchor must carry the empty MAC")
             target_seq, target_mac = head["seq"], head["mac"]
         self._write_anchor(target_seq, target_mac)
@@ -514,8 +523,8 @@ class PendingJournal:
         """Re-anchor after a crash between a journal append and anchor replace.
 
         The complete chain is re-verified under the lock first. Recovery is
-        refused unless the existing anchor (if any) is a prefix of that chain,
-        so a deleted/replaced anchor cannot silently bless a different history.
+        refused unless an existing anchor is a prefix of that chain, so a
+        deleted/replaced anchor cannot silently bless a different history.
         A fresh process that cannot construct a normal journal after such a
         crash uses :meth:`PendingJournal.recover` instead.
         """
