@@ -1,0 +1,85 @@
+# AlgoVoi Bubble v1.0.0 r6 red-team F1 crash-recovery fix clean-room record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Code/docs commit under test: `5a90daeecf484a4a949877f8874295a79faf5b4f`
+Tree under test: `9a8d7d5991c0e4372ee66b3ebdfdcdc56d961076`
+Gate image: `bubble-gate:r6final` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This is an in-place v1.0.0 update, not a new version. It supersedes the earlier
+in-place v1.0.0 publish at commit
+`93b2bf9e810908d9f1b31bc0987c6487dd6bac2e` and wheel sha256
+`ade90308e3d2f6f927712754a45fcee5608b6d9dc633c144e3ebc6fbd7b56bec`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction. Stage 4
+live issuance remains on the owner-approval HOLD.
+
+## Red-team finding F1 and fix
+
+The v1.0.0 RC single-lane red-team pass reported one high finding:
+
+- after a crash between the journal fsync and the anchor replace,
+  `PendingJournal(...)` called `_load()` with the anchor check enabled and
+  raised `PendingJournalError: journal head does not match anchor` in a fresh
+  process, leaving no instance on which the documented `recover_anchor()`
+  could be called.
+
+Fix in `src/era_pending_intent.py`:
+
+- `PendingJournal.__init__` accepts keyword-only `recover=False`; normal
+  construction still refuses a mismatched anchor.
+- `PendingJournal.recover(path, mac_key=..., anchor_path=...)` is the
+  fresh-process operator recovery entry point. It opens under the journal
+  lock, verifies the complete chain with `check_anchor=False`, requires the
+  existing anchor (if any) to be a prefix of that chain, rewrites the anchor
+  through the existing atomic temp-file path, then reopens with the normal
+  anchor check.
+- `recover_anchor()` remains for a live instance and shares the locked
+  recovery implementation with the fresh-process path.
+
+Regression tests added to `tests/test_era_pending_intent.py`:
+
+- `test_fresh_process_recovery_after_crash_window`
+- `test_fresh_process_recovery_refuses_non_prefix_anchor`
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r6final` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1469 passed, 12 skipped, 150 subtests passed`
+- four custody modules: `57 passed` (`era_share_vault`, `era_custody_topology`,
+  `era_action_policy`, `era_pending_intent`)
+- public mutation harness: 63/63 killed
+- private-core battery: 84/84
+- PKI mutation battery: 41/41
+- CRL battery: 8/8; CRL-fetch: 7/7; root-custody: 6/6; composite-authority:
+  14/14; custody: 17/17; era-custody: 7/7; era_quorum: 40/40; era_share_vault:
+  17/17; era_action_policy: 16/16
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `258776` bytes,
+  sha256 `1df8d3a86308f8ad294cc0589fdcbe51ba4e60cde6bee5e77e8037650aaa90f5`,
+  56 py files; two runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r6-gate1.log`,
+`/root/bubble-r6-gate2.log` (runs on `bubble-gate:r6final`,
+`SOURCE_DATE_EPOCH=1797682200`).
+
+## Stress and adversarial checks
+
+Run inside `bubble-gate:r6final` with the final source mounted at `/work`:
+
+- `custody_stress.py`: `ok: true`, `failures: []`
+- certificate fuzz: 300/300 refused
+- concurrent journal appends: 400 appends, 0 errors, anchor sequence 400
+  (2.255 s)
+- veto/finalize race: 120/120 rounds correct
+- vault stress: 12 reconstructions, 150/150 tamper probes refused
+- journal probes edit/truncate/delete-anchor/forged-record/wrong-anchor-MAC/
+  symlink-anchor: all refused
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `9a8d7d5991c0e4372ee66b3ebdfdcdc56d961076` is this file alone. The wheel
+was built from the gated tree before this file was added.
