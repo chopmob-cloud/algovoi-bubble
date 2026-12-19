@@ -1,0 +1,100 @@
+# AlgoVoi Bubble v1.0.0 final public build clean-room validation record
+
+Date: 2026-12-19 release cycle (GMT)
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/v1.0.0-software-ready-ladder-plugins (base 804f370 = v0.9.0 release, v0.9.1 uncommitted work included)
+
+## Gated bytes
+
+Gated tree (git write-tree, code and docs): 423565e4420798f88f2ff881916e656a4eee4830
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Gate command: docker run --rm -e SOURCE_DATE_EPOCH=1797682200 bubble-gate:v100final7
+Two independent gate runs were made on the same tree; both exited GATE_EXIT=0 with
+identical wheel sha256 and byte count.
+
+## Gate run 1 (exact log lines)
+
+1404 passed, 12 skipped, 150 subtests passed in 40.12s
+unittest rc=0
+RESULT: 174/174 checks passed
+conform rc=0
+vectors: 86/86 matched
+overall: PASS
+kat rc=0
+harness rc=0
+mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private rc=0
+mutants=81 killed=81 survived=0 unproven=0
+SUMMARY: 41/41 caught; missed/unapplied=[]
+SUMMARY: 8/8 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 6/6 caught; missed/unapplied=[]
+SUMMARY: 14/14 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 34/34 caught; missed/unapplied=[]
+SUMMARY: mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+SUMMARY: 47/47 caught; missed/unapplied=[]
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+fault gate: PASS
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+generated docs: unchanged
+=== 19. wheel build (SOURCE_DATE_EPOCH) ===
+SOURCE_DATE_EPOCH=1797682200
+installed version 1.0.0
+RESULT: 174/174 checks passed
+  "ok": true,
+WHEEL_FILE=algovoi_bubble-1.0.0-py3-none-any.whl
+WHEEL_BYTES=237848
+WHEEL_SHA256=2efbbce3eeda903748d171dce66a929d7f865c156a4b7b408cf2d5bd9b151c14
+py_files: 52
+GATE_EXIT=0
+GATE_EXIT=0
+
+## Gate run 2 (exact log lines)
+
+1404 passed, 12 skipped, 150 subtests passed in 39.94s
+unittest rc=0
+RESULT: 174/174 checks passed
+conform rc=0
+vectors: 86/86 matched
+overall: PASS
+kat rc=0
+harness rc=0
+mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private rc=0
+mutants=81 killed=81 survived=0 unproven=0
+SUMMARY: 41/41 caught; missed/unapplied=[]
+SUMMARY: 8/8 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 6/6 caught; missed/unapplied=[]
+SUMMARY: 14/14 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 7/7 caught; missed/unapplied=[]
+SUMMARY: 34/34 caught; missed/unapplied=[]
+SUMMARY: mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+SUMMARY: 47/47 caught; missed/unapplied=[]
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+fault gate: PASS
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+generated docs: unchanged
+=== 19. wheel build (SOURCE_DATE_EPOCH) ===
+SOURCE_DATE_EPOCH=1797682200
+installed version 1.0.0
+RESULT: 174/174 checks passed
+  "ok": true,
+WHEEL_FILE=algovoi_bubble-1.0.0-py3-none-any.whl
+WHEEL_BYTES=237848
+WHEEL_SHA256=2efbbce3eeda903748d171dce66a929d7f865c156a4b7b408cf2d5bd9b151c14
+py_files: 52
+GATE_EXIT=0
+GATE_EXIT=0
+
+## Review lanes on this build
+
+- Qwen4 security lane: clean (113.8 s) on the final7 packet.
+- Mistral security lane: clean (261.2 s) on the final7 packet.
+- DeepSeek security lane: block (security_real), block (security_mutant), broken (redteam_real); dissent recorded in scratch/v100-validation/v100_deepseek8.log.
+- Claude Code lane: unavailable at validation time; to be run when available.
+- Plain gitleaks run on the final7 tree: no leaks found; planted control fired.

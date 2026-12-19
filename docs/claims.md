@@ -22,7 +22,9 @@ sales conversation, a README or a handover.
 > custody remain HOLD/unshipped; X448 key agreement and the Shamir threshold split
 > ship as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the ERA front door
 > `era_verify.py` and `bubble-verify` ship as of v0.8.2; the ERA threshold custody
-> and Perishable Habitat Quorum overlays ship as of v0.9.0.
+> and Perishable Habitat Quorum overlays ship as of v0.9.0. v1.0.0 is the
+> terminal public build and adds the frozen custody plugin API, author kit,
+> TCK, broker protocol and authenticated journal records.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|
@@ -89,7 +91,11 @@ stops doing what it says. These are the claims a reader of *this* repository can
 | `shamir_split.py` | `test_shamir_split.py` | any threshold shards reconstruct; too-few, duplicate-x, x=0 and inconsistent shards are refused; commitments refuse tampered shards |
 | `era_verify.py` | `test_era_verify.py` | a seal opens under its era key and is refused with `era has been destroyed` after the era is shredded; malformed records are refused with `EraVerifyError` |
 | `era_custody.py` | `test_era_custody.py` | threshold root custody over `shamir_split`; the root commitment binds version, k, n and seed; malformed metadata, shards and cross-split material are refused; context wiping is best-effort only |
-| `era_quorum.py` | `test_era_quorum.py` | hybrid ML-DSA-65 + Ed25519 breaths bound to suite, era, habitat, chain epoch, expiry, purpose and counter; atomic snapshot journal fails closed and refuses non-rollback counter replay; journal records monotonic chain/now epochs and drops non-JSON torn tails while refusing JSON tails unless explicitly accepted with matching external-checkpoint counters and epoch high-water marks (all recovery calls require those checkpoint values and refuse a missing journal); drift is next-era only; I9 selection is runtime cross-checked and signal coverage is preserved; rollback and first-use caller-clock trust remain disclosed residuals requiring an external checkpoint |
+| `era_quorum.py` | `test_era_quorum.py` | hybrid ML-DSA-65 + Ed25519 breaths bound to suite, era, habitat, chain epoch, expiry, purpose and counter; atomic snapshot journal fails closed and refuses non-rollback counter replay; v2 records carry a `prev_mac`/HMAC-SHA256 chain requiring a caller-supplied `mac_key` of at least 32 bytes, reject tampering, chain splicing, wrong keys and v1 downgrade after v2 while loading legacy v1 only before authenticated records with explicit `allow_legacy=True` and a matching external `legacy_checkpoint`; journal records monotonic chain/now epochs and drops non-JSON torn tails while refusing JSON tails unless explicitly accepted with matching external-checkpoint counters and epoch high-water marks (all recovery calls require those checkpoint values and refuse a missing journal); drift is next-era only; I9 selection is runtime cross-checked and signal coverage is preserved; rollback, key-holder forgery and first-use caller-clock trust remain disclosed residuals requiring an external checkpoint |
+| `bubble_custody.py` | `test_bubble_custody.py`, `test_bubble_custody_plugins.py` | the built-in ladder is openable only by name, software is sandbox-only, no rung falls back automatically, `KeyRef` carries no private material, `CustodyPolicy` refuses disallowed rung/algorithm/operation/oversize messages, and `CustodyStatement` has a deterministic public digest |
+| `bubble_custody_plugins.py` | `test_bubble_custody_plugins.py` | external provider plugins load only when allowlisted, API version 1, matching entry-point and descriptor names, advertised algorithms served by the provider, and an `HsmProvider` returned; the TCK checks descriptor, capabilities, sign/verify, wrong-message refusal and missing-key refusal |
+| `bubble_custody_broker.py` | `test_bubble_custody_broker.py` | broker protocol v1 is JSON-compatible, checks version/operation/key algorithm/policy on every request, records public statements, and refuses oversize, malformed and undeclared-algorithm requests |
+| `custody_plugin_tck.py`, `bubble_author_kit` | `test_bubble_custody_plugins.py` | the installed author kit carries the API document, descriptor schema and template plugin, and the packaged TCK command reports pass/skip/refuse honestly |
 | `sats_seal.py` | `test_seal.py`, `test_repro.py`, `test_limits_wiring.py` | seal, verify, stage and reproduction writes are atomic, size-budgeted and refuse malformed manifests or belongings |
 
 `test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
@@ -123,8 +129,10 @@ that validates the committed evidence.
   reconstruction host or k colluding share holders can read the root. `era_quorum` records
   caller-supplied epochs and refuses a lower value after first use, but first use, a fresh
   journal and journal rollback remain caller-clock and external-checkpoint dependent;
-  single-use is enforced only per journal path; the journal is not rollback-resistant without
-  an external checkpoint; the lock is advisory among cooperating module users plus a per-path
+  single-use is enforced only per journal path; v2 journal records are HMAC-chained with a
+  caller-supplied software `mac_key` (not held by the custody ladder); the MAC detects
+  tampering by a writer without the key but an actor holding both path and key, or a
+  rollback to an earlier valid prefix, still needs an external checkpoint; the lock is advisory among cooperating module users plus a per-path
   in-process lock (Windows byte-range locks are process-owned); and
   atomic-replace does not cover non-cooperating writers, network filesystems without atomic
   rename, or Windows directory fsync; and bounded hybrid-verification CPU cost (up to 256

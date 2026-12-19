@@ -4,6 +4,43 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-19
+
+Final public build of the software-ready custody ladder and external plugin
+surface. v1.0.0 is the terminal public release; post-v1 providers ship as
+separate packages against the frozen API v1.
+
+### Added
+
+- Keyed journal authentication for `era_quorum.BreathJournal`: v2 records
+  carry `prev_mac` and an HMAC-SHA256 `mac` over the canonical record, chained
+  from `GENESIS_MAC`. Writes require a `mac_key` of at least 32 bytes; legacy
+  v1 records load for migration but a v1 record after an authenticated record
+  and every MAC, chain or key failure is refused. `recover_torn_tail` verifies
+  the chain on every surviving and accepted tail record.
+- `bubble_custody.KeyRef`, `CustodyPolicy`, `CustodyStatement` and
+  `make_statement`: public key references, policy checks over rung, algorithm,
+  operation and message size, and deterministic audit statements with no
+  private material.
+- `bubble_custody_plugins`: opt-in external provider plugin API v1 with
+  `PluginDescriptor`, `CustodyProviderPlugin`, allowlisted entry-point
+  discovery (`ALGOVOI_BUBBLE_CUSTODY_PLUGINS`, empty disables discovery),
+  duplicate/name/API/capability refusals and the public `run_tck` conformance
+  suite. `open_backend` falls through to an allowlisted external plugin.
+- `bubble_custody_broker`: narrow JSON-compatible broker protocol v1 with
+  policy and algorithm checks on every request, public capability statements
+  and a local test client.
+- Packaged author kit (`bubble_author_kit`) containing the API reference,
+  descriptor JSON schema and template plugin, plus the `bubble-custody-tck`
+  and `bubble-author-kit` commands. Example distribution under
+  `examples/custody_plugin_template`.
+- Documentation `docs/CUSTODY-PLUGIN-API.md` fixing API v1, the allowlist,
+  broker boundary, compatibility policy and the TCK.
+
+### Changed
+
+- Version bumped from 0.9.1 to 1.0.0; v1.0.0 is the last public build.
+
 ## [0.9.1] - 2026-12-19
 
 Patch release addressing the independent red-team findings on v0.9.0.

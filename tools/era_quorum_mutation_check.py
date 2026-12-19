@@ -194,6 +194,30 @@ MUTATIONS = [
         "new": b"    if False:  # MUT-EQ30\n        return _refusal(\"too many intents presented\")",
         "test": "QuorumTests::test_evaluate_with_quorum_bounds_intent_batch",
     },
+    {
+        "id": "EQ31-journal-mac-verified",
+        "old": b"        if not hmac.compare_digest(mac, expected):\n            raise ValueError(\"journal MAC verification failed\")",
+        "new": b"        if False:  # MUT-EQ31\n            raise ValueError(\"journal MAC verification failed\")",
+        "test": "QuorumTests::test_journal_mac_chain_detects_tampering_and_wrong_key",
+    },
+    {
+        "id": "EQ32-journal-mac-chain-continuous",
+        "old": b"        if prev_mac != expected_prev:\n            raise ValueError(\"journal MAC chain is broken\")",
+        "new": b"        if False:  # MUT-EQ32\n            raise ValueError(\"journal MAC chain is broken\")",
+        "test": "QuorumTests::test_journal_mac_chain_rejects_spliced_authenticated_record",
+    },
+    {
+        "id": "EQ33-journal-write-mac-computed",
+        "old": b"        record[\"mac\"] = hmac.new(\n            self._mac_key, encoded_body, hashlib.sha256\n        ).hexdigest()",
+        "new": b"        record[\"mac\"] = \"0\" * 64  # MUT-EQ33",
+        "test": "QuorumTests::test_journal_mac_chain_detects_tampering_and_wrong_key",
+    },
+    {
+        "id": "EQ34-journal-legacy-downgrade-refused",
+        "old": b"            if last_mac is not None:\n                raise ValueError(\"legacy record after authenticated record\")",
+        "new": b"            if False:  # MUT-EQ34\n                raise ValueError(\"legacy record after authenticated record\")",
+        "test": "QuorumTests::test_journal_legacy_record_after_authenticated_record_is_refused",
+    },
 ]
 
 

@@ -149,8 +149,9 @@ An operator can repair an unterminated trailing fragment with
 `recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
 expected_now_epoch=...)` under the same lock. Every call requires the
 surviving counters and epoch high-water marks copied from an external
-checkpoint (the epoch values may be explicitly `None` for a legacy
-epoch-less journal); a missing journal is refused, and recovery refuses
+checkpoint; a missing journal is refused, recovery requires at least one
+authenticated v2 record in the surviving prefix (a legacy-only torn journal
+must be migrated or restored from a checkpoint rather than repaired), and recovery refuses
 unless the surviving prefix values (or, when a JSON tail is explicitly
 accepted, the values including that tail) match the checkpoint exactly. It
 validates every complete record first, drops a
@@ -165,16 +166,29 @@ record that fails schema or monotonic validation is always refused without
 modifying the file. The repair cannot restore deleted records, so rollback
 protection still requires an external checkpoint or protected storage.
 Malformed complete records, non-monotonic counters, rolled-back epoch
-metadata, a failed durable append or a failed recovery mark the journal
-stale; every later call refuses. There is no in-memory fallback. The journal
-has no MAC or hash chain and is not rollback-resistant: an actor with write
-or delete access to the journal path can restore an earlier snapshot, forge
-a record, or reset the recorded epochs. Counter and epoch rollback refusal
-holds against non-rollback adversaries; rollback protection requires an
-external checkpoint or protected storage. The atomic-replace guarantee
-assumes a local filesystem with atomic rename; network filesystems that do
-not provide that guarantee are outside the claim, and on Windows the module
-does not fsync a directory.
+metadata, a MAC/chain failure, a failed durable append or a failed recovery
+mark the journal stale; every later call refuses. There is no in-memory
+fallback. v1.0.0 journal records are version 2 and carry `prev_mac` plus an
+HMAC-SHA256 `mac` over the canonical record, chained from `GENESIS_MAC`
+(`"0" * 64`). Writes require a caller-supplied `mac_key` of at least 32 bytes;
+an empty or short key, a missing MAC, a broken `prev_mac` chain or a MAC
+mismatch is refused. Legacy v1 records are refused by default. Migration requires
+`allow_legacy=True` plus `legacy_checkpoint` containing the legacy `counters`,
+`chain_epoch` and `now_epoch` from an external source; the legacy prefix must
+match that checkpoint exactly. Legacy records are accepted only before any
+authenticated record, and a v1 record after a v2 record is refused. Recovery
+refuses a journal prefix that has no authenticated v2 record. The MAC authenticates
+records against a writer who does not hold the key, but it is not
+rollback-resistant: an actor holding both the journal path and the `mac_key`
+can delete or rewrite an earlier chain, and a delete-and-rollback to an
+earlier valid prefix is not detected without an external checkpoint or
+protected storage. Counter and epoch rollback refusal holds against
+non-rollback adversaries; rollback protection requires an external
+checkpoint or protected storage. `mac_key` is not stored in the journal; it is
+a software key managed by the caller and is outside the custody ladder in
+v1.0.0. The atomic-replace guarantee assumes a local filesystem with atomic
+rename; network filesystems that do not provide that guarantee are outside
+the claim, and on Windows the module does not fsync a directory.
 
 `apply_drift` supports `add` and `remove` membership changes only,
 requires `effective_era == current_era + 1`, and requires the breaths'
@@ -253,9 +267,12 @@ must update this overlay or the gate will fail closed.
 - Single-use is enforced per journal path against a non-rollback
   adversary. A deployment that uses separate journal files for the same
   action domain allows a breath to be accepted once per journal; persist
-  one journal per policy domain. The journal has no MAC or hash chain,
-  so an actor with write or delete access can roll counters back; an
-  external checkpoint or protected storage is required for that threat.
+  one journal per policy domain. v2 records carry an HMAC-SHA256 chain, so an
+  actor with write access but without the `mac_key` cannot forge or alter a
+  record; an actor holding both the path and the key, or a delete-and-rollback
+  to an earlier valid prefix, still requires an external checkpoint or
+  protected storage. Legacy v1 records load before an authenticated record and
+  a v1 record after v2 is refused (no silent downgrade).
   `recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
   expected_now_epoch=...)` drops only a non-JSON unterminated trailing fragment
   and refuses a missing journal, a mismatched checkpoint, or a JSON tail unless explicitly accepted with matching
@@ -339,7 +356,7 @@ quorum prevents a compromised `m`-of-`n` set.
   malformed metadata, commitment binding, cross-split refusal, API
   equivalence, seal/open negative cases, prune behaviour, zeroisation
   and context lifecycle.
-- `tests/test_era_quorum.py`: 27 tests covering hybrid breath
+- `tests/test_era_quorum.py`: 34 tests covering hybrid breath
   verification, field, purpose and signature tampering, expiry and
   lifetime bounds (sign and verify paths), unregistered and duplicate
   domains, counter replay, journal fail-closed, atomic snapshot failure,
@@ -351,7 +368,7 @@ quorum prevents a compromised `m`-of-`n` set.
   quorum/next-era/unique constraints, signal coverage, exact key roles,
   pre-verification rejection and I9 preservation.
 - `tools/era_custody_mutation_check.py`: 7/7 mutants caught.
-- `tools/era_quorum_mutation_check.py`: 30/30 mutants caught (v0.9.1).
+- `tools/era_quorum_mutation_check.py`: 34/34 mutants caught (v1.0.0).
 
 The biological-envelope framing is design motivation, not a security
 proof. The mechanism is the deterministic state machine above; a hostile

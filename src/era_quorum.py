@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -65,6 +66,8 @@ import shred_intent as SI
 import sign_binding as SB
 
 VERSION = 1
+JOURNAL_VERSION = 2
+GENESIS_MAC = "0" * 64
 ATTESTATION_DOMAIN = b"bubble-phq-breath-v1"
 MIN_THRESHOLD = 2
 MAX_ERA = 100000
@@ -285,7 +288,7 @@ def sign_breath(
             era=era, payload=body,
         )
     except Exception as exc:
-        raise QuorumValidationError(f"breath signing failed: {exc}") from exc
+        raise QuorumValidationError(f"breath signing failed: {exc}") from None
     return {
         "version": VERSION,
         "verifier_id": verifier_id,
@@ -381,8 +384,8 @@ def verify_breath(
             classical_public_key=entry.classical, pqc_public_key=entry.pqc,
             suite_id=suite_id, era=era, payload=body,
         )
-    except Exception as exc:
-        raise QuorumValidationError(f"breath signature check failed: {exc}") from exc
+    except Exception:
+        raise QuorumValidationError("breath signature check failed") from None
     if not ok:
         raise QuorumValidationError("breath hybrid signature invalid")
     return entry
@@ -391,8 +394,14 @@ def verify_breath(
 class BreathJournal:
     """Logically append-only-by-convention fsync'd journal of consumed breaths.
 
-    The journal has no MAC or hash chain; rollback protection requires an
-    external checkpoint or protected storage. A missing file is an empty
+    The journal is versioned: v2 records carry per-record `chain_epoch` and
+    `now_epoch` and an HMAC-SHA256 chain over canonical records. The MAC key
+    is a caller-supplied software key outside the custody ladder; rollback to
+    an earlier valid prefix, or forgery by a holder of the key, therefore
+    still requires an external checkpoint or protected storage. Legacy v1
+    records are refused unless the caller explicitly requests migration with
+    `allow_legacy=True` and supplies the matching external `legacy_checkpoint`;
+    an authenticated v2 record is never accepted after a failed check. A missing file is an empty
     fresh journal. Each append adds one record and builds a complete
     candidate snapshot in a unique sibling temporary file, fsyncs it and
     atomically replaces the journal, so a crash, short write or failed
@@ -407,14 +416,85 @@ class BreathJournal:
     the journal stale; all later calls fail closed.
     """
 
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, *, mac_key: bytes | str | None = None,
+                 allow_legacy: bool = False,
+                 legacy_checkpoint: dict[str, Any] | None = None) -> None:
         self.path = Path(path)
         self.stale = False
         self.last_counter: dict[str, int] = {}
         self.last_chain_epoch: int | None = None
         self.last_now_epoch: int | None = None
+        self.last_mac: str | None = None
+        if allow_legacy is True:
+            if not isinstance(legacy_checkpoint, dict) or set(legacy_checkpoint) != {
+                "counters", "chain_epoch", "now_epoch"
+            }:
+                raise QuorumValidationError(
+                    "allow_legacy requires legacy_checkpoint with counters, "
+                    "chain_epoch and now_epoch from an external source"
+                )
+            if not isinstance(legacy_checkpoint.get("counters"), dict):
+                raise QuorumValidationError("legacy_checkpoint counters must be a dict")
+            for field in ("chain_epoch", "now_epoch"):
+                value = legacy_checkpoint.get(field)
+                if value is not None and (not _is_int(value) or value < 0):
+                    raise QuorumValidationError(
+                        f"legacy_checkpoint {field} must be a non-negative int or None"
+                    )
+        elif legacy_checkpoint is not None:
+            raise QuorumValidationError(
+                "legacy_checkpoint is only valid with allow_legacy=True"
+            )
+        if mac_key is not None:
+            if not isinstance(mac_key, (bytes, bytearray)):
+                raise QuorumValidationError(
+                    "journal mac_key must be raw bytes of at least 32 bytes"
+                )
+            if len(mac_key) < 32:
+                raise QuorumValidationError(
+                    "journal mac_key must be at least 32 bytes"
+                )
+            mac_key = bytes(mac_key)
+        self._mac_key = mac_key
+        self._allow_legacy = allow_legacy is True
+        self._legacy_checkpoint = legacy_checkpoint
         self._fsync = os.fsync
         self._load()
+
+    def _verify_record_auth(self, record: object,
+                            last_mac: str | None) -> str | None:
+        if not isinstance(record, dict):
+            raise ValueError("journal record is not a dict")
+        version = record.get("version")
+        has_auth = "mac" in record or "prev_mac" in record
+        if version == VERSION and not has_auth:
+            if not self._allow_legacy:
+                raise ValueError("legacy journal record refused")
+            if last_mac is not None:
+                raise ValueError("legacy record after authenticated record")
+            return None
+        if version != JOURNAL_VERSION:
+            raise ValueError("journal record version is not supported")
+        if self._mac_key is None:
+            raise ValueError("journal mac_key is required for authenticated records")
+        mac = record.get("mac")
+        prev_mac = record.get("prev_mac")
+        if not isinstance(mac, str) or len(mac) != 64:
+            raise ValueError("journal record MAC is missing or malformed")
+        expected_prev = last_mac if last_mac is not None else GENESIS_MAC
+        if prev_mac != expected_prev:
+            raise ValueError("journal MAC chain is broken")
+        body = {key: value for key, value in record.items() if key != "mac"}
+        try:
+            encoded = json.dumps(
+                body, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("journal record is not canonical JSON") from exc
+        expected = hmac.new(self._mac_key, encoded, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(mac, expected):
+            raise ValueError("journal MAC verification failed")
+        return mac
 
     @staticmethod
     def _apply_record(
@@ -462,6 +542,7 @@ class BreathJournal:
         counters: dict[str, int] = {}
         last_chain_epoch: int | None = None
         last_now_epoch: int | None = None
+        last_mac: str | None = None
         if self.path.exists():
             try:
                 lines = self.path.read_text(encoding="utf-8").splitlines()
@@ -469,17 +550,45 @@ class BreathJournal:
                     if not line.strip():
                         continue
                     record = json.loads(line)
+                    last_mac = self._verify_record_auth(record, last_mac)
                     counters, last_chain_epoch, last_now_epoch = self._apply_record(
                         record, counters, last_chain_epoch, last_now_epoch
                     )
-            except Exception as exc:
+                if self._allow_legacy and self._legacy_checkpoint is not None:
+                    # The checkpoint authenticates the legacy prefix before the
+                    # first v2 record; compare it even when the prefix holds
+                    # records with empty breath lists.
+                    prefix_counters: dict[str, int] = {}
+                    prefix_chain: int | None = None
+                    prefix_now: int | None = None
+                    saw_legacy = False
+                    for line in lines:
+                        if not line.strip():
+                            continue
+                        record = json.loads(line)
+                        if record.get("version") != VERSION or "mac" in record or "prev_mac" in record:
+                            break
+                        saw_legacy = True
+                        prefix_counters, prefix_chain, prefix_now = self._apply_record(
+                            record, prefix_counters, prefix_chain, prefix_now
+                        )
+                    if saw_legacy:
+                        checkpoint = self._legacy_checkpoint
+                        if (prefix_counters != checkpoint.get("counters")
+                                or prefix_chain != checkpoint.get("chain_epoch")
+                                or prefix_now != checkpoint.get("now_epoch")):
+                            raise ValueError(
+                                "legacy checkpoint does not match journal prefix"
+                            )
+            except Exception:
                 self.stale = True
                 raise QuorumStaleError(
                     "breath journal is stale or torn; refusing"
-                ) from exc
+                ) from None
         self.last_counter = counters
         self.last_chain_epoch = last_chain_epoch
         self.last_now_epoch = last_now_epoch
+        self.last_mac = last_mac
 
     def _load(self) -> None:
         try:
@@ -594,11 +703,23 @@ class BreathJournal:
             if counter <= self.last_counter.get(vid, 0):
                 raise QuorumValidationError("breath counter replay")
         record: dict[str, Any] = {
-            "version": VERSION,
+            "version": JOURNAL_VERSION,
             "breaths": [{name: breath[name] for name in BREATH_FIELDS} for breath in breaths],
             "chain_epoch": chain_epoch,
             "now_epoch": now_epoch,
+            "prev_mac": self.last_mac if self.last_mac is not None else GENESIS_MAC,
         }
+        if self._mac_key is None:
+            self.stale = True
+            raise QuorumValidationError(
+                "journal mac_key is required for v2 writes"
+            )
+        encoded_body = json.dumps(
+            record, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        record["mac"] = hmac.new(
+            self._mac_key, encoded_body, hashlib.sha256
+        ).hexdigest()
         line = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
         try:
             existing = self.path.read_bytes() if self.path.exists() else b""
@@ -615,6 +736,7 @@ class BreathJournal:
             self.last_counter[breath["verifier_id"]] = breath["counter"]
         self.last_chain_epoch = chain_epoch
         self.last_now_epoch = now_epoch
+        self.last_mac = record["mac"]
 
     def consume(
         self,
@@ -687,12 +809,18 @@ class BreathJournal:
                 counters: dict[str, int] = {}
                 last_chain_epoch: int | None = None
                 last_now_epoch: int | None = None
+                last_mac: str | None = None
                 for raw in lines:
                     if not raw.strip():
                         continue
                     record = json.loads(raw.decode("utf-8"))
+                    last_mac = self._verify_record_auth(record, last_mac)
                     counters, last_chain_epoch, last_now_epoch = self._apply_record(
                         record, counters, last_chain_epoch, last_now_epoch
+                    )
+                if last_mac is None:
+                    raise QuorumStaleError(
+                        "journal recovery requires at least one authenticated v2 record"
                     )
                 appended_newline = False
                 new_data = data
@@ -717,6 +845,9 @@ class BreathJournal:
                                 "refusing acceptance"
                             )
                         try:
+                            probe_mac = self._verify_record_auth(
+                                decoded_tail, last_mac
+                            )
                             probe_counters, probe_chain, probe_now = self._apply_record(
                                 decoded_tail, dict(counters),
                                 last_chain_epoch, last_now_epoch,
@@ -744,6 +875,7 @@ class BreathJournal:
                         appended_newline = True
                         counters = probe_counters
                         last_chain_epoch, last_now_epoch = probe_chain, probe_now
+                        last_mac = probe_mac
                 if not tail and (dict(expected_counters) != counters
                         or last_chain_epoch != expected_chain_epoch
                         or last_now_epoch != expected_now_epoch):
@@ -756,6 +888,7 @@ class BreathJournal:
                 self.last_counter = counters
                 self.last_chain_epoch = last_chain_epoch
                 self.last_now_epoch = last_now_epoch
+                self.last_mac = last_mac
                 self.stale = False
                 return {
                     "recovered": new_data != data,
@@ -768,7 +901,7 @@ class BreathJournal:
             raise
         except Exception as exc:
             self.stale = True
-            raise QuorumStaleError("breath journal recovery refused") from exc
+            raise QuorumStaleError("breath journal recovery refused") from None
 
 
 def certify_breaths(

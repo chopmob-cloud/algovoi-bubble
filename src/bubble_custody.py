@@ -42,6 +42,7 @@ the two ``sign_binding.SigningHalf`` objects for ``BubbleCA`` /
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from dataclasses import asdict, dataclass
 
@@ -70,12 +71,16 @@ import sign_binding
 
 __all__ = [
     "CustodyOption",
+    "CustodyPolicy",
+    "CustodyStatement",
+    "KeyRef",
     "LADDER",
     "OPTION_NAMES",
     "SandboxSoftwareHsm",
     "RoutedHsm",
     "available_options",
     "ladder",
+    "make_statement",
     "open_backend",
     "authority_halves",
     "authority_proof",
@@ -163,6 +168,112 @@ LADDER = (
     ),
 )
 OPTION_NAMES = tuple(option.name for option in LADDER)
+MAX_CUSTODY_MESSAGE_BYTES = 4096
+
+
+@dataclass(frozen=True)
+class KeyRef:
+    """A public reference to one ladder-held key; it never holds key bytes."""
+
+    rung: str
+    key_id: str
+    algorithm: str
+    role: str = "authority"
+
+    def __post_init__(self) -> None:
+        for field in ("rung", "key_id", "algorithm", "role"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"key reference {field} must be non-empty")
+        if self.algorithm not in _LADDER_ALGORITHMS:
+            raise ValueError(
+                f"key reference algorithm {self.algorithm!r} is not supported"
+            )
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class CustodyStatement:
+    """Public audit record of one ladder operation, with no secrets."""
+
+    rung: str
+    key_id: str
+    algorithm: str
+    operation: str
+    outcome: str
+    detail: str = ""
+
+    def __post_init__(self) -> None:
+        for field in ("rung", "key_id", "algorithm", "operation", "outcome"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value:
+                raise ValueError(f"custody statement {field} must be non-empty")
+        if not isinstance(self.detail, str):
+            raise ValueError("custody statement detail must be a string")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def digest(self) -> str:
+        encoded = json.dumps(
+            self.to_dict(), sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        return hashlib.sha256(encoded).hexdigest()
+
+
+@dataclass(frozen=True)
+class CustodyPolicy:
+    """Software-testable policy applied before a ladder sign operation."""
+
+    allowed_rungs: tuple[str, ...] = OPTION_NAMES
+    allowed_algorithms: tuple[str, ...] = _LADDER_ALGORITHMS
+    max_message_bytes: int = MAX_CUSTODY_MESSAGE_BYTES
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.allowed_rungs, tuple) or not self.allowed_rungs:
+            raise ValueError("policy allowed_rungs must be a non-empty tuple")
+        if not isinstance(self.allowed_algorithms, tuple) or not self.allowed_algorithms:
+            raise ValueError("policy allowed_algorithms must be a non-empty tuple")
+        if (not isinstance(self.max_message_bytes, int)
+                or isinstance(self.max_message_bytes, bool)
+                or self.max_message_bytes < 1):
+            raise ValueError("policy max_message_bytes must be a positive int")
+
+    def check(self, key_ref: KeyRef, *, operation: str = "sign",
+              message_len: int = 0) -> None:
+        if not isinstance(key_ref, KeyRef):
+            raise HsmError("policy requires a KeyRef")
+        if key_ref.rung not in self.allowed_rungs:
+            raise HsmError(f"policy refuses custody rung {key_ref.rung!r}")
+        if key_ref.algorithm not in self.allowed_algorithms:
+            raise HsmError(f"policy refuses algorithm {key_ref.algorithm!r}")
+        if not isinstance(operation, str) or operation not in {
+            "sign", "public_key", "generate_key", "destroy_key"
+        }:
+            raise HsmError(f"policy refuses operation {operation!r}")
+        if not isinstance(message_len, int) or isinstance(message_len, bool):
+            raise HsmError("policy message_len must be an int")
+        if message_len < 0 or message_len > self.max_message_bytes:
+            raise HsmError(
+                f"policy refuses message length {message_len}; "
+                f"limit is {self.max_message_bytes} bytes"
+            )
+
+
+def make_statement(rung: str, key_ref: KeyRef, operation: str,
+                   outcome: str, detail: str = "") -> CustodyStatement:
+    if not isinstance(key_ref, KeyRef):
+        raise HsmError("custody statement requires a KeyRef")
+    if key_ref.rung != rung:
+        raise HsmError("custody statement rung does not match the KeyRef")
+    if operation not in {"sign", "public_key", "generate_key", "destroy_key", "open"}:
+        raise HsmError(f"custody statement operation {operation!r} is invalid")
+    return CustodyStatement(
+        rung=rung, key_id=key_ref.key_id, algorithm=key_ref.algorithm,
+        operation=operation, outcome=outcome, detail=detail,
+    )
 
 
 def _library_available(name: str) -> bool:
@@ -420,7 +531,11 @@ def open_backend(name: str, **config) -> HsmProvider:
     Config keys not relevant to the option are ignored; secrets (PINs) are
     passed only to the provider and are never logged or returned.
     """
-    option = _option(name)
+    try:
+        option = _option(name)
+    except HsmError:
+        from bubble_custody_plugins import open_external_backend
+        return open_external_backend(name, **config)
     if option.name == "software":
         return SandboxSoftwareHsm(
             allow_sandbox=config.get("allow_sandbox", False) is True
