@@ -1,0 +1,143 @@
+# AlgoVoi Bubble v0.9.0 release clean-room validation record
+
+Date: 2026-12-18 release cycle (GMT); gate runs completed 2026-12-19 00:07 UTC
+Repo: chopmob-cloud/algovoi-bubble
+Branch: feat/v0.9.0-era-threshold-phq (base d40c087 = v0.8.5 release docs)
+
+## Gated bytes
+
+Gated commit (code and docs): fbffcf08582b5b491d03ea75d729d2476b3f9380
+Gated tree (git rev-parse HEAD^{tree}): fe98d18c275bf7331c6d27f891fea25a5550bdc3
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.9.0-py3-none-any.whl, 216,557 bytes, 47 py files,
+Version 0.9.0, sha256
+ed133c9ed54a06000b931248dcc422b498f632e1f9b14208e2c2f0f0482c1676
+(identical across both gate runs and the separately downloaded artefact).
+
+## Change in this tree
+
+- `src/era_custody.py`: threshold root custody over the unchanged
+  `shamir_split.py`. The root commitment binds version, k, n and the seed;
+  malformed metadata, tampered or shifted shards and cross-split material are
+  refused; `RootCustody` wipes its internal buffer on exit as a best-effort
+  measure and refuses use after exit, re-entry, nesting or a failed enter.
+- `src/era_quorum.py`: Perishable Habitat Quorum. Breaths are strict 13-field
+  hybrid ML-DSA-65 + Ed25519 objects bound to suite, era, habitat, chain epoch,
+  expiry, purpose, custody domain, lineage and counter; ML-DSA absence fails
+  closed. The locked fsync'd journal reloads counters under the OS lock and
+  refuses replay against a non-rollback adversary; the journal has no MAC or
+  hash chain and rollback is a disclosed residual requiring an external
+  checkpoint. `apply_drift` consumes the journal before returning the new
+  registry and the caller must persist that registry durably. The I9 evaluator
+  in `shred_intent.py` is unchanged; the overlay re-binds the actual I9 winner
+  and requires live breaths covering every signal identity.
+- `tests/test_era_custody.py` (23 tests), `tests/test_era_quorum.py` (19 tests),
+  `tools/era_custody_mutation_check.py` (7/7 caught) and
+  `tools/era_quorum_mutation_check.py` (22/22 caught); both batteries are wired
+  into `scripts/gate.sh` and `.github/workflows/ci.yml`.
+- Version metadata updated to 0.9.0; CHANGELOG, README, NOTICE, SECURITY-VALIDATION,
+  BUBBLE-CHARTER, BUBBLE-THREAT-MODEL, BUBBLE-ANNEX and claims record the release
+  and its honest limits. 47 src modules; 68 test modules.
+- ERA core modules (`era_kdf`, `bubble_life`, `EpochStore`, `destroy_order`,
+  `shred_intent`) and the seal format are unchanged; no new cryptographic
+  primitive. Stage 4 live issuance remains owner-approval HOLD.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, Python 3.12.16, cryptography 51.0.1, cbor2
+6.3.0, pytest 9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0,
+python-pkcs11 0.10.1, liboqs-python 0.17.0.
+SOURCE_DATE_EPOCH=1797625600.
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797625600 -t bubble-gate:v090r6 .
+  docker run --rm -e SOURCE_DATE_EPOCH=1797625600 bubble-gate:v090r6    # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, custody,
+era_custody, era_quorum, kem, merge_gate, redteam, fault, gen_catalogue,
+gen_table, build, wheel_install, wheel_import, wheel_demo, wheel_verify).
+
+pytest: 1370 passed, 12 skipped, 150 subtests passed (run 1 29.07s; run 2 40.37s)
+unittest (clean-room image, separate check): Ran 1254 tests, OK (skipped=4)
+collected: 1382 tests (pytest --collect-only)
+demo: RESULT: 174/174 checks passed
+bubble-verify --json (installed wheel): rc=0, reported ok true
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 41/41; crl 8/8; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+custody 7/7; era_custody 7/7; era_quorum 22/22; kem 18/18; merge_gate 47/47;
+red-team: checks=46 sound=46 bypass=0 error=0 fail=0;
+fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, all allowed:0
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import rc=0; installed version 0.9.0;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0 (installed bubble-verify --json reported ok true)
+WHEEL_FILE=algovoi_bubble-0.9.0-py3-none-any.whl
+WHEEL_BYTES=216557
+WHEEL_SHA256=ed133c9ed54a06000b931248dcc422b498f632e1f9b14208e2c2f0f0482c1676
+py_files: 47
+
+Each mutation battery restored its mutated source byte-identically and ended
+green (`missed/unapplied=[]`).
+
+## Secret scan
+
+`gitleaks` 8.24.3, shipped `.gitleaks.toml`, working tree of the gated bytes:
+0 findings (`scanned ~12026216 bytes`, `no leaks found`). Planted control with a
+random `ghp_` token fired 1 finding (`CONTROL_RC=1`, `leaks found: 1`).
+
+## Review rounds (mutant-calibrated lanes)
+
+All lanes received the full staged files plus a planted mutant skipping the
+signal-coverage guard in `src/era_quorum.py`
+(`if False:  # MUTANT skip signal coverage`).
+
+- Qwen4 (`qwen4`, custom endpoint): security real -> clean, findings [];
+  security mutant -> block (F1 names the signal-coverage mutant);
+  red team -> holds, residual attacks only (k collusion, caller clock,
+  per-journal single use, no MAC/checkpoint).
+- Mistral (`mistral-large-4`, direct API): security real -> clean, findings [];
+  security mutant -> block; red team -> holds.
+- Claude Code (`claude -p --model sonnet --effort medium`): security real ->
+  clean, findings []; security mutant -> block; red team -> holds.
+- DeepSeek (`deepseek-ai/deepseek-v4.1-flash-1017`, `enable_thinking=False`):
+  security real -> block; security mutant -> block; red team -> broken.
+  Its findings are residual or availability/documentation points, not a bypass
+  of the tested code paths: F1 high, a torn or partial journal append makes the
+  journal permanently stale and there is no automatic recovery path (manual
+  deletion is rollback; an external checkpoint is required); F2 medium, the
+  I9 winner-selection mirror is a maintenance coupling (documented and pinned
+  by a tie-break test); F3 medium, `now_epoch`/`chain_epoch` are caller-supplied
+  (documented); F4 low, the POSIX concurrency test does not exercise the
+  Windows `msvcrt` lock path; F5 low, key-type checks are current and sound and
+  it suggests an exact-type test; F6 low, 256 hybrid verifications per call is
+  a bounded availability cost (documented). Its red-team attacks A1-A15 were
+  classified residual_risk (per-journal single use, journal rollback, failed
+  fsync record, caller epoch, share collusion, best-effort wipe, re-split,
+  coerced verifiers, self-reported domains, habitat digest, drift persistence,
+  I9 mirror, Ed25519 hybrid posture, shred non-erasure, AI-speed window).
+  No code defect was found by the three gating/advisory lanes; this fourth lane
+  is recorded as block/broken, not as clean.
+
+Current-state docs arithmetic (v0.9.0, 47 modules, 68 test modules, 1370
+passed/12 skipped/150 subtests, Ran 1254 unittest, 1382 collected, 63 module
+mutants, PKI 41/41, CRL 8/8, CRL fetch 7/7, root custody 6/6, authority 14/14,
+custody 7/7, era custody 7/7, era quorum 22/22, KEM 18/18, merge gate 47/47,
+private-core 81/81, cleanroom-v0.9.0-20261218.txt) was checked against the run.
