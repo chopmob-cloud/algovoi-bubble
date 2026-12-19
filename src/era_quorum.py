@@ -5,10 +5,14 @@ The quorum is not a static list of standing verifier identities. A
 registered verifier counts for an era only while it holds a live,
 hybrid-signed breath bound to the suite, era, habitat digest, chain epoch,
 expiry and a monotonic counter. Breath consumption is recorded in an
-fsync'd journal (append-only by convention; rollback protection requires
-an external checkpoint); a write error, torn read or counter ambiguity
-makes the journal stale and every later gate refuses (fail closed, no
-in-memory fallback).
+fsync'd journal (logically append-only by convention: each record is added
+as a new line, while the file is written through atomic snapshot replacement,
+not in-place O_APPEND; rollback protection requires an external checkpoint);
+a torn journal can be repaired explicitly with ``recover_torn_tail()``
+without rewinding counters (a complete-looking JSON tail requires explicit
+operator acceptance), while a write error, fsync error, malformed complete
+record or counter/epoch ambiguity makes the journal stale and every later
+gate refuses (fail closed, no in-memory fallback).
 
 Honest limits:
 - The quorum is a software policy layer. Self-reported domains and
@@ -30,10 +34,11 @@ import base64
 import hashlib
 import json
 import os
+import secrets
 import struct
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +70,28 @@ MIN_THRESHOLD = 2
 MAX_ERA = 100000
 MAX_BREATH_TTL = 1000
 MAX_QUORUM_BREATHS = 256
+MAX_BREATH_BYTES = 16384
+MAX_INTENTS = 32
+MAX_CANCELLATIONS = 64
+_UNSET = object()
+_PROCESS_JOURNAL_LOCKS: dict[str, threading.Lock] = {}
+_PROCESS_JOURNAL_LOCKS_GUARD = threading.Lock()
+
+
+def _process_journal_lock(path: Path) -> threading.Lock:
+    """Return one in-process lock per resolved journal path.
+
+    Windows byte-range locks are process-owned, so two threads in one process
+    opening separate lock handles do not exclude each other. This lock
+    serializes cooperating threads on every platform before the OS lock.
+    """
+    key = str(path.resolve())
+    with _PROCESS_JOURNAL_LOCKS_GUARD:
+        lock = _PROCESS_JOURNAL_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _PROCESS_JOURNAL_LOCKS[key] = lock
+        return lock
 BREATH_FIELDS = (
     "version", "verifier_id", "domain", "lineage", "suite_id", "purpose",
     "era", "habitat_digest", "chain_epoch", "expiry", "counter",
@@ -296,8 +323,19 @@ def verify_breath(
     required = BREATH_FIELDS
     if any(name not in breath for name in required):
         raise QuorumValidationError("breath missing required fields")
-    if set(breath) != set(required):
+    if len(breath) != len(required):
         raise QuorumValidationError("breath has unexpected fields")
+    for value in breath.values():
+        if isinstance(value, str) and len(value) > MAX_BREATH_BYTES:
+            raise QuorumValidationError("breath exceeds maximum encoded size")
+    try:
+        encoded_breath = json.dumps(
+            breath, sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+    except Exception as exc:
+        raise QuorumValidationError("breath is not JSON-serialisable") from exc
+    if len(encoded_breath) > MAX_BREATH_BYTES:
+        raise QuorumValidationError("breath exceeds maximum encoded size")
     if not _is_int(breath["version"]) or breath["version"] != VERSION:
         raise QuorumValidationError("unsupported breath version")
     if not _nonempty_str(purpose) or not _nonempty_str(breath["purpose"]):
@@ -351,23 +389,79 @@ def verify_breath(
 
 
 class BreathJournal:
-    """Append-only-by-convention fsync'd journal of consumed breaths.
+    """Logically append-only-by-convention fsync'd journal of consumed breaths.
 
     The journal has no MAC or hash chain; rollback protection requires an
     external checkpoint or protected storage. A missing file is an empty
-    fresh journal. Any malformed line, torn read or failed fsync marks it
-    stale; all later calls fail closed.
+    fresh journal. Each append adds one record and builds a complete
+    candidate snapshot in a unique sibling temporary file, fsyncs it and
+    atomically replaces the journal, so a crash, short write or failed
+    fsync never leaves a torn live journal. Atomicity assumes a local
+    filesystem with atomic rename; the lock is advisory among cooperating
+    module users, and an actor with write or delete access to the path can
+    replace or roll back the file. Existing torn tails can be repaired
+    explicitly with ``recover_torn_tail()`` under the journal lock: a
+    non-JSON fragment is dropped, while a JSON tail is refused by default
+    and accepted only with ``accept_complete_tail=True`` after inspection.
+    Any malformed complete record, failed fsync or failed recovery marks
+    the journal stale; all later calls fail closed.
     """
 
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
         self.stale = False
         self.last_counter: dict[str, int] = {}
+        self.last_chain_epoch: int | None = None
+        self.last_now_epoch: int | None = None
         self._fsync = os.fsync
         self._load()
 
+    @staticmethod
+    def _apply_record(
+        record: object,
+        counters: dict[str, int],
+        last_chain_epoch: int | None,
+        last_now_epoch: int | None,
+    ) -> tuple[dict[str, int], int | None, int | None]:
+        if not isinstance(record, dict):
+            raise ValueError("journal record is not a dict")
+        breaths = record.get("breaths")
+        if not isinstance(breaths, list):
+            raise ValueError("journal record has no breaths list")
+        for breath in breaths:
+            if not isinstance(breath, dict):
+                raise ValueError("journal breath is not a dict")
+            vid = breath["verifier_id"]
+            counter = breath["counter"]
+            if not _nonempty_str(vid) or not _is_int(counter) or counter < 1:
+                raise ValueError("journal breath fields invalid")
+            if counter <= counters.get(vid, 0):
+                raise ValueError("journal contains a non-monotonic counter")
+            counters[vid] = counter
+        has_chain = "chain_epoch" in record
+        has_now = "now_epoch" in record
+        if has_chain != has_now:
+            raise ValueError("journal record has incomplete epoch metadata")
+        if has_chain:
+            chain_epoch = record["chain_epoch"]
+            now_epoch = record["now_epoch"]
+            if (not _is_int(chain_epoch) or not _is_int(now_epoch)
+                    or chain_epoch < 0 or now_epoch < 0):
+                raise ValueError("journal epoch metadata invalid")
+            if now_epoch < chain_epoch:
+                raise ValueError("journal record has now_epoch before chain_epoch")
+            if last_chain_epoch is not None and chain_epoch < last_chain_epoch:
+                raise ValueError("journal chain epoch rolled back")
+            if last_now_epoch is not None and now_epoch < last_now_epoch:
+                raise ValueError("journal now epoch rolled back")
+            last_chain_epoch = chain_epoch
+            last_now_epoch = now_epoch
+        return counters, last_chain_epoch, last_now_epoch
+
     def _reload_counters(self) -> None:
         counters: dict[str, int] = {}
+        last_chain_epoch: int | None = None
+        last_now_epoch: int | None = None
         if self.path.exists():
             try:
                 lines = self.path.read_text(encoding="utf-8").splitlines()
@@ -375,25 +469,17 @@ class BreathJournal:
                     if not line.strip():
                         continue
                     record = json.loads(line)
-                    breaths = record.get("breaths")
-                    if not isinstance(breaths, list):
-                        raise ValueError("journal record has no breaths list")
-                    for breath in breaths:
-                        if not isinstance(breath, dict):
-                            raise ValueError("journal breath is not a dict")
-                        vid = breath["verifier_id"]
-                        counter = breath["counter"]
-                        if not _nonempty_str(vid) or not _is_int(counter) or counter < 1:
-                            raise ValueError("journal breath fields invalid")
-                        if counter <= counters.get(vid, 0):
-                            raise ValueError("journal contains a non-monotonic counter")
-                        counters[vid] = counter
+                    counters, last_chain_epoch, last_now_epoch = self._apply_record(
+                        record, counters, last_chain_epoch, last_now_epoch
+                    )
             except Exception as exc:
                 self.stale = True
                 raise QuorumStaleError(
                     "breath journal is stale or torn; refusing"
                 ) from exc
         self.last_counter = counters
+        self.last_chain_epoch = last_chain_epoch
+        self.last_now_epoch = last_now_epoch
 
     def _load(self) -> None:
         try:
@@ -412,9 +498,12 @@ class BreathJournal:
             raise QuorumStaleError("no OS file lock available; refusing journal access")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         lock_path = self.path.with_name(self.path.name + ".lock")
-        handle = lock_path.open("a+b")
+        process_lock = _process_journal_lock(self.path)
+        process_lock.acquire()
+        handle = None
         locked = False
         try:
+            handle = lock_path.open("a+b")
             if fcntl is not None:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
                 locked = True
@@ -428,17 +517,69 @@ class BreathJournal:
                 locked = True
             yield
         finally:
-            if locked:
-                if fcntl is not None:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-                elif msvcrt is not None:
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-            handle.close()
+            try:
+                if locked and handle is not None:
+                    if fcntl is not None:
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                    elif msvcrt is not None:
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            finally:
+                if handle is not None:
+                    handle.close()
+                process_lock.release()
 
-    def _consume_locked(self, breaths: list[dict]) -> None:
+    def _write_snapshot(self, data: bytes) -> None:
+        """Write data to a unique sibling temp file, fsync it, then os.replace()."""
+        tmp = self.path.with_name(
+            f"{self.path.name}.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+        )
+        try:
+            with tmp.open("wb") as handle:
+                handle.write(data)
+                handle.flush()
+                self._fsync(handle.fileno())
+            os.replace(tmp, self.path)
+            if os.name != "nt":
+                dir_fd = os.open(self.path.parent, os.O_RDONLY)
+                try:
+                    self._fsync(dir_fd)
+                finally:
+                    os.close(dir_fd)
+        except Exception:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise
+
+    def _consume_locked(
+        self,
+        breaths: list[dict],
+        *,
+        chain_epoch: int | None = None,
+        now_epoch: int | None = None,
+    ) -> None:
         self.ensure_fresh()
         self._reload_counters()
+        if chain_epoch is None or now_epoch is None:
+            raise QuorumValidationError(
+                "chain_epoch and now_epoch are required for journal records"
+            )
+        if (not _is_int(chain_epoch) or not _is_int(now_epoch)
+                or chain_epoch < 0 or now_epoch < 0):
+            raise QuorumValidationError(
+                "chain_epoch and now_epoch must be non-negative integers"
+            )
+        if now_epoch < chain_epoch:
+            raise QuorumValidationError("now_epoch precedes chain_epoch")
+        if (self.last_chain_epoch is not None
+                and chain_epoch < self.last_chain_epoch):
+            raise QuorumValidationError("journal chain epoch rollback")
+        if (self.last_now_epoch is not None
+                and now_epoch < self.last_now_epoch):
+            raise QuorumValidationError("journal now epoch rollback")
+        seen_batch_ids: set[str] = set()
         for breath in breaths:
             if not isinstance(breath, dict) or set(breath) != set(BREATH_FIELDS):
                 raise QuorumValidationError("journal breath fields invalid")
@@ -446,39 +587,188 @@ class BreathJournal:
             counter = breath.get("counter")
             if not _nonempty_str(vid) or not _is_int(counter) or counter < 1:
                 raise QuorumValidationError("journal breath fields invalid")
+            if vid in seen_batch_ids:
+                raise QuorumValidationError("duplicate verifier in journal batch")
+            assert isinstance(vid, str)
+            seen_batch_ids.add(vid)
             if counter <= self.last_counter.get(vid, 0):
                 raise QuorumValidationError("breath counter replay")
-        record = {
+        record: dict[str, Any] = {
             "version": VERSION,
             "breaths": [{name: breath[name] for name in BREATH_FIELDS} for breath in breaths],
+            "chain_epoch": chain_epoch,
+            "now_epoch": now_epoch,
         }
         line = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
         try:
-            with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(line)
-                handle.flush()
-                self._fsync(handle.fileno())
-            if os.name != "nt":
-                dir_fd = os.open(self.path.parent, os.O_RDONLY)
-                try:
-                    self._fsync(dir_fd)
-                finally:
-                    os.close(dir_fd)
+            existing = self.path.read_bytes() if self.path.exists() else b""
+            if existing and not existing.endswith(b"\n"):
+                raise QuorumStaleError(
+                    "breath journal has a torn tail; run recover_torn_tail()"
+                )
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._write_snapshot(existing + line.encode("utf-8"))
         except Exception as exc:
             self.stale = True
             raise QuorumStaleError("breath journal write/fsync failed; refusing") from exc
         for breath in breaths:
             self.last_counter[breath["verifier_id"]] = breath["counter"]
+        self.last_chain_epoch = chain_epoch
+        self.last_now_epoch = now_epoch
 
-    def consume(self, breaths: list[dict]) -> None:
+    def consume(
+        self,
+        breaths: list[dict],
+        *,
+        chain_epoch: int | None = None,
+        now_epoch: int | None = None,
+    ) -> None:
         try:
             with self._lock():
-                self._consume_locked(breaths)
+                self._consume_locked(
+                    breaths, chain_epoch=chain_epoch, now_epoch=now_epoch
+                )
         except QuorumError:
             raise
         except Exception as exc:
             self.stale = True
             raise QuorumStaleError("breath journal lock failed; refusing") from exc
+
+    def recover_torn_tail(self, *, accept_complete_tail: bool = False,
+                          expected_counters: dict | None = None,
+                          expected_chain_epoch: object = _UNSET,
+                          expected_now_epoch: object = _UNSET) -> dict:
+        """Repair an unterminated trailing journal fragment, preserving counters.
+
+        The method takes the journal lock, validates every complete record
+        before the tail, and writes through the same atomic snapshot path.
+        Every call requires ``expected_counters``, ``expected_chain_epoch``
+        and ``expected_now_epoch`` copied from an external checkpoint (the
+        epoch values may be ``None`` explicitly for a legacy epoch-less
+        journal); recovery refuses a missing journal and refuses unless the
+        surviving counters and epoch high-water marks (or, for an accepted
+        complete tail, those including that tail) match the checkpoint
+        exactly. A tail that is not JSON at all is an incomplete fragment
+        and is dropped. A tail that decodes to a JSON value is treated as a
+        complete record: by default recovery refuses and changes nothing,
+        because a truncated write can still be valid JSON and cannot be
+        proved complete; pass ``accept_complete_tail=True`` only with
+        matching checkpoint values, and an accepted tail must carry explicit
+        ``chain_epoch`` and ``now_epoch`` fields. A complete-looking record
+        that fails schema or monotonic validation is always refused without
+        modifying the file. The repair cannot restore deleted lines, so
+        rollback protection still requires an external checkpoint or
+        protected storage.
+        """
+        try:
+            with self._lock():
+                if not self.path.exists():
+                    raise QuorumStaleError(
+                        "journal file is missing; refusing recovery"
+                    )
+                if expected_counters is None:
+                    raise QuorumStaleError(
+                        "recover_torn_tail requires expected_counters from an "
+                        "external checkpoint"
+                    )
+                if expected_chain_epoch is _UNSET or expected_now_epoch is _UNSET:
+                    raise QuorumStaleError(
+                        "recover_torn_tail requires expected_chain_epoch and "
+                        "expected_now_epoch from an external checkpoint"
+                    )
+                data = self.path.read_bytes()
+                if data.endswith(b"\n"):
+                    lines = data.split(b"\n")[:-1]
+                    tail = b""
+                else:
+                    parts = data.split(b"\n")
+                    lines = parts[:-1]
+                    tail = parts[-1]
+                counters: dict[str, int] = {}
+                last_chain_epoch: int | None = None
+                last_now_epoch: int | None = None
+                for raw in lines:
+                    if not raw.strip():
+                        continue
+                    record = json.loads(raw.decode("utf-8"))
+                    counters, last_chain_epoch, last_now_epoch = self._apply_record(
+                        record, counters, last_chain_epoch, last_now_epoch
+                    )
+                appended_newline = False
+                new_data = data
+                if tail:
+                    try:
+                        decoded_tail = json.loads(tail.decode("utf-8"))
+                    except Exception:
+                        # Not JSON at all: an incomplete write fragment.
+                        if (dict(expected_counters) != counters
+                                or last_chain_epoch != expected_chain_epoch
+                                or last_now_epoch != expected_now_epoch):
+                            raise QuorumStaleError(
+                                "journal prefix counters or epochs do not match "
+                                "expected external checkpoint values"
+                            )
+                        new_data = b"\n".join(lines) + (b"\n" if lines else b"")
+                    else:
+                        if ("chain_epoch" not in decoded_tail
+                                or "now_epoch" not in decoded_tail):
+                            raise QuorumStaleError(
+                                "complete tail is missing explicit epoch metadata; "
+                                "refusing acceptance"
+                            )
+                        try:
+                            probe_counters, probe_chain, probe_now = self._apply_record(
+                                decoded_tail, dict(counters),
+                                last_chain_epoch, last_now_epoch,
+                            )
+                        except Exception as exc:
+                            raise QuorumStaleError(
+                                "journal tail is a malformed complete record; "
+                                "refusing recovery"
+                            ) from exc
+                        if not accept_complete_tail:
+                            raise QuorumStaleError(
+                                "journal tail is a complete JSON record without a "
+                                "newline; refusing automatic recovery; pass "
+                                "accept_complete_tail=True with expected checkpoint "
+                                "values from an external checkpoint"
+                            )
+                        if (dict(expected_counters) != probe_counters
+                                or probe_chain != expected_chain_epoch
+                                or probe_now != expected_now_epoch):
+                            raise QuorumStaleError(
+                                "accept_complete_tail requires checkpoint values "
+                                "matching the tail"
+                            )
+                        new_data = data + b"\n"
+                        appended_newline = True
+                        counters = probe_counters
+                        last_chain_epoch, last_now_epoch = probe_chain, probe_now
+                if not tail and (dict(expected_counters) != counters
+                        or last_chain_epoch != expected_chain_epoch
+                        or last_now_epoch != expected_now_epoch):
+                    raise QuorumStaleError(
+                        "journal counters or epochs do not match expected "
+                        "external checkpoint values"
+                    )
+                if new_data != data:
+                    self._write_snapshot(new_data)
+                self.last_counter = counters
+                self.last_chain_epoch = last_chain_epoch
+                self.last_now_epoch = last_now_epoch
+                self.stale = False
+                return {
+                    "recovered": new_data != data,
+                    "truncated_bytes": (
+                        len(data) - len(new_data) if not appended_newline else 0
+                    ),
+                    "appended_newline": appended_newline,
+                }
+        except QuorumError:
+            raise
+        except Exception as exc:
+            self.stale = True
+            raise QuorumStaleError("breath journal recovery refused") from exc
 
 
 def certify_breaths(
@@ -498,7 +788,8 @@ def certify_breaths(
     """Validate threshold distinct live breaths (and optionally consume them).
 
     Callers that must perform further checks before committing state pass
-    ``consume=False`` and call ``journal.consume(accepted)`` only after
+    ``consume=False`` and call ``journal.consume(accepted, chain_epoch=...,
+    now_epoch=...)`` only after
     every check has passed.
     """
     if not isinstance(journal, BreathJournal):
@@ -513,27 +804,53 @@ def certify_breaths(
         raise QuorumValidationError("too many breaths presented")
     if not _nonempty_str(purpose):
         raise QuorumValidationError("purpose must be a non-empty string")
-    accepted: list[dict] = []
+    if len(breaths) < threshold:
+        raise QuorumValidationError("quorum threshold not met")
+    # Cheap structural preflight before any hybrid signature verification:
+    # unregistered, duplicate or same-domain submissions are refused without
+    # spending Ed25519 + ML-DSA-65 CPU on them.
+    preflight: list[dict] = []
     seen_ids: set = set()
     seen_domains: set = set()
     for breath in breaths:
-        entry = verify_breath(
-            breath, registry=registry, suite_id=suite_id, era=era,
-            habitat_digest=habitat_digest, chain_epoch=chain_epoch,
-            now_epoch=now_epoch, purpose=purpose,
-        )
-        vid = breath["verifier_id"]
+        if not isinstance(breath, dict):
+            raise QuorumValidationError("breath must be a dict")
+        vid = breath.get("verifier_id")
+        if not _nonempty_str(vid) or vid not in registry:
+            raise QuorumValidationError("unregistered verifier")
+        if any(name not in breath for name in BREATH_FIELDS):
+            raise QuorumValidationError("breath missing required fields")
+        if len(breath) != len(BREATH_FIELDS):
+            raise QuorumValidationError("breath has unexpected fields")
+        for value in breath.values():
+            if isinstance(value, str) and len(value) > MAX_BREATH_BYTES:
+                raise QuorumValidationError("breath exceeds maximum encoded size")
+        try:
+            encoded_breath = json.dumps(
+                breath, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        except Exception as exc:
+            raise QuorumValidationError("breath is not JSON-serialisable") from exc
+        if len(encoded_breath) > MAX_BREATH_BYTES:
+            raise QuorumValidationError("breath exceeds maximum encoded size")
+        entry = registry[vid]
         if vid in seen_ids:
             raise QuorumValidationError("duplicate verifier in quorum")
         if entry.domain in seen_domains:
             raise QuorumValidationError("same custody domain counted twice")
         seen_ids.add(vid)
         seen_domains.add(entry.domain)
+        preflight.append(breath)
+    accepted: list[dict] = []
+    for breath in preflight:
+        verify_breath(
+            breath, registry=registry, suite_id=suite_id, era=era,
+            habitat_digest=habitat_digest, chain_epoch=chain_epoch,
+            now_epoch=now_epoch, purpose=purpose,
+        )
         accepted.append(breath)
-    if len(accepted) < threshold:
-        raise QuorumValidationError("quorum threshold not met")
     if consume:
-        journal.consume(accepted)
+        journal.consume(accepted, chain_epoch=chain_epoch, now_epoch=now_epoch)
     return accepted
 
 
@@ -611,7 +928,7 @@ def apply_drift(
         habitat_digest=habitat_digest, chain_epoch=chain_epoch, now_epoch=now_epoch,
         journal=journal, consume=False, purpose=purpose,
     )
-    journal.consume(accepted)
+    journal.consume(accepted, chain_epoch=chain_epoch, now_epoch=now_epoch)
     return out
 
 
@@ -724,6 +1041,11 @@ def evaluate_with_quorum(
     ``threshold`` such breaths from distinct custody domains.
     """
     validate_registry(registry)
+    if not isinstance(intents, (list, tuple)) or len(intents) > MAX_INTENTS:
+        return _refusal("too many intents presented")
+    if (not isinstance(cancellations, (list, tuple))
+            or len(cancellations) > MAX_CANCELLATIONS):
+        return _refusal("too many cancellations presented")
     classical_registry = {vid: entry.classical for vid, entry in registry.items()}
     decision = SI.evaluate(
         intents, cancellations, destroyed_eras, now, pub,
@@ -738,9 +1060,11 @@ def evaluate_with_quorum(
     if winning_era != era:
         return _refusal("quorum era does not match the approved era")
     # Mirror the exact deterministic selection key used by
-    # shred_intent.evaluate (shred_intent.py:322-325): parsed created_at
-    # first, ties broken by intent_id. The same I9 evaluator and arguments
-    # are used per candidate, so no I9 gate is dropped.
+    # shred_intent.evaluate: parsed created_at first, ties broken by
+    # intent_id. Use shred_intent's own parser, then cross-check the
+    # re-bound winner against the activation-cap refusals I9 returned for
+    # this activation. If future I9 selection changes, the overlay refuses
+    # closed instead of certifying breaths for a different intent.
     candidates = []
     for intent in intents:
         if not isinstance(intent, dict) or intent.get("era") != winning_era:
@@ -757,9 +1081,7 @@ def evaluate_with_quorum(
             ts = intent["created_at"]
             if not isinstance(ts, str):
                 continue
-            created = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-            if created.tzinfo is None:
-                created = created.replace(tzinfo=timezone.utc)
+            created = SI._parse(ts)
         except Exception:
             continue
         iid = intent.get("intent_id")
@@ -770,6 +1092,22 @@ def evaluate_with_quorum(
         return _refusal("approved intent could not be re-bound for quorum")
     candidates.sort(key=lambda item: (item[0], item[1]))
     winning = candidates[0][2]
+    winning_id = candidates[0][1]
+    candidate_ids = {item[1] for item in candidates}
+    cap_suffix = ": refused — activation cap: at most 1 era(s) per activation"
+    reason_set = {
+        reason for reason in decision.get("reasons", [])
+        if isinstance(reason, str)
+    }
+    expected_excluded = {
+        f"{iid}{cap_suffix}" for iid in candidate_ids - {winning_id}
+    }
+    if (not expected_excluded.issubset(reason_set)
+            or f"{winning_id}{cap_suffix}" in reason_set):
+        return _refusal(
+            "I9 winner selection mismatch: the overlay winner does not match "
+            "the I9 activation-cap record"
+        )
     signals = winning.get("signals")
     if not isinstance(signals, list) or not signals:
         return _refusal("approved intent has no signal list")
@@ -801,7 +1139,7 @@ def evaluate_with_quorum(
     if not set(signal_ids).issubset(accepted_ids):
         return _refusal("every destruction signal must also carry a live breath")
     try:
-        journal.consume(accepted)
+        journal.consume(accepted, chain_epoch=chain_epoch, now_epoch=now_epoch)
     except QuorumError as exc:
         return _refusal(f"quorum refused — {exc}")
     out = dict(decision)

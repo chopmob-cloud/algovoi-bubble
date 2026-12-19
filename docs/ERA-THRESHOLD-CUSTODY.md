@@ -1,9 +1,11 @@
 # ERA threshold custody and Perishable Habitat Quorum
 
-Status: v0.9.0 additive overlay; sandbox reference model; Stage 4 live
-issuance remains owner-approval HOLD.
+Status: v0.9.0 additive overlay, v0.9.1 red-team patch; sandbox reference
+model; Stage 4 live issuance remains owner-approval HOLD.
 
-This release adds two modules over the unchanged ERA core:
+This release adds two modules over the unchanged ERA core, with v0.9.1
+hardening the Perishable Habitat Quorum journal, epoch metadata, I9
+winner cross-check, key-role tests and pre-verification checks:
 
 - `src/era_custody.py` — threshold root custody using the existing
   `shamir_split.py` GF(256) split.
@@ -108,21 +110,71 @@ verification fail closed.
 - a valid hybrid signature for every breath;
 - distinct verifier IDs and distinct custody domains;
 - at least `threshold` live breaths (`threshold >= 2`);
-- a fresh `BreathJournal` (append-only by convention) and strictly
+- a fresh `BreathJournal` (logically append-only by convention; atomic snapshot replacement) and strictly
   increasing per-verifier counters.
 
-The journal is append-only by convention: one JSON record per
-certification, written with flush and fsync; on POSIX the containing
-directory is fsync'd too. Access takes an OS file lock on a sibling
-`.lock` file and re-reads the counters under that lock before appending,
-so two independent `BreathJournal` instances cannot both accept the same
-counter. A write error, fsync error, malformed line, torn read or
-non-monotonic counter marks it stale; every later call refuses. There is
-no in-memory fallback. The journal has no MAC or hash chain and is not
-rollback-resistant: an actor with write or delete access to the journal
-path can restore an earlier snapshot and replay a breath. Counter replay
-refusal holds against non-rollback adversaries; rollback protection
-requires an external checkpoint or protected storage.
+The journal is logically append-only by convention: one JSON record per
+certification is added as a new line, and each append writes a complete
+candidate snapshot to a unique sibling temporary file, flushes and fsyncs
+it, then atomically moves it over the journal with `os.replace`; on POSIX
+the containing directory is fsync'd too. The file is therefore rewritten
+via atomic replacement, not in-place `O_APPEND`. A crash, short write or
+failed fsync cannot leave a torn live journal: the previous complete
+snapshot remains in place for a write or fsync failure before `os.replace`.
+A failure of the parent-directory fsync after `os.replace` has already made
+the new snapshot visible; the call fails closed, marks the instance stale and
+refuses, and the operator must reconcile against the external checkpoint.
+Each append rewrites the whole journal snapshot, so per-append memory and I/O
+cost is O(journal size) and unbounded growth is a caller-managed availability
+cost (rotate or archive with an external checkpoint). This guarantee is against the appending writer;
+a concurrent non-cooperating writer that bypasses the lock can clobber or
+replace the file, which is the disclosed residual. On POSIX `consume` returns
+only after the containing directory fsync; on Windows no directory fsync is
+performed. Every new journal record requires `chain_epoch` and `now_epoch`
+(public `journal.consume()` rejects a call without both); legacy epoch-less
+records are accepted on load but do not advance the epoch high-water mark, so
+callers must supply the authentic values. The record stores the `chain_epoch` and
+`now_epoch` supplied to the gate, and later appends refuse a lower
+`chain_epoch` or `now_epoch` than the last record on that journal. Access
+takes an in-process per-path lock and then an OS file lock on a sibling
+`.lock` file, and re-reads counters and epoch metadata under those locks
+before appending. The in-process lock is required because Windows
+byte-range locks are process-owned: two threads in one process opening
+separate handles would not exclude each other on Windows alone. The OS
+lock is advisory among cooperating users of this module; a non-cooperating
+writer with path access is outside that protocol
+and is part of the disclosed rollback/tamper residual.
+
+An operator can repair an unterminated trailing fragment with
+`recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
+expected_now_epoch=...)` under the same lock. Every call requires the
+surviving counters and epoch high-water marks copied from an external
+checkpoint (the epoch values may be explicitly `None` for a legacy
+epoch-less journal); a missing journal is refused, and recovery refuses
+unless the surviving prefix values (or, when a JSON tail is explicitly
+accepted, the values including that tail) match the checkpoint exactly. It
+validates every complete record first, drops a
+non-JSON trailing fragment, and writes the repaired file through the atomic
+snapshot path. A tail that decodes to JSON is
+refused by default, because a truncated write can still be valid JSON and
+cannot be proved complete; `recover_torn_tail(accept_complete_tail=True,
+expected_counters={...}, ...)` appends the newline only when the supplied
+checkpoint values match the tail exactly, and an accepted tail must carry
+explicit `chain_epoch` and `now_epoch` fields. A complete-looking
+record that fails schema or monotonic validation is always refused without
+modifying the file. The repair cannot restore deleted records, so rollback
+protection still requires an external checkpoint or protected storage.
+Malformed complete records, non-monotonic counters, rolled-back epoch
+metadata, a failed durable append or a failed recovery mark the journal
+stale; every later call refuses. There is no in-memory fallback. The journal
+has no MAC or hash chain and is not rollback-resistant: an actor with write
+or delete access to the journal path can restore an earlier snapshot, forge
+a record, or reset the recorded epochs. Counter and epoch rollback refusal
+holds against non-rollback adversaries; rollback protection requires an
+external checkpoint or protected storage. The atomic-replace guarantee
+assumes a local filesystem with atomic rename; network filesystems that do
+not provide that guarantee are outside the claim, and on Windows the module
+does not fsync a directory.
 
 `apply_drift` supports `add` and `remove` membership changes only,
 requires `effective_era == current_era + 1`, and requires the breaths'
@@ -147,21 +199,36 @@ registry are not written in one cross-file transaction.
 unchanged. If I9 refuses, or any quorum check refuses, no breath is
 consumed. If I9 would execute, the overlay refuses any decision whose
 `executed_count` is not exactly 1 or whose `eras` is not the one approved
-era. It then re-binds the winning intent using the same I9 evaluator and
-the same deterministic key as `shred_intent.evaluate` (parsed
-`created_at`, ties by `intent_id`), including cancellation, grace, ledger
-and destroyed-era checks. All of its signal identities must hold
-certified live breaths, there must be at least `threshold` distinct signal
-identities, and the live quorum must cover every signal. The returned
-decision keeps the I9 fields and adds `quorum_verifiers` listing the
-accepted breath verifiers. I9 conditions are preserved: one-era signed
-intent, a valid signer signature, at least two distinct registered
+era. It then re-binds the winning intent using the same I9 evaluator,
+`shred_intent._parse` for `created_at`, and the same deterministic key as
+`shred_intent.evaluate` (parsed `created_at`, ties by `intent_id`),
+including cancellation, grace, ledger and destroyed-era checks. The
+re-bound winner is cross-checked at runtime against the I9 activation-cap
+record for every candidate ID: the activation-cap refusal string expected
+for every non-winner must be present, and the winning intent's cap string
+must be absent. The overlay compares exact constructed reason strings
+(`intent_id` concatenated with the documented activation-cap suffix) rather
+than parsing suffixes; because membership uses full-string equality, an
+intent ID containing punctuation cannot be misclassified. If selection or
+reason wording changes, the gate fails closed rather than certify breaths
+for a different intent. The intent list and cancellation list are capped at
+32 intents and 64 cancellations before I9 evaluation; this bounds counts but
+not the per-candidate re-binding cost, since each of the 32 candidates re-runs
+I9 and `shred_intent.evaluate` calls `verify_cancellation` twice per
+cancellation (worst case 33 × 64 × 2 = 4,224 classical Ed25519 verifications
+per call). Callers must rate-limit the gate. All of its signal identities
+must hold certified live breaths, there must be at least `threshold`
+distinct signal identities, and the live quorum must cover every signal.
+The returned decision keeps the I9 fields and adds `quorum_verifiers`
+listing the accepted breath verifiers. I9 conditions are preserved: one-era
+signed intent, a valid signer signature, at least two distinct registered
 verifier keys naming the same failed ledger, grace elapsed on a monotonic
 clock, no valid owner cancellation, and the era not already destroyed.
-The `shred_intent` module is not modified; its selection order is mirrored
-and pinned by a tie-break test. The mirror is a maintenance coupling:
-any future change to `shred_intent.evaluate` selection must update this
-overlay or the two can diverge.
+The `shred_intent` module is not modified; its selection order is mirrored,
+pinned by a tie-break test, and checked at runtime against the I9 cap
+record. The mirror is a maintenance coupling: any future change to
+`shred_intent.evaluate` selection or its activation-cap reason wording
+must update this overlay or the gate will fail closed.
 
 ### Honest limits
 
@@ -175,20 +242,65 @@ overlay or the two can diverge.
 - A denial of service is possible if fewer than `m` live breaths are
   available. The design fails closed, so availability is a stated cost.
 - `now_epoch` and `chain_epoch` are caller-supplied integers; this
-  library cannot detect a lying or skewed clock and does not verify chain
-  height itself. The caller must supply the authentic chain epoch, and
-  the lifetime bound limits but does not eliminate a stale-clock caller.
+  library cannot detect a lying or skewed clock on first use and does not
+  verify chain height itself. The journal records both values and refuses
+  a lower value than the last accepted record, which blocks stale-clock
+  replay after a higher epoch has been observed on that journal; a fresh
+  journal, a rollback of the journal, or a caller that never presents a
+  newer epoch remains dependent on the authentic chain clock. The caller
+  must supply the authentic chain epoch, and the lifetime bound limits but
+  does not eliminate a stale-clock caller.
 - Single-use is enforced per journal path against a non-rollback
   adversary. A deployment that uses separate journal files for the same
   action domain allows a breath to be accepted once per journal; persist
   one journal per policy domain. The journal has no MAC or hash chain,
   so an actor with write or delete access can roll counters back; an
   external checkpoint or protected storage is required for that threat.
+  `recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
+  expected_now_epoch=...)` drops only a non-JSON unterminated trailing fragment
+  and refuses a missing journal, a mismatched checkpoint, or a JSON tail unless explicitly accepted with matching
+  checkpoint values and explicit tail epoch fields; it cannot restore
+  deleted lines or repair a malformed complete record. The lock is advisory
+  among cooperating module users plus an in-process per-path lock (needed on
+  Windows where byte-range locks are process-owned), atomic replacement assumes a local
+  filesystem, and Windows directory fsync is not performed.
+  Callers must also rate-limit; the first caller-supplied epoch accepted on
+  a fresh journal can inflate the epoch high-water mark and make the journal
+  refuse all lower epochs until it is restored from a protected checkpoint
+  (fail-closed availability cost, not a replay bypass). The in-process lock
+  is keyed by resolved path; hard-linked aliases are outside it.
+- Recovery is fail-closed if the external checkpoint does not exactly match
+  the surviving prefix. If the checkpoint is ahead of the journal (for
+  example after a record the journal did not retain), recovery refuses;
+  the operator must restore from the checkpoint or a backup rather than
+  expect recovery to recreate lost records. If I9 selection or reason
+  ordering changes so that single-intent candidate filtering diverges from
+  the full I9 selection, the overlay refuses closed (a liveness cost, not
+  a bypass) until the change is reviewed. First use accepts whatever
+  authentic epoch the caller supplies; the journal refuses lower values
+  but permits equal values, so first-use and same-epoch callers depend on
+  the authentic chain clock and a monotonic deployment policy.
+- Key roles are enforced by `isinstance` checks for `Ed25519PublicKey` and
+  `MLDSA65PublicKey` in the registry and signing paths. Tests pin that an
+  Ed25519 key in the PQC role and an ML-DSA key in the classical role are
+  both refused, so a duck-typed refactor that collapses the hybrid posture
+  fails the suite.
 - A refusal during validation consumes no counter. A failed journal
-  write or fsync can leave a record in the file while the gate refuses;
-  this burns counters (fail-closed availability cost) and never bypasses
-  a check. "Refusal writes nothing" describes validation refusals, not
-  a failed durable append.
+  write or fsync leaves the previous complete snapshot in place (v0.9.1
+  atomic snapshot append), while the calling instance becomes stale and
+  refuses; a fresh instance can continue from the last durable snapshot.
+  "Refusal writes nothing" describes validation refusals and failed
+  durable appends; no partial record is left in the live journal.
+- `certify_breaths` refuses an oversized, duplicate, unregistered or
+  below-threshold request before any hybrid signature verification. Encoded
+  breath objects are capped at `MAX_BREATH_BYTES` (16 KiB); the cap is also
+  enforced in `verify_breath`. A caller that presents up to
+  `MAX_QUORUM_BREATHS` (256) distinct, registered, validly-signed breaths
+  can still force that many Ed25519 and ML-DSA-65 verifications per call,
+  and the total encoded request is bounded at 256 × 16 KiB (4 MiB) of JSON
+  parsing before verification; the library has no per-caller rate limiter.
+  Deployments that expose the gate must authenticate callers and apply rate
+  limiting; availability is a stated residual.
 - Ed25519 is not post-quantum. The hybrid bundle is a hybrid posture, not
   a proof that the scheme survives every future break. ML-DSA-65 absence
   fails closed.
@@ -227,15 +339,19 @@ quorum prevents a compromised `m`-of-`n` set.
   malformed metadata, commitment binding, cross-split refusal, API
   equivalence, seal/open negative cases, prune behaviour, zeroisation
   and context lifecycle.
-- `tests/test_era_quorum.py`: 19 tests covering hybrid breath
+- `tests/test_era_quorum.py`: 27 tests covering hybrid breath
   verification, field, purpose and signature tampering, expiry and
   lifetime bounds (sign and verify paths), unregistered and duplicate
-  domains, counter replay, journal fail-closed, torn reads, second-instance
-  reload, POSIX concurrency and no-OS-lock refusal, ML-DSA absence, intent
-  selection with cancellation, drift quorum/next-era/unique constraints,
-  signal coverage and I9 preservation.
+  domains, counter replay, journal fail-closed, atomic snapshot failure,
+  torn tail recovery, malformed-complete-line recovery refusal, journal
+  chain/now epoch rollback, second-instance reload, POSIX and Windows
+  concurrency (the concurrency test runs on both; CI has a Windows job
+  for the `msvcrt` path), no-OS-lock refusal, ML-DSA absence, intent
+  selection with cancellation and I9 winner cross-check, drift
+  quorum/next-era/unique constraints, signal coverage, exact key roles,
+  pre-verification rejection and I9 preservation.
 - `tools/era_custody_mutation_check.py`: 7/7 mutants caught.
-- `tools/era_quorum_mutation_check.py`: 22/22 mutants caught.
+- `tools/era_quorum_mutation_check.py`: 30/30 mutants caught (v0.9.1).
 
 The biological-envelope framing is design motivation, not a security
 proof. The mechanism is the deterministic state machine above; a hostile

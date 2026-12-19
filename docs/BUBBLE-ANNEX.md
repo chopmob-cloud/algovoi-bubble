@@ -52,40 +52,53 @@ list, not a pass.
 | X2 | The hybrid combiner binds the X448 secret, the ML-KEM-768 secret, the transcript and the suite label under HKDF-SHA256 with length-prefixed inputs | PASS | `tests/test_x448_agility.py` (`HybridCombinerTests`, frozen vector `5d619df1...`) |
 | S1 | Any threshold shards reconstruct; fewer than threshold, duplicate x, x=0 and inconsistent shards are refused; commitments refuse tampered or shifted shards | PASS | `tests/test_shamir_split.py`; mutations SHAMIR01-SHAMIR06 |
 
-## ERA threshold custody and Perishable Habitat Quorum (v0.9.0)
+## ERA threshold custody and Perishable Habitat Quorum (v0.9.0, hardened in v0.9.1)
 
 | # | Claim | Verdict | Evidence |
 |---|---|---|---|
 | T1 | Threshold root splits reconstruct from any k distinct shares; the root commitment binds version, k, n and seed; below-threshold, duplicate-x, tampered-shard, malformed-metadata and cross-split inputs are refused | PASS | `tests/test_era_custody.py`; mutations EC1-EC7 |
 | T2 | `RootCustody` seals and opens through the existing ERA path, wipes its internal buffer on normal and exception exit as a best-effort measure, and refuses use after exit, re-entry, nesting or a failed enter | PASS | `tests/test_era_custody.py`; best-effort wipe boundary stated in `docs/ERA-THRESHOLD-CUSTODY.md` |
-| Q1 | Quorum breaths are hybrid ML-DSA-65 + Ed25519, strict 13-field objects, bound to suite, era, habitat, chain epoch, expiry, purpose, custody domain, lineage and counter; ML-DSA absence fails closed | PASS | `tests/test_era_quorum.py`; mutations EQ1-EQ5, EQ12, EQ14, EQ15, EQ17, EQ19-EQ22 |
-| Q2 | The fsync'd journal reloads counters under an OS lock, fails closed on torn reads or write errors, and refuses counter replay against a non-rollback adversary; rollback by a writer is a disclosed residual requiring an external checkpoint | PASS | `tests/test_era_quorum.py`; mutations EQ6, EQ7, EQ16, EQ18 |
+| Q1 | Quorum breaths are hybrid ML-DSA-65 + Ed25519, strict 13-field objects, bound to suite, era, habitat, chain epoch, expiry, purpose, custody domain, lineage and counter; ML-DSA absence fails closed; exact key roles are pinned | PASS | `tests/test_era_quorum.py`; mutations EQ1-EQ5, EQ12, EQ14, EQ15, EQ17, EQ19-EQ22, EQ27 |
+| Q2 | The atomic-snapshot fsync'd journal reloads counters and epoch metadata under an OS lock, fails closed on torn reads or write errors, refuses counter replay and epoch rollback against a non-rollback adversary, drops non-JSON torn tails and refuses a JSON tail unless explicitly accepted, and refuses malformed complete-looking records | PASS | `tests/test_era_quorum.py`; mutations EQ6, EQ7, EQ16, EQ18, EQ23, EQ24 |
 | Q3 | Membership drift requires a live quorum, is effective only at the next era, binds the current era and the new entry, and enforces unique IDs, domains, lineages and key material plus the removal floor | PASS | `tests/test_era_quorum.py`; mutations EQ8-EQ10, EQ13, EQ19, EQ20 |
-| Q4 | `evaluate_with_quorum` preserves I9, re-binds the actual accepted winner, requires live breaths covering every signal identity and never consumes counters on a validation refusal | PASS | `tests/test_era_quorum.py`; mutations EQ10, EQ11, EQ21; `src/shred_intent.py` unchanged |
+| Q4 | `evaluate_with_quorum` preserves I9, bounds the intent/cancellation batches at 32 and 64 respectively, re-binds the actual accepted winner using `shred_intent._parse`, runtime cross-checks the winner against the I9 activation-cap record, requires live breaths covering every signal identity and never consumes counters on a validation refusal | PASS | `tests/test_era_quorum.py`; mutations EQ10, EQ11, EQ21, EQ25, EQ30; `src/shred_intent.py` unchanged |
+| Q5 | Oversized (count or encoded bytes), duplicate, unregistered and below-threshold quorum requests are refused before hybrid signature verification; the concurrency test runs on POSIX and Windows | PASS | `tests/test_era_quorum.py`; mutations EQ26, EQ28, EQ29; CI Windows quorum job |
 
 ### Journal and I9 limits
 
-The journal is append-only by convention and has no MAC or hash chain; an actor
-with write or delete access to its path can roll counters back, so a deployment
-needs an external checkpoint or protected storage. `apply_drift` consumes the
-journal before returning the new registry, and the caller must durably persist
-that registry; a crash between the two fails closed with burned counters. The
-I9 winner-selection key is mirrored from `shred_intent.py` and pinned by a
-tie-break test, so a future change to that selection must update the overlay.
+The journal is logically append-only by convention (records are added, but
+written via atomic snapshot replacement, not in-place append) and has no MAC
+or hash chain; an actor with write or delete access to its path can roll
+counters or recorded epochs back, so a deployment needs an external checkpoint
+or protected storage. Atomic snapshot appends prevent a torn live journal from
+a failed write; `recover_torn_tail(expected_counters={...},
+expected_chain_epoch=..., expected_now_epoch=...)` drops a non-JSON trailing fragment and
+refuses a missing journal, a mismatched checkpoint, or a JSON tail unless the operator explicitly accepts it with
+matching checkpoint values and explicit tail epoch fields. It cannot
+restore deleted records or repair a malformed complete line. `apply_drift`
+consumes the journal before returning the new registry, and the caller must
+durably persist that registry; a crash between the two fails closed with burned
+counters. The I9 winner-selection key is mirrored from `shred_intent.py`, pinned
+by a tie-break test, and cross-checked at runtime against the I9 activation-cap
+record; a future change to selection or reason wording makes the overlay refuse
+closed. First-use caller-clock trust, per-path single use and bounded
+hybrid-verification CPU cost remain disclosed availability and deployment
+limits.
 
 ## Mutation coverage
 
 63 single-point mutants across 19 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
 liboqs-python 0.17.0, so the Falcon mutant is exercised: all 63 are killed
-(`evidence/cleanroom-v0.9.0-20261218.txt`). GitHub CI runs without liboqs
+(`evidence/cleanroom-v0.9.1-20261219.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
 MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational
 core adds 81 mutants in `tools/private_core_mutation_check.py`, 81/81 killed in
 the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`). The
 v0.9.0 overlay adds 7 era-custody mutants and 22 era-quorum mutants, all killed
-in the v0.9.0 clean room (`evidence/cleanroom-v0.9.0-20261218.txt`).
+in the v0.9.0 clean room (`evidence/cleanroom-v0.9.0-20261218.txt`); v0.9.1
+extends the era-quorum battery to 30 mutants, all killed.
 
 `mutation_harness.py` reports three mutually exclusive verdicts: KILLED,
 SURVIVED, UNPROVEN. The harness mutates in place and restores byte-identically.

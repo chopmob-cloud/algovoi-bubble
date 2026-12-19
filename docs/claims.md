@@ -89,7 +89,7 @@ stops doing what it says. These are the claims a reader of *this* repository can
 | `shamir_split.py` | `test_shamir_split.py` | any threshold shards reconstruct; too-few, duplicate-x, x=0 and inconsistent shards are refused; commitments refuse tampered shards |
 | `era_verify.py` | `test_era_verify.py` | a seal opens under its era key and is refused with `era has been destroyed` after the era is shredded; malformed records are refused with `EraVerifyError` |
 | `era_custody.py` | `test_era_custody.py` | threshold root custody over `shamir_split`; the root commitment binds version, k, n and seed; malformed metadata, shards and cross-split material are refused; context wiping is best-effort only |
-| `era_quorum.py` | `test_era_quorum.py` | hybrid ML-DSA-65 + Ed25519 breaths bound to suite, era, habitat, chain epoch, expiry, purpose and counter; locked journal fails closed and refuses non-rollback counter replay; drift is next-era only; I9 selection and signal coverage are preserved; rollback is a disclosed residual requiring an external checkpoint |
+| `era_quorum.py` | `test_era_quorum.py` | hybrid ML-DSA-65 + Ed25519 breaths bound to suite, era, habitat, chain epoch, expiry, purpose and counter; atomic snapshot journal fails closed and refuses non-rollback counter replay; journal records monotonic chain/now epochs and drops non-JSON torn tails while refusing JSON tails unless explicitly accepted with matching external-checkpoint counters and epoch high-water marks (all recovery calls require those checkpoint values and refuse a missing journal); drift is next-era only; I9 selection is runtime cross-checked and signal coverage is preserved; rollback and first-use caller-clock trust remain disclosed residuals requiring an external checkpoint |
 | `sats_seal.py` | `test_seal.py`, `test_repro.py`, `test_limits_wiring.py` | seal, verify, stage and reproduction writes are atomic, size-budgeted and refuse malformed manifests or belongings |
 
 `test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
@@ -120,9 +120,16 @@ that validates the committed evidence.
   the shard set. A copied shard set stays attackable at the same offline cost after a key rotation;
   only re-sealing the envelope (new passphrase, new split) closes that window.
 - **R8 — software threshold custody and quorum.** `era_custody` wipes are best-effort, and a
-  reconstruction host or k colluding share holders can read the root. `era_quorum` trusts
-  caller-supplied epochs, enforces single-use only per journal path, and its journal is not
-  rollback-resistant without an external checkpoint; see `docs/ERA-THRESHOLD-CUSTODY.md`.
+  reconstruction host or k colluding share holders can read the root. `era_quorum` records
+  caller-supplied epochs and refuses a lower value after first use, but first use, a fresh
+  journal and journal rollback remain caller-clock and external-checkpoint dependent;
+  single-use is enforced only per journal path; the journal is not rollback-resistant without
+  an external checkpoint; the lock is advisory among cooperating module users plus a per-path
+  in-process lock (Windows byte-range locks are process-owned); and
+  atomic-replace does not cover non-cooperating writers, network filesystems without atomic
+  rename, or Windows directory fsync; and bounded hybrid-verification CPU cost (up to 256
+  breaths, each capped at 16 KiB encoded, total request 4 MiB) is the caller's rate-limit responsibility; see
+  `docs/ERA-THRESHOLD-CUSTODY.md`.
 
 ## Language that must not be used
 

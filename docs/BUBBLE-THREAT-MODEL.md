@@ -172,7 +172,8 @@ The guards above are not asserted; they are exercised:
   41 mutants (41/41 killed) via `tools/pki_mutation_check.py`; the
   merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 7 (7/7),
   CRL fetch 7 (7/7), root custody 6 (6/6), composite authority 14 (14/14),
-  KEM binding 18 (18/18), era custody 7 (7/7) and era quorum 22 (22/22).
+  KEM binding 18 (18/18), era custody 7 (7/7) and era quorum 30 (30/30) in
+  v0.9.1 (22/22 in v0.9.0).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families. The
   v0.5.0 release clean room reports 1178 passed, 4 skipped, 131 subtests
   passed, plus private-core mutation 81/81

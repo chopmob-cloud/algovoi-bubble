@@ -4,6 +4,62 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-19
+
+Patch release addressing the independent red-team findings on v0.9.0.
+
+### Fixed
+
+- `era_quorum.BreathJournal` now writes each certification as a complete
+  candidate snapshot to a sibling temporary file, fsyncs it and atomically
+  replaces the journal, so a short write, crash or failed fsync leaves the
+  previous complete snapshot in place rather than a torn live journal.
+  `recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
+  expected_now_epoch=...)` explicitly repairs an
+  unterminated non-JSON trailing fragment under the journal lock, requiring
+  counters and epoch high-water marks from an external checkpoint and
+  refusing a missing journal. A JSON tail is refused by default and accepted
+  only with `accept_complete_tail=True` plus matching checkpoint values, and
+  an accepted tail must carry explicit epoch fields; malformed
+  complete-looking records are always refused. The journal is logically
+  append-only by convention but is rewritten through atomic snapshot
+  replacement, not in-place `O_APPEND`.
+- Journal records carry `chain_epoch` and `now_epoch` and public
+  `journal.consume()` requires both; appends refuse a
+  lower value than the last accepted record on that journal, blocking
+  stale-clock replay after a higher epoch is observed. Legacy epoch-less
+  records are accepted on load without advancing the high-water mark. First use and journal
+  rollback remain caller-clock and external-checkpoint dependent; recovery is
+  fail-closed when the checkpoint is ahead of the surviving journal, and a
+  future I9 selection or reason change may refuse closed until reviewed.
+- `evaluate_with_quorum` uses `shred_intent._parse` and cross-checks the
+  re-bound winner against the I9 activation-cap record by exact constructed
+  reason strings (full-string equality; no suffix parsing) at runtime,
+  refusing closed if selection or reason wording diverges.
+- `certify_breaths` refuses oversized, duplicate, unregistered and
+  below-threshold requests before hybrid signature verification; encoded
+  breaths are capped at `MAX_BREATH_BYTES` (16 KiB) in preflight and
+  verification. The bounded 256-breath verification cost and caller rate
+  limiting remain documented availability limits.
+- `evaluate_with_quorum` bounds the intent and cancellation batches at
+  `MAX_INTENTS`/`MAX_CANCELLATIONS` (32 intents, 64 cancellations) before any
+  I9 evaluation. The caps bound counts, not the per-candidate re-binding cost:
+  each of the 32 candidates re-runs I9 and `shred_intent.evaluate` calls
+  `verify_cancellation` twice per cancellation, so the worst case is
+  33 × 64 × 2 = 4,224 classical Ed25519 verifications per call; callers must
+  rate-limit.
+- Tests pin exact key roles (Ed25519 in the PQC role and ML-DSA in the
+  classical role are refused), and the journal concurrency test now runs on
+  Windows (`msvcrt`) as well as POSIX (`flock`); CI adds a Windows job. A
+  per-path in-process lock serializes cooperating threads on every platform
+  because Windows byte-range locks are process-owned.
+
+### Tests
+
+- A duplicate verifier ID in one `journal.consume()` batch is refused before
+  writing; `tests/test_era_quorum.py`: 27 tests (was 19).
+- `tools/era_quorum_mutation_check.py`: 30/30 mutants caught (was 22/22).
+
 ## [0.9.0] - 2026-12-18
 
 ### Added

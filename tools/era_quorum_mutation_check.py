@@ -70,7 +70,7 @@ MUTATIONS = [
     },
     {
         "id": "EQ10-threshold-met",
-        "old": b"    if len(accepted) < threshold:\n        raise QuorumValidationError(\"quorum threshold not met\")",
+        "old": b"    if len(breaths) < threshold:\n        raise QuorumValidationError(\"quorum threshold not met\")",
         "new": b"    if False:  # MUT-EQ10\n        raise QuorumValidationError(\"quorum threshold not met\")",
         "test": "QuorumTests::test_threshold_not_met_and_signal_coverage_required",
     },
@@ -106,8 +106,8 @@ MUTATIONS = [
     },
     {
         "id": "EQ16-journal-reload-before-consume",
-        "old": b"        self.ensure_fresh()\n        self._reload_counters()\n        for breath in breaths:",
-        "new": b"        self.ensure_fresh()\n        pass  # MUT-EQ16: skip reload\n        for breath in breaths:",
+        "old": b"        self._reload_counters()\n        if chain_epoch is None or now_epoch is None:",
+        "new": b"        pass  # MUT-EQ16: skip reload\n        if chain_epoch is None or now_epoch is None:",
         "test": "QuorumTests::test_journal_second_instance_reloads_counters",
     },
     {
@@ -142,9 +142,57 @@ MUTATIONS = [
     },
     {
         "id": "EQ22-breath-strict-fields",
-        "old": b"    if set(breath) != set(required):\n        raise QuorumValidationError(\"breath has unexpected fields\")",
+        "old": b"    if len(breath) != len(required):\n        raise QuorumValidationError(\"breath has unexpected fields\")",
         "new": b"    if False:  # MUT-EQ22\n        raise QuorumValidationError(\"breath has unexpected fields\")",
         "test": "QuorumTests::test_breath_fields_bound_and_tamper_refused",
+    },
+    {
+        "id": "EQ23-journal-chain-epoch-rollback",
+        "old": b"        if (self.last_chain_epoch is not None\n                and chain_epoch < self.last_chain_epoch):\n            raise QuorumValidationError(\"journal chain epoch rollback\")",
+        "new": b"        if False:  # MUT-EQ23\n            raise QuorumValidationError(\"journal chain epoch rollback\")",
+        "test": "QuorumTests::test_journal_epoch_metadata_blocks_stale_clock_replay",
+    },
+    {
+        "id": "EQ24-journal-now-epoch-rollback",
+        "old": b"        if (self.last_now_epoch is not None\n                and now_epoch < self.last_now_epoch):\n            raise QuorumValidationError(\"journal now epoch rollback\")",
+        "new": b"        if False:  # MUT-EQ24\n            raise QuorumValidationError(\"journal now epoch rollback\")",
+        "test": "QuorumTests::test_journal_epoch_metadata_blocks_stale_clock_replay",
+    },
+    {
+        "id": "EQ25-i9-winner-cross-check",
+        "old": b"    if (not expected_excluded.issubset(reason_set)\n            or f\"{winning_id}{cap_suffix}\" in reason_set):",
+        "new": b"    if False:  # MUT-EQ25",
+        "test": "QuorumTests::test_evaluate_with_quorum_refuses_winner_mirror_mismatch",
+    },
+    {
+        "id": "EQ26-preflight-duplicate-verifier",
+        "old": b"        if vid in seen_ids:\n            raise QuorumValidationError(\"duplicate verifier in quorum\")",
+        "new": b"        if False:  # MUT-EQ26\n            raise QuorumValidationError(\"duplicate verifier in quorum\")",
+        "test": "QuorumTests::test_preflight_rejects_before_signature_verification",
+    },
+    {
+        "id": "EQ27-pqc-key-type-required",
+        "old": b"    if _mldsa is None or not isinstance(entry.pqc, _mldsa.MLDSA65PublicKey):\n        raise QuorumValidationError(\"PQC half must be an ML-DSA-65 public key\")",
+        "new": b"    if False:  # MUT-EQ27\n        raise QuorumValidationError(\"PQC half must be an ML-DSA-65 public key\")",
+        "test": "QuorumTests::test_key_schemes_enforced_exact_roles",
+    },
+    {
+        "id": "EQ28-breath-count-cap",
+        "old": b"    if len(breaths) > MAX_QUORUM_BREATHS:\n        raise QuorumValidationError(\"too many breaths presented\")",
+        "new": b"    if False:  # MUT-EQ28\n        raise QuorumValidationError(\"too many breaths presented\")",
+        "test": "QuorumTests::test_preflight_rejects_before_signature_verification",
+    },
+    {
+        "id": "EQ29-preflight-breath-size-cap",
+        "old": b"        if len(encoded_breath) > MAX_BREATH_BYTES:\n            raise QuorumValidationError(\"breath exceeds maximum encoded size\")\n        entry = registry[vid]",
+        "new": b"        if False:  # MUT-EQ29\n            raise QuorumValidationError(\"breath exceeds maximum encoded size\")\n        entry = registry[vid]",
+        "test": "QuorumTests::test_preflight_rejects_before_signature_verification",
+    },
+    {
+        "id": "EQ30-intent-batch-cap",
+        "old": b"    if not isinstance(intents, (list, tuple)) or len(intents) > MAX_INTENTS:\n        return _refusal(\"too many intents presented\")",
+        "new": b"    if False:  # MUT-EQ30\n        return _refusal(\"too many intents presented\")",
+        "test": "QuorumTests::test_evaluate_with_quorum_bounds_intent_batch",
     },
 ]
 

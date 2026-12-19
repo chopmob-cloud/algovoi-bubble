@@ -1,5 +1,55 @@
 # Security validation
 
+## v0.9.1 release validation record (2026-12-19)
+
+Patch release addressing the independent red-team findings on v0.9.0 without
+changing the ERA core, `shred_intent.py`, the seal format or the crypto
+primitives. `era_quorum.py` gains atomic-snapshot journal appends and explicit
+`recover_torn_tail()` recovery (F1; timestamped checkpoint values are required
+for counters and epoch high-water marks on every call; non-JSON tails dropped,
+JSON tails refused unless explicitly accepted with matching checkpoint values
+and explicit tail epoch fields; a missing journal is refused), journal `chain_epoch`/`now_epoch` metadata
+with rollback refusal (F3), a runtime I9 winner cross-check using
+`shred_intent._parse` and the activation-cap record by exact reason strings
+(F2), pre-verification refusal of oversized (count or 16 KiB encoded size),
+duplicate, unregistered and below-threshold requests (F6), key-role tests (F5),
+and a Windows concurrency test with a CI Windows job (F4).
+First-use caller-clock trust, journal rollback, per-path single use and bounded
+hybrid-verification CPU cost remain disclosed deployment limits. Stage 4 live
+issuance remains owner-approval HOLD.
+
+Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
+liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
+2026-12-19 against the v0.9.1 release tree. Raw log:
+`evidence/cleanroom-v0.9.1-20261219.txt`.
+
+| measure | result |
+|---|---|
+| test suite | 1378 passed, 12 skipped, 150 subtests passed (1,390 collected) |
+| unittest | Ran 1262 tests, OK (skipped=4) |
+| demo (module and documented path) | 174 / 174 checks passed |
+| bubble-verify front door (installed wheel) | rc=0, `ok: true` |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
+| private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
+| PKI mutation battery | 41 / 41 caught |
+| CRL mutation battery | 8 / 8 caught |
+| custody mutation battery | 7 / 7 caught |
+| CRL fetch mutation battery | 7 / 7 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| KEM binding mutation battery | 18 / 18 killed |
+| merge gate mutation battery | 47 / 47 caught |
+| era custody mutation battery | 7 / 7 caught |
+| era quorum mutation battery | 30 / 30 caught |
+| PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
+| wheel build / install / import | installed version 0.9.1; 47 py files; size and sha256 recorded in the evidence log |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
 ## v0.9.0 release validation record (2026-12-18)
 
 Additive ERA overlay release: `era_custody.py` adds threshold root custody over

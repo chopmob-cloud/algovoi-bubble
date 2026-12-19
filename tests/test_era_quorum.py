@@ -105,7 +105,7 @@ class QuorumTests(unittest.TestCase):
                     habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
                 )
         extra = dict(good)
-        extra["padding"] = "A" * 10000
+        extra["padding"] = "AAAA"
         with self.assertRaises(EQ.QuorumValidationError):
             EQ.verify_breath(
                 extra, registry=registry, suite_id=SUITE, era=ERA,
@@ -114,8 +114,17 @@ class QuorumTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             journal = EQ.BreathJournal(Path(td) / "extra.jsonl")
             with self.assertRaises(EQ.QuorumValidationError):
-                journal.consume([extra])
+                journal.consume(
+                    [extra], chain_epoch=CHAIN_EPOCH, now_epoch=NOW
+                )
             self.assertFalse(journal.path.exists())
+            duplicate_batch = EQ.BreathJournal(Path(td) / "dupe.jsonl")
+            with self.assertRaises(EQ.QuorumValidationError):
+                duplicate_batch.consume(
+                    [good, good], chain_epoch=CHAIN_EPOCH, now_epoch=NOW
+                )
+            self.assertFalse(duplicate_batch.path.exists())
+            self.assertFalse(duplicate_batch.stale)
 
     def test_resigned_chain_epoch_mismatch_refused(self):
         m = self._member(1)
@@ -473,7 +482,6 @@ class QuorumTests(unittest.TestCase):
             )
             self.assertEqual(decision["action"], "REFUSE")
 
-    @unittest.skipIf(os.name == "nt", "POSIX flock concurrency regression")
     def test_concurrent_journal_consume_serializes(self):
         import threading
 
@@ -505,6 +513,9 @@ class QuorumTests(unittest.TestCase):
                 thread.join(timeout=10)
             self.assertEqual(outcomes.count("ok"), 1)
             self.assertEqual(outcomes.count("refused"), 1)
+            reloaded = EQ.BreathJournal(path)
+            self.assertFalse(reloaded.stale)
+            self.assertEqual(reloaded.last_counter, {"v1": 1, "v2": 1})
 
     def test_drift_requires_quorum_next_era_and_unique_domain_lineage(self):
         members = [self._member(1), self._member(2), self._member(3)]
@@ -684,6 +695,369 @@ class QuorumTests(unittest.TestCase):
                 journal=self._journal(td),
             )
             self.assertEqual(decision["action"], "REFUSE")
+
+
+    def test_journal_atomic_snapshot_keeps_previous_record_on_fsync_failure(self):
+        members = [self._member(1), self._member(2)]
+        registry = self._registry(members)
+        first = [self._breath(m) for m in members]
+        second = [self._breath(m, counter=2) for m in members]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "atomic.jsonl"
+            journal = EQ.BreathJournal(path)
+            EQ.certify_breaths(
+                first, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=journal,
+            )
+            before = path.read_bytes()
+            journal._fsync = lambda fd: (_ for _ in ()).throw(OSError("fsync failed"))
+            with self.assertRaises(EQ.QuorumStaleError):
+                EQ.certify_breaths(
+                    second, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                    habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                    journal=journal,
+                )
+            self.assertTrue(journal.stale)
+            self.assertEqual(path.read_bytes(), before)
+            fresh = EQ.BreathJournal(path)
+            self.assertFalse(fresh.stale)
+            self.assertEqual(fresh.last_counter, {"v1": 1, "v2": 1})
+            EQ.certify_breaths(
+                second, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=fresh,
+            )
+            self.assertEqual(fresh.last_counter, {"v1": 2, "v2": 2})
+
+    def test_journal_recover_torn_tail_preserves_counters(self):
+        members = [self._member(1), self._member(2)]
+        registry = self._registry(members)
+        first = [self._breath(m) for m in members]
+        second = [self._breath(m, counter=2) for m in members]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "recover.jsonl"
+            journal = EQ.BreathJournal(path)
+            EQ.certify_breaths(
+                first, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=journal,
+            )
+            good = path.read_bytes()
+            partial = b'{"version":1,"breaths":['
+            path.write_bytes(good + partial)
+            stale = EQ.BreathJournal(path)
+            self.assertTrue(stale.stale)
+            with self.assertRaises(EQ.QuorumStaleError):
+                EQ.certify_breaths(
+                    second, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                    habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                    journal=stale,
+                )
+            with self.assertRaises(EQ.QuorumStaleError):
+                stale.recover_torn_tail()
+            self.assertEqual(path.read_bytes(), good + partial)
+            with self.assertRaises(EQ.QuorumStaleError):
+                stale.recover_torn_tail(
+                    expected_counters={"v1": 2, "v2": 2},
+                    expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+                )
+            self.assertEqual(path.read_bytes(), good + partial)
+            with self.assertRaises(EQ.QuorumStaleError):
+                stale.recover_torn_tail(
+                    expected_counters={"v1": 1, "v2": 1},
+                    expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW + 1,
+                )
+            info = stale.recover_torn_tail(
+                expected_counters={"v1": 1, "v2": 1},
+                expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+            )
+            self.assertTrue(info["recovered"])
+            self.assertEqual(info["truncated_bytes"], len(partial))
+            self.assertFalse(info["appended_newline"])
+            self.assertEqual(path.read_bytes(), good)
+            self.assertFalse(stale.stale)
+            self.assertEqual(stale.last_counter, {"v1": 1, "v2": 1})
+            with self.assertRaises(EQ.QuorumValidationError):
+                EQ.certify_breaths(
+                    first, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                    habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                    journal=stale,
+                )
+            EQ.certify_breaths(
+                second, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=stale,
+            )
+            # A complete record that lost only its newline is not promoted without
+            # explicit operator acceptance.
+            good_no_newline = path.read_bytes().rstrip(b"\n")
+            path.write_bytes(good_no_newline)
+            resumed = EQ.BreathJournal(path)
+            with self.assertRaises(EQ.QuorumStaleError):
+                resumed.recover_torn_tail()
+            self.assertEqual(path.read_bytes(), good_no_newline)
+            info = resumed.recover_torn_tail(
+                accept_complete_tail=True, expected_counters={"v1": 2, "v2": 2},
+                expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+            )
+            self.assertTrue(info["appended_newline"])
+            self.assertTrue(path.read_bytes().endswith(b"\n"))
+            self.assertEqual(resumed.last_counter, {"v1": 2, "v2": 2})
+            # Without matching external checkpoint counters, explicit acceptance refuses.
+            path.write_bytes(good_no_newline)
+            again = EQ.BreathJournal(path)
+            with self.assertRaises(EQ.QuorumStaleError):
+                again.recover_torn_tail(accept_complete_tail=True)
+            with self.assertRaises(EQ.QuorumStaleError):
+                again.recover_torn_tail(
+                    accept_complete_tail=True,
+                    expected_counters={"v1": 1, "v2": 1},
+                    expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+                )
+            self.assertEqual(path.read_bytes(), good_no_newline)
+            path.unlink()
+            missing = EQ.BreathJournal(path)
+            with self.assertRaises(EQ.QuorumStaleError):
+                missing.recover_torn_tail(
+                    expected_counters={}, expected_chain_epoch=None,
+                    expected_now_epoch=None,
+                )
+
+    def test_journal_recover_refuses_malformed_complete_line(self):
+        members = [self._member(1), self._member(2)]
+        registry = self._registry(members)
+        breaths = [self._breath(m) for m in members]
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "badline.jsonl"
+            EQ.certify_breaths(
+                breaths, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=EQ.BreathJournal(path),
+            )
+            bad = path.read_bytes() + b"{bad}\n"
+            path.write_bytes(bad)
+            journal = EQ.BreathJournal(path)
+            self.assertTrue(journal.stale)
+            with self.assertRaises(EQ.QuorumStaleError):
+                journal.recover_torn_tail(
+                    expected_counters={"v1": 1, "v2": 1},
+                    expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+                )
+            self.assertEqual(path.read_bytes(), bad)
+            # A JSON-valid but schema-invalid unterminated tail is a malformed
+            # complete-looking record: refused and untouched, not truncated.
+            malformed_tail = path.read_bytes() + b'{"version":1,"breaths":[],"chain_epoch":20}'
+            path.write_bytes(malformed_tail)
+            tail_journal = EQ.BreathJournal(path)
+            self.assertTrue(tail_journal.stale)
+            with self.assertRaises(EQ.QuorumStaleError):
+                tail_journal.recover_torn_tail(
+                    expected_counters={"v1": 1, "v2": 1},
+                    expected_chain_epoch=CHAIN_EPOCH, expected_now_epoch=NOW,
+                )
+            self.assertEqual(path.read_bytes(), malformed_tail)
+
+    def test_journal_epoch_metadata_blocks_stale_clock_replay(self):
+        members = [self._member(1), self._member(2)]
+        registry = self._registry(members)
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "epochs.jsonl"
+            journal = EQ.BreathJournal(path)
+            first = [self._breath(m, chain_epoch=20, expiry=22) for m in members]
+            EQ.certify_breaths(
+                first, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=20, now_epoch=21, journal=journal,
+            )
+            record = json.loads(path.read_text(encoding="utf-8").strip())
+            self.assertEqual(record["chain_epoch"], 20)
+            self.assertEqual(record["now_epoch"], 21)
+            fresh = EQ.BreathJournal(path)
+            self.assertEqual(fresh.last_chain_epoch, 20)
+            self.assertEqual(fresh.last_now_epoch, 21)
+            stale_breaths = [self._breath(m, chain_epoch=19, expiry=25, counter=2) for m in members]
+            with self.assertRaises(EQ.QuorumValidationError):
+                EQ.certify_breaths(
+                    stale_breaths, registry=registry, threshold=2, suite_id=SUITE,
+                    era=ERA, habitat_digest=HABITAT, chain_epoch=19, now_epoch=22,
+                    journal=fresh,
+                )
+            lowered_now = [self._breath(m, chain_epoch=20, expiry=22, counter=2) for m in members]
+            with self.assertRaises(EQ.QuorumValidationError):
+                EQ.certify_breaths(
+                    lowered_now, registry=registry, threshold=2, suite_id=SUITE,
+                    era=ERA, habitat_digest=HABITAT, chain_epoch=20, now_epoch=20,
+                    journal=fresh,
+                )
+            self.assertEqual(fresh.last_counter, {"v1": 1, "v2": 1})
+            next_epoch = [self._breath(m, chain_epoch=22, expiry=24, counter=3) for m in members]
+            EQ.certify_breaths(
+                next_epoch, registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                habitat_digest=HABITAT, chain_epoch=22, now_epoch=22, journal=fresh,
+            )
+
+    def test_evaluate_with_quorum_bounds_intent_batch(self):
+        signer_priv, signer_pub = SI.sandbox_keypair()
+        members = [self._member(i) for i in (1, 2)]
+        registry = self._registry(members)
+        signals = [
+            SI.sign_signal(m["classical"], verifier_id=m["id"],
+                           observation_digest="obs", ledger_id="L1")
+            for m in members
+        ]
+        intent = SI.sign_intent(
+            signer_priv, intent_id="i1", era=ERA, ledger_id="L1",
+            signals=signals, created_at="2026-12-18T00:00:00Z", grace_days=0,
+        )
+        now = "2026-12-18T01:00:00Z"
+        with tempfile.TemporaryDirectory() as td:
+            decision = EQ.evaluate_with_quorum(
+                [intent] * (EQ.MAX_INTENTS + 1), [], set(), now, signer_pub,
+                registry=registry, breaths=[], threshold=2, suite_id=SUITE,
+                era=ERA, habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH,
+                now_epoch=NOW, journal=self._journal(td, "bounds-i.jsonl"),
+            )
+            self.assertEqual(decision["action"], "REFUSE")
+            self.assertIn("too many intents presented", decision["reasons"][0])
+            decision = EQ.evaluate_with_quorum(
+                [intent], [{}] * (EQ.MAX_CANCELLATIONS + 1), set(), now,
+                signer_pub, registry=registry, breaths=[], threshold=2,
+                suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                journal=self._journal(td, "bounds-c.jsonl"),
+            )
+            self.assertEqual(decision["action"], "REFUSE")
+            self.assertIn("too many cancellations presented", decision["reasons"][0])
+
+    def test_evaluate_with_quorum_refuses_winner_mirror_mismatch(self):
+        signer_priv, signer_pub = SI.sandbox_keypair()
+        members = [self._member(i) for i in (1, 2, 3, 4)]
+        registry = self._registry(members)
+        signals_a = [
+            SI.sign_signal(m["classical"], verifier_id=m["id"], observation_digest="obsA",
+                           ledger_id="L1")
+            for m in members[:2]
+        ]
+        signals_b = [
+            SI.sign_signal(m["classical"], verifier_id=m["id"], observation_digest="obsB",
+                           ledger_id="L1")
+            for m in members[2:]
+        ]
+        intent_a = SI.sign_intent(
+            signer_priv, intent_id="iA", era=ERA, ledger_id="L1", signals=signals_a,
+            created_at="2026-12-18T00:00:00Z", grace_days=0,
+        )
+        intent_b = SI.sign_intent(
+            signer_priv, intent_id="iB", era=ERA, ledger_id="L1", signals=signals_b,
+            created_at="2026-12-18T00:10:00Z", grace_days=0,
+        )
+        now = "2026-12-18T01:00:00Z"
+        original = SI.evaluate
+
+        def mismatched(intents, *args, **kwargs):
+            decision = original(intents, *args, **kwargs)
+            if len(intents) > 1:
+                decision = dict(decision)
+                reasons = [
+                    r for r in decision.get("reasons", [])
+                    if not str(r).startswith("iB: refused")
+                ]
+                reasons.append(
+                    "iA: refused — activation cap: at most 1 era(s) per activation"
+                )
+                decision["reasons"] = reasons
+            return decision
+
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(SI, "evaluate", side_effect=mismatched):
+                decision = EQ.evaluate_with_quorum(
+                    [intent_a, intent_b], [], set(), now, signer_pub, registry=registry,
+                    breaths=[], threshold=2, suite_id=SUITE, era=ERA,
+                    habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                    journal=self._journal(td, "mismatch.jsonl"),
+                )
+            self.assertEqual(decision["action"], "REFUSE")
+            self.assertIn("I9 winner selection mismatch", decision["reasons"][0])
+
+    def test_key_schemes_enforced_exact_roles(self):
+        m1 = self._member(1)
+        m2 = self._member(2)
+        other_ed = SB.new_key().public_key()
+        bad_pqc = {"v1": EQ.QuorumPublicKey(
+            classical=m1["entry"].classical, pqc=other_ed,
+            domain="d1", lineage="l1")}
+        with self.assertRaises(EQ.QuorumValidationError):
+            EQ.validate_registry(bad_pqc)
+        bad_classical = {"v1": EQ.QuorumPublicKey(
+            classical=m2["entry"].pqc, pqc=m1["entry"].pqc,
+            domain="d1", lineage="l1")}
+        with self.assertRaises(EQ.QuorumValidationError):
+            EQ.validate_registry(bad_classical)
+        with self.assertRaises(EQ.QuorumValidationError):
+            EQ.sign_breath(
+                m1["classical"], m1["classical"], verifier_id="v1", domain="d1",
+                lineage="l1", suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                chain_epoch=CHAIN_EPOCH, expiry=CHAIN_EPOCH + 2, counter=1,
+            )
+        with self.assertRaises(EQ.QuorumValidationError):
+            EQ.sign_breath(
+                m1["pqc"], m1["pqc"], verifier_id="v1", domain="d1",
+                lineage="l1", suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                chain_epoch=CHAIN_EPOCH, expiry=CHAIN_EPOCH + 2, counter=1,
+            )
+
+    def test_preflight_rejects_before_signature_verification(self):
+        members = [self._member(1), self._member(2), self._member(3)]
+        registry = self._registry(members)
+        breaths = [self._breath(m) for m in members]
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch.object(
+                EQ, "verify_breath", side_effect=AssertionError("signature verification called")
+            ):
+                with self.assertRaisesRegex(
+                    EQ.QuorumValidationError, "duplicate verifier in quorum"
+                ):
+                    EQ.certify_breaths(
+                        [breaths[0], breaths[0]], registry=registry, threshold=2,
+                        suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                        chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                        journal=self._journal(td, "dup.jsonl"),
+                    )
+                with self.assertRaisesRegex(
+                    EQ.QuorumValidationError, "quorum threshold not met"
+                ):
+                    EQ.certify_breaths(
+                        [breaths[0]], registry=registry, threshold=2,
+                        suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                        chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                        journal=self._journal(td, "short.jsonl"),
+                    )
+                with self.assertRaisesRegex(
+                    EQ.QuorumValidationError, "too many breaths presented"
+                ):
+                    EQ.certify_breaths(
+                        [breaths[0]] * (EQ.MAX_QUORUM_BREATHS + 1),
+                        registry=registry, threshold=2, suite_id=SUITE, era=ERA,
+                        habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                        journal=self._journal(td, "large.jsonl"),
+                    )
+                huge = self._breath(members[0], purpose="p" * EQ.MAX_BREATH_BYTES)
+                with self.assertRaisesRegex(
+                    EQ.QuorumValidationError, "breath exceeds maximum encoded size"
+                ):
+                    EQ.certify_breaths(
+                        [huge, breaths[1]], registry=registry, threshold=2,
+                        suite_id=SUITE, era=ERA, habitat_digest=HABITAT,
+                        chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                        journal=self._journal(td, "huge.jsonl"),
+                    )
+            with self.assertRaisesRegex(
+                EQ.QuorumValidationError, "breath exceeds maximum encoded size"
+            ):
+                EQ.verify_breath(
+                    huge, registry=registry, suite_id=SUITE, era=ERA,
+                    habitat_digest=HABITAT, chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                )
 
 
 if __name__ == "__main__":
