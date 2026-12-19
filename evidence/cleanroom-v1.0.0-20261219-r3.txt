@@ -1,0 +1,101 @@
+# AlgoVoi Bubble v1.0.0 r3 clean-room gate and validation record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Commit under test: `dbbb077557424547ba7e84aed06bbe99c27f7316`
+Tree under test: `dc298e3e006b3e4fc06e92d1f7bad093f2157d2b`
+Gate image: `bubble-gate:v100final18` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This r3 gate supersedes the r2 record for the unpublished v1.0.0 tree. It adds
+the outstanding-findings close-out on the r2 tree: MAC-authenticated legacy
+migration checkpoints with an exact legacy-prefix digest and empty-prefix
+counter/epoch matching, domain-separated legacy/journal HMAC labels, refusal
+of empty-breath legacy records, fail-closed plugin entry-origin trace and
+entry-value class binding, PEP 503 distribution normalisation, strict bool
+`provider.verify` probe/TCK checks, and broker response/signature/public-key
+checks. Nothing has been pushed, tagged or published; Stage 4 live issuance
+remains owner-approval HOLD.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:v100final18` on the same tree both ended
+`GATE_EXIT=0` with no failed stages. Each run reported:
+
+- test suite: `1409 passed, 12 skipped, 150 subtests passed` (28.00 s / 28.07 s)
+- unittest discover: rc=0
+- conformance vectors: `86/86 matched`, `overall: PASS`
+- demo: `RESULT: 174/174 checks passed` on both entry points
+- KAT: rc=0 (7 families, 0 failed)
+- public mutation harness: `mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%`
+- private-core mutation: `mutants=81 killed=81 survived=0 unproven=0`
+- PKI mutation 41/41, CRL mutation 8/8, CRL-fetch 7/7, root-custody 6/6,
+  composite-authority 14/14, custody 17/17 (CUST1-CUST17), era-custody 7/7,
+  era-quorum 40/40 (EQ1-EQ40), KEM-binding 18/18, merge-gate 47/47
+- PKI red-team: `checks=46 sound=46 bypass=0 error=0 fail=0`
+- fault injection: `certificate=refused:100`, `crl=refused:60`,
+  `authority_proof=refused:40`, `kem_ciphertext=implicit:50`; `fault gate: PASS`
+- generated docs: unchanged
+- wheel build/install/import:
+  `WHEEL_FILE=algovoi_bubble-1.0.0-py3-none-any.whl`,
+  `WHEEL_BYTES=240173`,
+  `WHEEL_SHA256=5e4cbcc74dbc5275e05ec5e3ef69918d82296cfdf071b9a03a7b7ed5caf1376d`,
+  `py_files: 52`, installed version `1.0.0`, wheel demo `174/174`,
+  `ok: true` (verify).
+
+Gate tree identity hash for `src/bubble_version.py`:
+`d4409ac92b25f803e5a68ae95b740473e0e6da3c411b18caedaca2bdff456cd3`,
+matching the local tree at commit `dbbb077...`.
+
+## Secret scan
+
+`gitleaks detect --no-git --source /root/bubble-v100-src-final18` on the same
+tree: exit 0, `scanned ~12268564 bytes (12.27 MB) in 1.26s`, `no leaks found`.
+
+## Independent model lanes
+
+Same release packet built from the r3 working tree (final18 tree):
+
+- Qwen: `clean` (81.8 s), zero findings
+- Mistral (`mistral-large-4`, gating lane): `clean` (248.0 s), zero findings
+- Claude Code (`claude -p --model sonnet --effort medium --max-turns 24`):
+  `clean` (166.3 s), zero findings
+
+DeepSeek (`deepseek-ai/deepseek-v4.1-flash-1017`) was also run on the same
+packet. It returned `block` for the security and mutant packets and `broken`
+for the red-team packet, but its security F1 self-withdrew to "no exploitable
+defect found; the legacy anchor and downgrade refusal hold", and the remaining
+findings are the disclosed residual boundaries rather than code bypasses:
+software caller-supplied `mac_key`, external-checkpoint-dependent rollback,
+in-process plugin privilege and allowlist-not-signature trust, broker rung
+label/no caller auth/no key pinning, stateful hostile-provider `verify`, and
+advisory caller-supplied `CustodyPolicy.message_len`. Those are recorded in
+`docs/SECURITY-VALIDATION.md`, `docs/ERA-THRESHOLD-CUSTODY.md` and
+`docs/CUSTODY-PLUGIN-API.md`; Mistral's gating verdict is clean.
+
+## Live software-token check on the same tree
+
+Run in `bubble-pqc-token:test` on VM2 with softhsm2pqc 0.1.6, a fresh SoftHSM2
+token (`bubble-hsm-test`, PIN 1234) and the final18 source:
+
+- PKCS#11 provider suite: `53 passed in 0.93s` (`-rs`)
+- Live ladder probe:
+  - `pkcs11-software capabilities ['ed25519', 'ml-dsa-65']`,
+    `LIVE_ROUNDTRIP PASS`
+  - `pkcs11-enterprise capabilities ['ed25519', 'ml-dsa-65']`,
+    `LIVE_ROUNDTRIP PASS`
+  - missing enterprise `ml_dsa_profile` refused; bad module path refused
+    (`HsmUnavailable`)
+
+Details and commands are in `evidence/software-token-v1.0.0-20261219.md`.
+This is a software token, not hardware custody; Stage 4 live issuance remains
+HOLD.
+
+## Residual notes
+
+- The standard clean-room image still has no PKCS#11 token, so the 9 live
+  PKCS#11 tests remain skipped in the gate and must be run with the token image
+  as a separate release check.
+- Dedicated hardware HSM and live AWS KMS were not exercised; AWS KMS remains
+  covered by injected fake-client tests.
+- This evidence file is added after the gate commit as the only tree delta;
+  the gated code and docs tree is `dc298e3e006b3e4fc06e92d1f7bad093f2157d2b`.
