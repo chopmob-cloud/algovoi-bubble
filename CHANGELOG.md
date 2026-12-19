@@ -12,6 +12,18 @@ separate packages against the frozen API v1.
 
 ### Added
 
+- Software custody mitigation slice for share theft and verifier coercion:
+  `era_share_vault.py` (Argon2id + AES-256-GCM share envelopes with a strict
+  canonical schema, KDF floor/ceiling and full AAD binding, fresh salt/nonce
+  per seal, and `reconstruct_checked` topology-first reconstruction),
+  `era_custody_topology.py` (declared host/domain canonicalisation, effective
+  threshold calculation and separation refusal), `era_action_policy.py`
+  (action-class thresholds, strict `phq-action-v1` purpose namespace and
+  two-phase pending certificates with veto windows; destruction stays on the
+  unchanged I9 path) and `era_pending_intent.py` (append-only HMAC-chained
+  journal with an anchored head for certificates, vetoes, finalisations and
+  rate records). Stage 4 live issuance remains owner-approval HOLD; the
+  controls are software layers, not hardware custody.
 - Keyed journal authentication for `era_quorum.BreathJournal`: v2 records
   carry `prev_mac` and an HMAC-SHA256 `mac` over the canonical record, chained
   from `GENESIS_MAC`. Writes require a `mac_key` of at least 32 bytes; legacy

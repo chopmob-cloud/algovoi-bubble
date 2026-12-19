@@ -56,3 +56,9 @@ dist/
 pki-mutation-result.json
 crl-mutation-result.json
 custody-mutation-result.json
+era-share-vault-mutation-result.json
+era-action-policy-mutation-result.json
+# Local build/verification artefacts
+build/
+dist/
+src/algovoi_bubble.egg-info/

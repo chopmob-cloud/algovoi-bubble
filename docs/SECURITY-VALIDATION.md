@@ -18,7 +18,7 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
 liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 2026-12-19 against the v1.0.0 release tree. Raw log:
-`evidence/cleanroom-v1.0.0-20261219-r4.txt`.
+`evidence/cleanroom-v1.0.0-20261219-r5.txt`.
 
 In-place v1.0.0 hardening update: `epoch_store.EpochStore` now reloads the
 on-disk index under a per-root thread lock and an OS file lock (fcntl on POSIX,
@@ -32,9 +32,17 @@ rounds, 43,001 crash/pending retry rounds, 300,990 fuzz rounds and 26,690
 cross-process contention rounds; zero failures) were executed on the updated
 tree; details are in the r4 evidence record.
 
+The in-place software custody slice adds `era_share_vault.py`,
+`era_custody_topology.py`, `era_action_policy.py` and `era_pending_intent.py`.
+It adds 55 tests (24 vault/topology, 31 action policy/pending intent) and two
+mutation batteries (17/17 vault and topology, 16/16 action policy and pending
+journal). Destruction keeps the existing I9 path with no veto; issuance is not
+an action class in this slice and Stage 4 live issuance remains owner-approval
+HOLD.
+
 | measure | result |
 |---|---|
-| test suite | 1412 passed, 12 skipped, 150 subtests passed (1,424 collected) |
+| test suite | 1467 passed, 12 skipped, 150 subtests passed (1,479 collected) |
 | unittest | rc=0 |
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
@@ -52,9 +60,11 @@ tree; details are in the r4 evidence record.
 | merge gate mutation battery | 47 / 47 caught |
 | era custody mutation battery | 7 / 7 caught |
 | era quorum mutation battery | 40 / 40 caught |
+| era share vault mutation battery | 17 / 17 caught |
+| era action policy mutation battery | 16 / 16 caught |
 | PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
 | fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
-| wheel build / install / import | installed version 1.0.0; 52 py files including the 2-module `bubble_author_kit` package; size and sha256 recorded in the evidence log |
+| wheel build / install / import | installed version 1.0.0; 56 py files including the 2-module `bubble_author_kit` package; size and sha256 recorded in the evidence log |
 | external-author dry run | example plugin installed outside the repository against the built wheel; TCK 6 passed/0 skipped; allowlisted open succeeded |
 | live software token (softhsm2pqc 0.1.6) | PKCS#11 provider suite 53 passed; live `pkcs11-software` and `pkcs11-enterprise` ladder round trips passed with ML-DSA-65 (3309 B) and Ed25519 (64 B), and missing enterprise profile and bad module paths were refused | `evidence/software-token-v1.0.0-20261219.md` |
 

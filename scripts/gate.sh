@@ -110,6 +110,16 @@ $PY tools/era_quorum_mutation_check.py > /tmp/bubble-era-quorum.out 2>&1
 note $? era_quorum
 tail -2 /tmp/bubble-era-quorum.out
 
+echo "=== 13e. era_share_vault battery ==="
+$PY tools/era_share_vault_mutation_check.py > /tmp/bubble-era-vault.out 2>&1
+note $? era_share_vault
+tail -2 /tmp/bubble-era-vault.out
+
+echo "=== 13f. era_action_policy battery ==="
+$PY tools/era_action_policy_mutation_check.py > /tmp/bubble-era-action.out 2>&1
+note $? era_action_policy
+tail -2 /tmp/bubble-era-action.out
+
 echo "=== 14. kem_binding battery ==="
 $PY conformance/kem_mutation_check.py > /tmp/bubble-kem.out 2>&1
 note $? kem
@@ -167,7 +177,7 @@ env -u PYTHONPATH $PY -m pip install --quiet --force-reinstall dist/*.whl > /tmp
 note $? wheel_install
 (
   cd /tmp || exit 1
-  env -u PYTHONPATH $PY -c "import bubble_custody, bubble_hsm, bubble_hsm_kms, bubble_hsm_pkcs11, bubble_demo, era_verify, era_custody, era_quorum; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
+  env -u PYTHONPATH $PY -c "import bubble_custody, bubble_hsm, bubble_hsm_kms, bubble_hsm_pkcs11, bubble_demo, era_verify, era_custody, era_quorum, era_share_vault, era_custody_topology, era_action_policy, era_pending_intent; from bubble_version import __version__; print('installed version', __version__)" > /tmp/bubble-wheelimport.out 2>&1
 )
 note $? wheel_import
 cat /tmp/bubble-wheelimport.out
