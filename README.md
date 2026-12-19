@@ -19,11 +19,13 @@ plugin, RFC 7748 X448 key agreement with a hybrid ML-KEM-768
 combiner (`x448_agility.py`), the Shamir k-of-n threshold split over GF(256)
 (`shamir_split.py`), the `bubble-verify` ERA front door (`era_verify.py`), and two additive ERA
 overlays: threshold root custody (`era_custody.py`) and the Perishable Habitat Quorum
-(`era_quorum.py`), hardened by independent security review and the v0.9.1 and v1.0.0 red-team
-review, together with the in-repo clean-room gate. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
+(`era_quorum.py`), tested by internal adversarial review (the v0.9.1 and v1.0.0 red-team rounds;
+the v1.0.0 w7r3 retest is recorded in
+evidence/internal-red-team-w7r3-20261219.md), together with the in-repo
+clean-room gate. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 This repository publishes the Bubble reference implementation with its proof: 50
-Python modules plus the installed author-kit package, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
+Python modules plus the installed author-kit package, frozen conformance vectors, NIST CAVP KAT fixtures used as library self-tests (not CAVP validation), the recorded
 clean-room evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 The operational core (sealing, custody, ledger and key anchoring, epoch storage,
 lifecycle, signing, pack verification, canonicalisation, domain separation, limits and
@@ -63,8 +65,11 @@ ML-DSA-65; optional extra `.[hsm]` with `python-pkcs11>=0.10.1`), and the option
 authority-key custody ladder (`bubble_custody.py`, console script `bubble-custody`)
 offering software, PKCS#11, AWS KMS (`bubble_hsm_kms`, extra `.[kms]`) and
 enterprise PKCS#11 HSM rungs. HSM is the ultimate option, not a requirement, and
-no rung falls back automatically. It also ships `x448_agility.py` (RFC 7748 X448
-key agreement and hybrid ML-KEM-768 combiner), `shamir_split.py` (Shamir threshold
+no rung falls back automatically. The v1.0.0 evidence exercised PKCS#11 against
+software tokens and AWS KMS against a fake client; no hardware HSM or production
+KMS was tested. It also ships `x448_agility.py` (RFC 7748 X448 key agreement and
+hybrid ML-KEM-768 combiner; a separate research profile, not the X25519MLKEM768
+hybrid TLS codepoint), `shamir_split.py` (Shamir threshold
 split with optional shard commitments), `era_verify.py` with the `bubble-verify`
 console script, `era_custody.py` (threshold root custody with a version/k/n/seed-bound
 root commitment) and `era_quorum.py` (Perishable Habitat Quorum with hybrid
@@ -147,8 +152,8 @@ private-core mutation 84/84, era custody 7/7, era quorum 40/40, PKI red-team 46/
 and fault injection 200 refusal exceptions + 50 implicit rejections with 0 allowed
 and 0 unexpected. The software custody slice adds era_share_vault 17/17 and
 era_action_policy 16/16 mutants. The wheel build, install and import checks pass inside the same
-container. HSM live custody
-was proven in a separate SoftHSM2 container on 2026-12-17 (see
+container. PKCS#11 custody was exercised
+in a separate SoftHSM2 software-token container on 2026-12-17 (see
 [`evidence/cleanroom-v0.6.0-20261217.txt`](evidence/cleanroom-v0.6.0-20261217.txt)).
 
 The software-token validation matrix across four PKCS#11 tokens (SoftHSM2 2.6.1,
@@ -180,7 +185,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
-| NIST CAVP KAT | **7 families**, documented unreachable cases (attempted ML-KEM-768 VAL decapsulation mismatches count as failures, never as unreachable; 10/55 matched with liboqs and 0/55 without, where the backend is absent; the clean-room gate image builds liboqs 0.17.0 in, so its run matches 10/55 with 45 unreachable and 0 failed; run from a repository clone because `kat/cavp` is not in the wheel) |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | **7 families**, documented unreachable cases (attempted ML-KEM-768 VAL decapsulation mismatches count as failures, never as unreachable; 10/55 matched with liboqs and 0/55 without, where the backend is absent; the clean-room gate image builds liboqs 0.17.0 in, so its run matches 10/55 with 45 unreachable and 0 failed; run from a repository clone because `kat/cavp` is not in the wheel) |
 | mutation | **63 single-point mutants: 63 killed** in the pinned clean room (the gate image builds liboqs 0.17.0 from source with `liboqs-python==0.17.0`, so FALCON01's covering test runs; MW02, HSM01, HSM02, X44801–X44807, SHAMIR01–SHAMIR06 and ERA01–ERA05 are killed; [`evidence/cleanroom-v1.0.0-20261219-r7.txt`](evidence/cleanroom-v1.0.0-20261219-r7.txt)). GitHub CI runs without liboqs and reports 62 killed + 1 unproven (FALCON01), never counted as a pass. The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **41 / 41** (`tools/pki_mutation_check.py`), CRL **8 / 8** (`tools/crl_mutation_check.py`), custody **17 / 17** (`tools/custody_mutation_check.py`), CRL fetch **7 / 7** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), composite authority **14 / 14** (`tools/authority_mutation_check.py`), KEM binding **18 / 18** (`conformance/kem_mutation_check.py`), ERA custody **7 / 7** (`tools/era_custody_mutation_check.py`), ERA quorum **40 / 40** (`tools/era_quorum_mutation_check.py`), ERA share vault **17 / 17** (`tools/era_share_vault_mutation_check.py`) and ERA action policy **16 / 16** (`tools/era_action_policy_mutation_check.py`); all of these run in CI |
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
@@ -243,6 +248,20 @@ The composition rules and object lifecycle are published as Internet-Draft
   Adopters who build or run one do so under their own governance, risk
   assessment and controls. No AlgoVoi approval gate or future clearance is
   offered or implied. Each document says which part it describes.
+- **Not independently audited or CAVP-certified.** This is pre-production
+  reference code with no production adoption to date. The clean-room gate,
+  mutation batteries and the v0.9.1/v1.0.0 red-team rounds are internal evidence,
+  not a named independent third-party audit or certification. NIST CAVP KAT fixtures
+  are library self-tests, not CAVP validation or CMVP certification. The v1.0.0
+  evidence exercised PKCS#11 against software tokens and AWS KMS against a fake
+  client; no hardware HSM or production KMS was tested.
+- **Not a standards-track or hybrid-TLS profile.** The IETF Internet-Draft is an
+  Independent Submission, not IETF consensus or a standard. X448 + ML-KEM-768 is
+  a separate research profile, not the X25519MLKEM768 hybrid TLS codepoint, and
+  Bubble makes no interoperability claim against that codepoint. `BubbleCA` /
+  `BubCert` is a custom reference certificate format, not X.509 composite PKI.
+  `secp256k1/ECDSA` and ECDSA P-256 are chain-specific or classical
+  compatibility profiles, not PQ-authoritative keys.
 - **Not a promise of freshness or custody.** Residual risks are stated, not hidden, in
   [`docs/claims.md`](docs/claims.md).
 
@@ -255,6 +274,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | [`docs/BUBBLE-ANNEX.md`](docs/BUBBLE-ANNEX.md) | the claim-to-check map: each claim, its verdict, and the evidence behind it |
 | [`docs/BUBBLE-THREAT-MODEL.md`](docs/BUBBLE-THREAT-MODEL.md) | the adversary model, non-goals, and the attack-to-guard map |
 | [`docs/PKI-THREAT-MODEL.md`](docs/PKI-THREAT-MODEL.md) | the PKI threat model annex: assets, adversary, and the attack-to-guard map for the PKI layer |
+| [`docs/AGENT-PAYMENT-THREAT-MODEL.md`](docs/AGENT-PAYMENT-THREAT-MODEL.md) | agent-payment threats mapped to shipped controls and limits |
 | [`docs/ROOT-KEY-CUSTODY-DESIGN.md`](docs/ROOT-KEY-CUSTODY-DESIGN.md) | the root-key custody and crypto-agility design note |
 | [`docs/HSM-CUSTODY-DESIGN.md`](docs/HSM-CUSTODY-DESIGN.md) | the HSM custody adapter design: provider contract, PKCS#11 reference, algorithm support matrix |
 | [`docs/PRIVATE-CORE-INTERFACE.md`](docs/PRIVATE-CORE-INTERFACE.md) | the interface contract for the operational core, now shipped |

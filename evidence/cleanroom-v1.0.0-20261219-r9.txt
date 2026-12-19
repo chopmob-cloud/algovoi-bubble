@@ -1,0 +1,75 @@
+# AlgoVoi Bubble v1.0.0 r9 documentation accuracy and assurance wording clean-room record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Tree under test: `bf615f6a0f0890d81ebb60f213f9a52f9ada4afc`
+Gate image: `bubble-gate:r9final4` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This is an in-place v1.0.0 documentation and assurance-wording update, not a new
+version or runtime change. It supersedes the r8 in-place publish at commit
+`c1cdbce4a05ec98395a460438b43d317cfbe8053` and wheel sha256
+`b66344c5cf8ad5b589abb7afc8f69a357b0cc662bb55cc5c297c2d035c5362f6`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction.
+
+## Change
+
+Stage 1 documentation accuracy and assurance terminology, plus the matching
+IETF draft `draft-av-bubble-pqc-01` preparation in the drafts repository:
+
+- Red-team wording in the current README is internal adversarial review, not an
+  independent third-party audit; `docs/SECURITY-VALIDATION.md` adds an
+  assurance-scope section and links `evidence/internal-red-team-w7r3-20261219.md`.
+- NIST CAVP KAT fixtures are labelled library self-tests, not CAVP validation or
+  CMVP certification, in README, NOTICE, SECURITY-VALIDATION, BUBBLE-CHARTER,
+  `kat/KAT-README.md` and the draft.
+- Custody evidence is stated as PKCS#11 software-token evidence and AWS KMS fake
+  client, with no hardware HSM or production KMS tested.
+- X448 + ML-KEM-768 is stated as a separate research profile, not the
+  X25519MLKEM768 hybrid TLS codepoint; `BubbleCA`/`BubCert` is not X.509
+  composite PKI; `secp256k1/ECDSA` and ECDSA P-256 are classical/chain-specific
+  profiles, not PQ-authoritative keys.
+- `docs/AGENT-PAYMENT-THREAT-MODEL.md` maps agent-payment threats to shipped
+  controls and disclosed limits; `docs/claims.md` points at the v1.0.0
+  clean-room suite; historical release entries are clarified.
+- No runtime Python file changed. Runtime behaviour, tests and version are
+  unchanged; the wheel hash changes only because README metadata is packaged.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r9final4` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1471 passed, 12 skipped, 150 subtests passed` (30.02 s / 30.03 s)
+- public mutation harness: 63/63 killed; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16; KEM: 18/18;
+  merge-gate: 47/47
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- demo: 174/174; conformance: 86/86 matched; KAT: PASS
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `259677` bytes, sha256
+  `163bf9d5450037a59b65f6541f7c41881b7cd7f87e030dba04695bea533fc68f`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r9d-gate1.log`,
+`/root/bubble-r9d-gate2.log` (runs on `bubble-gate:r9final4`,
+`SOURCE_DATE_EPOCH=1797682200`). The log copies are also in the session
+scratch directory.
+
+## Change-diff validation
+
+The change diff only (not the unchanged repository) was sent to two reviewers:
+
+- Claude Code (`claude -p --model sonnet --effort medium`): PASS on the change
+  diff, including the final wording pass before the two last retrenchments.
+- Qwen (`qwen4` via the local relay): PASS on the initial change diff and PASS
+  on the final two retrenchments. A Claude retry on the final two-retrenchment
+  delta timed out with no output; that timeout is recorded, not counted as a
+  pass.
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `bf615f6a0f0890d81ebb60f213f9a52f9ada4afc` is this file alone. The wheel
+was built from the gated tree before this file was added.

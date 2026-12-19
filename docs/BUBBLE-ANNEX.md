@@ -46,6 +46,12 @@ list, not a pass.
 
 ## X448 and Shamir threshold split
 
+Profile note: X448 + ML-KEM-768 is a separate research/agility profile. It is not
+the X25519MLKEM768 hybrid TLS codepoint and Bubble makes no interoperability
+claim against that codepoint. `secp256k1/ECDSA` appears in the chain-specific
+classical suites `bubble-evm-classical-v1` and `bubble-btc-classical-v1`; it is
+not a PQ-authoritative signing path.
+
 | # | Claim | Verdict | Evidence |
 |---|---|---|---|
 | X1 | X448 key agreement matches RFC 7748 section 5.2 scalar-multiplication vectors and the section 6.2 Curve448 Diffie-Hellman vector; malformed and small-order peer keys are refused, and released-buffer/surrogate-suite inputs raise the named error | PASS | `tests/test_x448_agility.py`; mutations X44801-X44807 |

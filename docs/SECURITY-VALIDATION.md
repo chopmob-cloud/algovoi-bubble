@@ -1,5 +1,30 @@
 # Security validation
 
+## Assurance scope and terminology (2026-12-19)
+
+- **Internal adversarial review, not an independent audit.** The v0.9.1 and
+  v1.0.0 red-team rounds, including w7r3 (PASS, 0 findings; F1/F2 fixed), were
+  internal adversarial review. They were not a named independent third-party
+  audit, laboratory report, certification or endorsement. See
+  `evidence/internal-red-team-w7r3-20261219.md`.
+- **KAT fixtures, not CAVP validation.** The 7 KAT families use NIST-published
+  ACVP-Server/CAVP fixtures as library self-tests. Bubble is not CAVP-validated,
+  CAVP-certified or CMVP-certified; passing the vectors confirms wiring, not
+  certification.
+- **Custody evidence is software-token evidence.** PKCS#11 was exercised with
+  software tokens (SoftHSM2, softhsm2pqc, Kryoptic and NSS softoken) and AWS KMS
+  with a fake client; no hardware HSM or production KMS was tested in the
+  v1.0.0 evidence. Software tokens are portability evidence, not hardware custody.
+- **X448 is a separate research profile.** X448 + ML-KEM-768 is not the
+  X25519MLKEM768 hybrid TLS codepoint; no interoperability claim is made against
+  that codepoint. `BubbleCA`/`BubCert` is a custom reference format, not X.509
+  composite PKI.
+- **Key authority.** `secp256k1/ECDSA` (in the chain-specific classical suites
+  `bubble-evm-classical-v1` and `bubble-btc-classical-v1`) and ECDSA P-256 are
+  classical compatibility or HSM profiles, not PQ-authoritative signing keys.
+- **No production adoption or independent certification.** This is a reference
+  implementation and evaluation record; Stage 4 live issuance is outside scope.
+
 ## v1.0.0 final public build validation record (2026-12-19)
 
 Terminal public build. Adds HMAC-SHA256 chained BreathJournal v2 records
@@ -46,7 +71,7 @@ an action class in this slice and Stage 4 live issuance is outside the v1.0.0 sc
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 84 / 84 killed |
 | PKI mutation battery | 41 / 41 caught |
@@ -62,6 +87,7 @@ an action class in this slice and Stage 4 live issuance is outside the v1.0.0 sc
 | era share vault mutation battery | 17 / 17 caught |
 | era action policy mutation battery | 16 / 16 caught |
 | PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| internal adversarial review (w7r3) | PASS, 0 findings; F1 and F2 fixed; residuals R1-R3 plus observation R4 | `evidence/internal-red-team-w7r3-20261219.md` |
 | fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
 | wheel build / install / import | installed version 1.0.0; 56 py files including the 2-module `bubble_author_kit` package; size and sha256 recorded in the evidence log |
 | external-author dry run | example plugin installed outside the repository against the built wheel; TCK 6 passed/0 skipped; allowlisted open succeeded |
@@ -86,7 +112,7 @@ limit rather than an unvalidated claim.
 
 ## v0.9.1 release validation record (2026-12-19)
 
-Patch release addressing the independent red-team findings on v0.9.0 without
+Patch release addressing the internal red-team findings on v0.9.0 without
 changing the ERA core, `shred_intent.py`, the seal format or the crypto
 primitives. `era_quorum.py` gains atomic-snapshot journal appends and explicit
 `recover_torn_tail()` recovery (F1; timestamped checkpoint values are required
@@ -114,7 +140,7 @@ liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 41 / 41 caught |
@@ -157,7 +183,7 @@ against the v0.9.0 release tree, two runs with `GATE_EXIT=0`. Raw log:
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 41 / 41 caught |
@@ -199,7 +225,7 @@ against the v0.8.5 release tree, two runs with `GATE_EXIT=0`. Raw log:
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 41 / 41 caught |
@@ -244,7 +270,7 @@ the v0.8.4 release tree. Raw log:
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 41 / 41 caught |
@@ -287,7 +313,7 @@ the v0.8.3 release tree. Raw log:
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | 4 / 4 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 39 / 39 caught |
@@ -329,7 +355,7 @@ the v0.8.2 release tree. Raw log:
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | 4 / 4 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 39 / 39 caught |
@@ -364,7 +390,7 @@ the v0.8.1 release tree. Raw log:
 | unittest | Ran 1157 tests, OK (skipped=4) |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 58 mutants: 58 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 39 / 39 caught |
@@ -394,7 +420,7 @@ the v0.8.0 release tree. Raw log:
 | unittest | Ran 1155 tests, OK (skipped=4) |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
 | `mutation_harness.py` | 56 mutants: 56 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 39 / 39 caught |
@@ -423,7 +449,7 @@ tree. Raw log:
 | unittest | Ran 1122 tests, OK (skipped=4) |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 families passed with documented unreachable cases |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 families passed with documented unreachable cases |
 | `mutation_harness.py` | 43 mutants: 42 killed, 0 survived, 1 unproven (FALCON01, liboqs absent), 0 errors |
 | private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
 | PKI mutation battery | 39 / 39 caught |
@@ -453,7 +479,7 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 | unittest | Ran 713 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 PASS lanes (liboqs absent in the clean room) |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 PASS lanes (liboqs absent in the clean room) |
 | `mutation_harness.py` | 43 mutants: 42 killed, 0 survived, 1 unproven (FALCON01), 0 errors, score 97.7%; MW02-closed-window-constructor-bypass KILLED |
 | PKI mutation battery | 39 / 39 caught |
 | CRL mutation battery | 6 / 6 caught |
@@ -481,7 +507,7 @@ Raw log: [`evidence/cleanroom-remediation-20261215.txt`](../evidence/cleanroom-r
 | unittest | Ran 711 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 PASS lanes (ML-KEM encapDecap 0/55 matched, 55 unreachable, 0 failed without liboqs; 10/55 matched, 45 unreachable, 0 failed on a liboqs host) |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 PASS lanes (ML-KEM encapDecap 0/55 matched, 55 unreachable, 0 failed without liboqs; 10/55 matched, 45 unreachable, 0 failed on a liboqs host) |
 | `mutation_harness.py` | 42 mutants: 41 killed, 0 survived, 1 unproven (FALCON01), 0 errors, score 97.6% |
 | PKI mutation battery | 39 / 39 caught |
 | CRL mutation battery | 6 / 6 caught |
@@ -556,7 +582,7 @@ adds one test: suite 726). Raw log:
 | unittest | Ran 690 tests, OK |
 | demo (module and documented path) | 174 / 174 checks passed |
 | conformance vectors | 86 / 86 matched, overall PASS |
-| NIST CAVP KAT | 7 PASS lanes |
+| NIST CAVP KAT fixtures (library self-tests; not CAVP validation) | 7 PASS lanes |
 | `mutation_harness.py` | 42 mutants: 41 killed, 0 survived, 1 unproven (FALCON01), 0 errors, score 97.6% |
 | PKI mutation battery | 36 / 36 caught |
 | CRL mutation battery | 6 / 6 caught |

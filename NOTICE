@@ -43,6 +43,13 @@ The figures quoted in README.md and docs/ are measurements taken on this
 published implementation. Every figure is attributable to a raw log committed
 under evidence/, and a reader can check that the figure matches the log.
 
+No independent third-party audit has been completed: the v0.9.1 and v1.0.0
+red-team rounds are internal adversarial review. NIST CAVP KAT fixtures are
+library self-tests, not CAVP validation or CMVP certification. PKCS#11 was
+exercised with software tokens and AWS KMS with a fake client; no hardware HSM
+or production KMS was tested. X448 + ML-KEM-768 is a separate research profile,
+not the X25519MLKEM768 hybrid TLS codepoint.
+
 --------------------------------------------------------------------------------
 Third-party material
 

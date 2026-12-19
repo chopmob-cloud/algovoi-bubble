@@ -13,7 +13,9 @@ separate packages against the frozen API v1.
 Scope note: Stage 4 live issuance and live wiring are outside the v1.0.0
 scope and left to adopters under their own governance. Earlier changelog
 entries retain the historical "owner-approval HOLD" wording; that pending
-gate does not describe the v1.0.0 position.
+gate does not describe the v1.0.0 position. Historical entries may also say
+"independent review" or "independent red-team" for internal adversarial or
+model review; none is a named independent third-party audit.
 
 ### Added
 
@@ -111,6 +113,18 @@ gate does not describe the v1.0.0 position.
 ### Changed
 
 - Version bumped from 0.9.1 to 1.0.0; v1.0.0 is the last public build.
+- Documentation and assurance clarification: the v0.9.1 and v1.0.0 red-team
+  rounds are internal adversarial review, not a named independent third-party
+  audit; NIST CAVP KAT fixtures are library self-tests, not CAVP validation or
+  CMVP certification; v1.0.0 PKCS#11 evidence used software tokens and AWS KMS
+  with a fake client, with no hardware HSM or production KMS tested; X448 + ML-KEM-768
+  is a separate research profile, not the X25519MLKEM768 hybrid TLS codepoint;
+  `secp256k1/ECDSA` and ECDSA P-256 are chain-specific/classical compatibility
+  profiles, not PQ-authoritative keys; `BubbleCA`/`BubCert` is a custom reference
+  format, not X.509 composite PKI.
+- Added `docs/AGENT-PAYMENT-THREAT-MODEL.md` mapping agent-payment threats to the
+  shipped controls and disclosed limits, and `evidence/internal-red-team-w7r3-20261219.md`
+  recording the internal adversarial review rounds, findings and residuals.
 - Documentation clarification: Stage 4 live issuance and live wiring are outside
   the v1.0.0 scope and adopter-owned; Bubble does not ship, approve, operate or
   supervise production issuance, and no pending AlgoVoi approval gate is implied.

@@ -12,8 +12,8 @@ sales conversation, a README or a handover.
 > historical claims of the wider estate and are not re-proved here. Rows C20, C21
 > and C24 carry historical measurements from that estate, recorded with their dates,
 > and are not re-proved by the evidence files shipped here. What this repository
-> re-proves is its own v0.5.0 clean-room suite (**1178 passed, 4 skipped, 131
-> subtests passed**, `evidence/cleanroom-v0.5.0-20261217.txt`) and the recorded
+> re-proves is its own v1.0.0 clean-room suite (**1471 passed, 12 skipped, 150
+> subtests passed**, `evidence/cleanroom-v1.0.0-20261219-r7.txt`) and the recorded
 > outputs in `evidence/`.
 >
 > **Shipped edition.** The claim rows C1–C24 below describe the wider estate; the
@@ -24,6 +24,13 @@ sales conversation, a README or a handover.
 > and Perishable Habitat Quorum overlays ship as of v0.9.0. v1.0.0 is the
 > terminal public build and adds the frozen custody plugin API, author kit,
 > TCK, broker protocol and authenticated journal records.
+>
+> **Profile notes.** X448 + ML-KEM-768 is a separate research/agility profile,
+> not the X25519MLKEM768 hybrid TLS codepoint; no interoperability claim is
+> made against that codepoint. `secp256k1/ECDSA` appears in the chain-specific
+> classical suites `bubble-evm-classical-v1` and `bubble-btc-classical-v1`;
+> it and ECDSA P-256 are not PQ-authoritative signing paths. NIST CAVP KAT
+> fixtures are library self-tests, not CAVP validation or CMVP certification.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|

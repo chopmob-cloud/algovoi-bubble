@@ -1,7 +1,11 @@
-# KAT (Known Answer Tests) - NIST CAVP Cross-Validation
+# KAT (Known Answer Tests) - NIST ACVP-Server / CAVP fixtures
 
-This directory contains the machinery for cross-validating Bubble's ML-DSA-65 and ML-KEM-768
-implementations against official NIST CAVP test vectors.
+This directory contains the machinery for self-testing Bubble's ML-DSA-65 and ML-KEM-768
+implementations against published NIST ACVP-Server / CAVP test vectors.
+
+**These are library self-tests, not CAVP validation.** Bubble is not CAVP-validated,
+CAVP-certified or CMVP-certified. Passing these vectors confirms the underlying library
+is wired correctly; it is not a validation certificate or an endorsement by NIST.
 
 ## Provenance
 
