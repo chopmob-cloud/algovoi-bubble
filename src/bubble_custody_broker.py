@@ -10,6 +10,7 @@ owns vendor libraries, PINs and sessions (see HSM-CUSTODY-DESIGN.md §4.6).
 from __future__ import annotations
 
 import base64
+import hashlib
 from collections import deque
 from typing import Any
 
@@ -118,6 +119,9 @@ class CustodyBroker:
         return {
             "ok": True,
             "protocol_version": BROKER_PROTOCOL_VERSION,
+            "key_id": key_id,
+            "algorithm": info.algorithm,
+            "message_sha256": hashlib.sha256(message).hexdigest(),
             "signature": _b64(signature),
         }
 
@@ -163,10 +167,17 @@ class LocalBrokerClient(BH.HsmProvider):
             "key_id": key_id,
             "algorithm": algorithm,
         })
+        decoded = _unb64(response["public_key"], "public_key", max_len=_MESSAGE_LIMIT * 4)
+        if response.get("algorithm") != algorithm:
+            raise BH.HsmError("broker public_key response algorithm mismatch")
+        try:
+            BH.load_public_key(response["algorithm"], decoded)
+        except Exception:
+            raise BH.HsmError("broker public key does not match algorithm") from None
         return BH.KeyInfo(
             key_id=key_id,
             algorithm=response["algorithm"],
-            public_key=_unb64(response["public_key"], "public_key", max_len=_MESSAGE_LIMIT * 4),
+            public_key=decoded,
         )
 
     def sign(self, key_id: str, message: bytes) -> bytes:
@@ -185,7 +196,19 @@ class LocalBrokerClient(BH.HsmProvider):
             "algorithm": algorithm,
             "message": _b64(raw),
         })
-        return _unb64(response["signature"], "signature", max_len=_MESSAGE_LIMIT)
+        if (response.get("key_id") != key_id
+                or response.get("algorithm") != algorithm
+                or response.get("message_sha256") != hashlib.sha256(raw).hexdigest()):
+            raise BH.HsmError("broker sign response does not match the request")
+        signature = _unb64(response["signature"], "signature", max_len=_MESSAGE_LIMIT)
+        info = self.public_key_for(key_id, algorithm)
+        if not BH.verify_with_public_key(
+            algorithm, info.public_key, raw, signature
+        ):
+            raise BH.HsmError(
+                "broker signature did not verify against the returned public key"
+            )
+        return signature
 
     def close(self) -> None:
         self._broker.close()

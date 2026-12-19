@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
+import sys
+import types
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,6 +55,8 @@ class _ExamplePlugin(BP.CustodyProviderPlugin):
         return self.sample_keys()
 
 
+_ENTRY_VALUE = f"{_ExamplePlugin.__module__}:_ExamplePlugin"
+
 class _LimitedProvider(BH.HsmProvider):
     def capabilities(self):
         return frozenset({BH.ED25519})
@@ -87,7 +92,7 @@ class _HostilePlugin(BP.CustodyProviderPlugin):
 
 class _Entry:
     def __init__(self, loaded, dist_name="bubble-custody-example-plugin",
-                 version="1.0.0", value="bubble_custody_example_plugin:ExamplePlugin"):
+                 version="1.0.0", value=_ENTRY_VALUE):
         self._loaded = loaded
         self.dist = SimpleNamespace(
             name=dist_name, version=version,
@@ -183,57 +188,96 @@ class CustodyPluginTests(unittest.TestCase):
         plugin = _ExamplePlugin()
         entry = _Entry(plugin)
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(BP.load_plugins(entries=[("example-provider", entry)]), {})
-        loaded = BP.load_plugins(
+            self.assertEqual(BP._load_plugins_impl(entries=[("example-provider", entry)]), {})
+        with self.assertRaises(TypeError):
+            BP.load_plugins(entries=[("example-provider", entry)])
+        with self.assertRaises(TypeError):
+            BP.available_plugins(entries=[("example-provider", entry)])
+        loaded = BP._load_plugins_impl(
             entries=[("example-provider", entry), ("other", _Entry(_ExamplePlugin()))],
-            allowlist=("example-provider@bubble-custody-example-plugin:bubble_custody_example_plugin:ExamplePlugin",),
+            allowlist=(f"example-provider@bubble-custody-example-plugin:{_ENTRY_VALUE}",),
         )
         self.assertEqual(list(loaded), ["example-provider"])
-        rows = BP.available_plugins(
-            entries=[("example-provider", entry)], allowlist=("example-provider@bubble-custody-example-plugin:bubble_custody_example_plugin:ExamplePlugin",)
+        rows = BP._available_plugins_impl(
+            entries=[("example-provider", entry)], allowlist=(f"example-provider@bubble-custody-example-plugin:{_ENTRY_VALUE}",)
         )
         self.assertEqual(rows[0]["allowlisted"], True)
 
     def test_allowlist_requires_distribution_pin_and_checks_version(self):
         entry = _Entry(_ExamplePlugin())
         with self.assertRaises(BP.PluginNotAllowed):
-            BP.load_plugins(
+            BP._load_plugins_impl(
                 entries=[("example-provider", entry)],
                 allowlist=("example-provider",),
             )
-        self.assertEqual(BP.load_plugins(
+        self.assertEqual(BP._load_plugins_impl(
             entries=[("example-provider", entry)],
-            allowlist=("example-provider@wrong-dist:bubble_custody_example_plugin:ExamplePlugin",),
+            allowlist=(f"example-provider@wrong-dist:{_ENTRY_VALUE}",),
         ), {})
-        self.assertEqual(BP.load_plugins(
+        self.assertEqual(BP._load_plugins_impl(
             entries=[("example-provider", entry)],
-            allowlist=("example-provider@bubble-custody-example-plugin==9.9.9:bubble_custody_example_plugin:ExamplePlugin",),
+            allowlist=(f"example-provider@bubble-custody-example-plugin==9.9.9:{_ENTRY_VALUE}",),
         ), {})
-        self.assertIn("example-provider", BP.load_plugins(
+        self.assertIn("example-provider", BP._load_plugins_impl(
             entries=[("example-provider", entry)],
-            allowlist=("example-provider@bubble-custody-example-plugin==1.0.0:bubble_custody_example_plugin:ExamplePlugin",),
+            allowlist=(f"example-provider@bubble-custody-example-plugin==1.0.0:{_ENTRY_VALUE}",),
+        ))
+        with self.assertRaises(BP.PluginError):
+            bad_value = f"{_ExamplePlugin.__module__}:WrongClass"
+            BP._load_plugins_impl(
+                entries=[("example-provider", _Entry(
+                    _ExamplePlugin(), value=bad_value,
+                ))],
+                allowlist=(f"example-provider@bubble-custody-example-plugin:{bad_value}",),
+            )
+        with self.assertRaises(BP.PluginError):
+            missing = _Entry(_ExamplePlugin(), value="no_such_module_xyz:_ExamplePlugin")
+            BP._load_plugins_impl(
+                entries=[("example-provider", missing)],
+                allowlist=(f"example-provider@bubble-custody-example-plugin:{missing.value}",),
+            )
+        with self.assertRaises(BP.PluginError):
+            fake_name = "bubble_fake_entry_module_xyz"
+            spec = importlib.util.spec_from_file_location(fake_name, __file__)
+            module = types.ModuleType(fake_name)
+            module.__spec__ = spec
+            sys.modules[fake_name] = module
+            try:
+                wrong_module = f"{fake_name}:_ExamplePlugin"
+                BP._load_plugins_impl(
+                    entries=[("example-provider", _Entry(
+                        _ExamplePlugin(), value=wrong_module,
+                    ))],
+                    allowlist=(f"example-provider@bubble-custody-example-plugin:{wrong_module}",),
+                )
+            finally:
+                sys.modules.pop(fake_name, None)
+        pep503_entry = _Entry(_ExamplePlugin(), dist_name="Bubble.Custody_Example.Plugin")
+        self.assertIn("example-provider", BP._load_plugins_impl(
+            entries=[("example-provider", pep503_entry)],
+            allowlist=(f"example-provider@bubble-custody-example-plugin:{_ENTRY_VALUE}",),
         ))
 
     def test_discovery_refuses_name_mismatch_and_duplicates(self):
         with self.assertRaises(BP.PluginDescriptorError):
-            BP.load_plugins(
+            BP._load_plugins_impl(
                 entries=[("wrong-name", _Entry(_ExamplePlugin()))],
-                allowlist=("wrong-name@bubble-custody-example-plugin:bubble_custody_example_plugin:ExamplePlugin",),
+                allowlist=(f"wrong-name@bubble-custody-example-plugin:{_ENTRY_VALUE}",),
             )
         with self.assertRaises(BP.PluginError):
-            BP.load_plugins(
+            BP._load_plugins_impl(
                 entries=[("example-provider", _Entry(_ExamplePlugin())),
                          ("example-provider", _Entry(_ExamplePlugin()))],
-                allowlist=("example-provider@bubble-custody-example-plugin:bubble_custody_example_plugin:ExamplePlugin",),
+                allowlist=(f"example-provider@bubble-custody-example-plugin:{_ENTRY_VALUE}",),
             )
 
     def test_open_external_backend_requires_allowlist_and_checks_capabilities(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(BP.PluginNotAllowed):
                 BP.open_external_backend("example-provider")
-        loaded = BP.load_plugins(
+        loaded = BP._load_plugins_impl(
             entries=[("example-provider", _Entry(_ExamplePlugin()))],
-            allowlist=("example-provider@bubble-custody-example-plugin:bubble_custody_example_plugin:ExamplePlugin",),
+            allowlist=(f"example-provider@bubble-custody-example-plugin:{_ENTRY_VALUE}",),
         )
         self.assertIn("example-provider", loaded)
         with mock.patch.object(BP, "load_plugins", return_value=loaded):
@@ -320,11 +364,13 @@ class CustodyPluginTests(unittest.TestCase):
 
     def test_tck_refuses_bad_signature_unstable_capabilities_and_lifecycle_leak(self):
         class _Wrap(BH.HsmProvider):
-            def __init__(self, inner, *, bad_sig=False, unstable=False, leak=False):
+            def __init__(self, inner, *, bad_sig=False, unstable=False, leak=False,
+                         verify_false=False):
                 self._inner = inner
                 self._bad_sig = bad_sig
                 self._unstable = unstable
                 self._leak = leak
+                self._verify_false = verify_false
                 self._flip = False
 
             def capabilities(self):
@@ -341,6 +387,11 @@ class CustodyPluginTests(unittest.TestCase):
                 if self._bad_sig:
                     return b"\x00" * 64
                 return self._inner.sign(key_id, message)
+
+            def verify(self, key_id, message, signature):
+                if self._verify_false:
+                    return False
+                return self._inner.verify(key_id, message, signature)
 
             def destroy_key(self, key_id):
                 if self._leak:
@@ -359,6 +410,7 @@ class CustodyPluginTests(unittest.TestCase):
                     bad_sig=self.kind == "bad_sig",
                     unstable=self.kind == "unstable",
                     leak=self.kind == "leak",
+                    verify_false=self.kind == "verify_false",
                 )
 
             def descriptor(self):
@@ -379,6 +431,7 @@ class CustodyPluginTests(unittest.TestCase):
             ("bad_sig", {BH.ED25519: "tck-ed25519"}),
             ("unstable", {BH.ED25519: "tck-ed25519"}),
             ("leak", {BH.ED25519: "tck-ed25519"}),
+            ("verify_false", {BH.ED25519: "tck-ed25519"}),
         ):
             plugin = _WrappedPlugin()
             plugin.kind = kind
@@ -387,6 +440,14 @@ class CustodyPluginTests(unittest.TestCase):
                     plugin, config={"allow_sandbox": True},
                     sample_keys=key_arg,
                 )
+            if kind == "verify_false":
+                with mock.patch.object(
+                    BP, "load_plugins", return_value={"example-provider": plugin}
+                ):
+                    with self.assertRaises(BP.PluginError):
+                        BP.open_external_backend(
+                            "example-provider", allow_sandbox=True
+                        )
 
 
 if __name__ == "__main__":

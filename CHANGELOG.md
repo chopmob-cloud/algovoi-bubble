@@ -49,6 +49,33 @@ separate packages against the frozen API v1.
   and lifecycle leaks.
 - `PluginDescriptor` now refuses algorithms outside the ladder contract
   `ml-dsa-65` and `ed25519` at load time, with CUST8 mutation coverage.
+- `BreathJournal` migration now verifies a MAC-authenticated legacy
+  checkpoint (`make_legacy_checkpoint`), whose `prefix_sha256` pins the exact
+  canonical legacy prefix contents and order (not only aggregate counters and
+  epochs), enforces the checkpoint counters/epochs against an empty or
+  missing journal prefix as well, refuses legacy records with an empty
+  `breaths` list, tags the
+  journal-record, legacy-prefix and legacy-checkpoint HMAC inputs with
+  distinct domain labels, and anchors the first v2 record's `prev_mac` to the
+  legacy prefix so a rewritten prefix breaks the chain. Recovery requires at
+  least one authenticated v2 record in the surviving prefix; a legacy-only
+  torn journal must be migrated or restored from a checkpoint.
+  The legacy checkpoint pins only the legacy prefix, not rollback of the v2
+  suffix; replacing the legacy prefix after migration still breaks the chain.
+  ERA quorum mutation coverage rises to EQ1-EQ40 (40/40).
+- Plugin discovery public APIs no longer accept caller-supplied entry points;
+  the pinned entry-point value must resolve to the loaded plugin class in its
+  own module; distribution-name comparison uses PEP 503 normalisation; helper
+  modules are covered by the pinned-distribution trust boundary rather than
+  separately verified; the
+  open-time probe checks key parsing, key stability and two distinct messages;
+  and the local broker client checks echoed `key_id`, `algorithm` and
+  `message_sha256` on sign responses, re-verifies the signature against the
+  returned public key, and checks the algorithm/parse of public keys.
+  Custody mutation coverage rises to CUST1-CUST17 (17/17), including that
+  both the open probe and TCK require `provider.verify` to accept a valid
+  signature as a real bool, and that a plugin whose entry-point module cannot
+  be traced before load is refused fail-closed.
 
 ### Changed
 

@@ -18,7 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 PY = sys.executable
 ENV = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
 TESTFILES = ["tests/test_bubble_custody.py", "tests/test_bubble_hsm_kms.py",
-             "tests/test_bubble_custody_plugins.py"]
+             "tests/test_bubble_custody_plugins.py",
+             "tests/test_bubble_custody_broker.py"]
 
 MUTATIONS = [
     {
@@ -84,6 +85,78 @@ MUTATIONS = [
         "old": b"        off_contract = sorted(set(self.algorithms) - set(_LADDER_ALGORITHMS))\n        if off_contract:\n",
         "new": b"        off_contract = sorted(set(self.algorithms) - set(_LADDER_ALGORITHMS))\n        if False:  # MUT-CUST8: allow off-contract plugin algorithms\n",
         "test": "CustodyPluginTests::test_descriptor_validation_and_serialization",
+    },
+    {
+        "id": "CUST9-plugin-entry-value-attribute-bound",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"    if not isinstance(target, type) or not isinstance(plugin, target):\n        raise PluginError(\n            \"plugin entry point attribute does not name the loaded plugin class\"\n        )",
+        "new": b"    if False:  # MUT-CUST9: accept a mislabelled entry attribute\n        raise PluginError(\n            \"plugin entry point attribute does not name the loaded plugin class\"\n        )",
+        "test": "CustodyPluginTests::test_allowlist_requires_distribution_pin_and_checks_version",
+    },
+    {
+        "id": "CUST10-plugin-entry-value-module-bound",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"    if plugin_module != module_name:\n        raise PluginError(\n            \"plugin entry point module does not match the loaded plugin module\"\n        )",
+        "new": b"    if False:  # MUT-CUST10: accept a mislabelled entry module\n        raise PluginError(\n            \"plugin entry point module does not match the loaded plugin module\"\n        )",
+        "test": "CustodyPluginTests::test_allowlist_requires_distribution_pin_and_checks_version",
+    },
+    {
+        "id": "CUST11-plugin-normalisation-pep503",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"    return re.sub(r\"[-_.]+\", \"-\", str(value)).lower()",
+        "new": b"    return str(value).lower()  # MUT-CUST11: skip PEP 503 normalisation",
+        "test": "CustodyPluginTests::test_allowlist_requires_distribution_pin_and_checks_version",
+    },
+    {
+        "id": "CUST12-broker-sign-response-bound",
+        "src": "src/bubble_custody_broker.py",
+        "testfile": "tests/test_bubble_custody_broker.py",
+        "old": b"        if (response.get(\"key_id\") != key_id\n                or response.get(\"algorithm\") != algorithm\n                or response.get(\"message_sha256\") != hashlib.sha256(raw).hexdigest()):\n            raise BH.HsmError(\"broker sign response does not match the request\")",
+        "new": b"        if False:  # MUT-CUST12: accept an unbound broker sign response\n            raise BH.HsmError(\"broker sign response does not match the request\")",
+        "test": "CustodyBrokerTests::test_client_refuses_a_sign_response_that_mismatches_the_request",
+    },
+    {
+        "id": "CUST13-broker-public-key-algorithm-bound",
+        "src": "src/bubble_custody_broker.py",
+        "testfile": "tests/test_bubble_custody_broker.py",
+        "old": b"        if response.get(\"algorithm\") != algorithm:\n            raise BH.HsmError(\"broker public_key response algorithm mismatch\")",
+        "new": b"        if False:  # MUT-CUST13: accept a mislabelled broker public key\n            raise BH.HsmError(\"broker public_key response algorithm mismatch\")",
+        "test": "CustodyBrokerTests::test_client_refuses_a_public_key_response_with_the_wrong_algorithm",
+    },
+    {
+        "id": "CUST14-open-backend-near-match-refused",
+        "src": "src/bubble_custody.py",
+        "testfile": "tests/test_bubble_custody.py",
+        "old": b"            if near in OPTION_NAMES and name not in OPTION_NAMES:",
+        "new": b"            if False:  # MUT-CUST14: route near-match names to external plugins",
+        "test": "LadderTests::test_unknown_backend_and_option_refused",
+    },
+    {
+        "id": "CUST15-open-probe-positive-verify",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"            if provider.verify(key_id, probe_message, signature) is not True:",
+        "new": b"            if False:  # MUT-CUST15: skip positive open-probe verify",
+        "test": "CustodyPluginTests::test_tck_refuses_bad_signature_unstable_capabilities_and_lifecycle_leak",
+    },
+    {
+        "id": "CUST16-tck-positive-verify",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"                if provider.verify(key_id, message, signature) is not True:",
+        "new": b"                if False:  # MUT-CUST16: skip positive TCK verify",
+        "test": "CustodyPluginTests::test_tck_refuses_bad_signature_unstable_capabilities_and_lifecycle_leak",
+    },
+    {
+        "id": "CUST17-entry-trace-before-load-fail-closed",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"    if spec is None or not getattr(spec, \"origin\", None):\n        # Fail closed: a module that cannot be located before load is refused\n        # rather than relying only on the post-load module-file check.\n        raise PluginError(\n            \"entry-point module origin could not be located before load\"\n        )",
+        "new": b"    if False:  # MUT-CUST17: skip pre-load entry origin check\n        # Fail closed: a module that cannot be located before load is refused\n        # rather than relying only on the post-load module-file check.\n        raise PluginError(\n            \"entry-point module origin could not be located before load\"\n        )",
+        "test": "CustodyPluginTests::test_allowlist_requires_distribution_pin_and_checks_version",
     },
 ]
 

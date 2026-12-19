@@ -22,6 +22,7 @@ from __future__ import annotations
 import importlib.metadata
 import importlib.util
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -29,7 +30,9 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass
 from typing import Any, Callable, Mapping
 
-from bubble_hsm import HsmError, HsmProvider, KeySpec, verify_with_public_key
+from bubble_hsm import (
+    HsmError, HsmProvider, KeySpec, load_public_key, verify_with_public_key
+)
 from bubble_custody import _LADDER_ALGORITHMS
 
 PLUGIN_API_VERSION = 1
@@ -254,9 +257,11 @@ def _verify_entry_provenance(entry: object) -> None:
     except Exception:  # noqa: BLE001
         spec = None
     if spec is None or not getattr(spec, "origin", None):
-        # The pre-load check is best-effort; the loaded-module check in
-        # _verify_plugin_provenance is the fail-closed boundary.
-        return
+        # Fail closed: a module that cannot be located before load is refused
+        # rather than relying only on the post-load module-file check.
+        raise PluginError(
+            "entry-point module origin could not be located before load"
+        )
     origin = Path(spec.origin).resolve()
     for rel in files:
         try:
@@ -297,15 +302,38 @@ def _verify_plugin_provenance(entry: object, plugin: CustodyProviderPlugin) -> N
     )
 
 
-def load_plugins(*, entries: list[tuple[str, object]] | None = None,
-                 allowlist: tuple[str, ...] | None = None,
-                 ) -> dict[str, CustodyProviderPlugin]:
-    """Load allowlisted plugins.
+def _normalise_dist_name(value: object) -> str:
+    """PEP 503 distribution-name normalisation."""
+    return re.sub(r"[-_.]+", "-", str(value)).lower()
 
-    ``entries`` is an optional list of ``(name, entry_point)`` pairs for
-    tests or embedders. When omitted, installed entry points in
-    ``ENTRY_POINT_GROUP`` are used. An empty allowlist disables discovery.
-    """
+
+def _verify_entry_value(entry: object, plugin: CustodyProviderPlugin) -> None:
+    value = getattr(entry, "value", None)
+    if not isinstance(value, str) or ":" not in value:
+        raise PluginError("plugin entry point value must be module:attribute")
+    module_name, attribute = value.split(":", 1)
+    if not module_name or not attribute:
+        raise PluginError("plugin entry point value must be module:attribute")
+    plugin_module = type(plugin).__module__
+    if plugin_module != module_name:
+        raise PluginError(
+            "plugin entry point module does not match the loaded plugin module"
+        )
+    module = sys.modules.get(plugin_module)
+    target: object = module
+    for part in attribute.split("."):
+        if target is None:
+            break
+        target = getattr(target, part, None)
+    if not isinstance(target, type) or not isinstance(plugin, target):
+        raise PluginError(
+            "plugin entry point attribute does not name the loaded plugin class"
+        )
+
+
+def _load_plugins_impl(*, entries: list[tuple[str, object]] | None = None,
+                       allowlist: tuple[str, ...] | None = None,
+                       ) -> dict[str, CustodyProviderPlugin]:
     raw = tuple(allowlist) if allowlist is not None else _allowlist_from_env()
     if not raw:
         return {}
@@ -323,8 +351,7 @@ def load_plugins(*, entries: list[tuple[str, object]] | None = None,
         pinned_dist, pinned_version, pinned_value = allowed[name]
         dist_name, dist_version = _entry_distribution(entry)
         entry_value = getattr(entry, "value", None)
-        normalise = lambda value: str(value).lower().replace("_", "-")
-        if normalise(dist_name) != normalise(pinned_dist):
+        if _normalise_dist_name(dist_name) != _normalise_dist_name(pinned_dist):
             continue
         if pinned_version is not None and dist_version != pinned_version:
             continue
@@ -335,6 +362,7 @@ def load_plugins(*, entries: list[tuple[str, object]] | None = None,
         _verify_entry_provenance(entry)
         plugin = _load_one(entry)
         _verify_plugin_provenance(entry, plugin)
+        _verify_entry_value(entry, plugin)
         descriptor = _validate_descriptor(plugin.descriptor())
         if descriptor.name != name:
             raise PluginDescriptorError(
@@ -344,16 +372,32 @@ def load_plugins(*, entries: list[tuple[str, object]] | None = None,
     return found
 
 
-def available_plugins(*, entries: list[tuple[str, object]] | None = None,
-                      allowlist: tuple[str, ...] | None = None,
-                      ) -> list[dict[str, Any]]:
-    plugins = load_plugins(entries=entries, allowlist=allowlist)
+def load_plugins(*, allowlist: tuple[str, ...] | None = None,
+                 ) -> dict[str, CustodyProviderPlugin]:
+    """Load allowlisted plugins from installed entry points only.
+
+    Installed entry points in ``ENTRY_POINT_GROUP`` are the only source;
+    there is no caller-supplied entries injection on this public API. An
+    empty allowlist disables discovery.
+    """
+    return _load_plugins_impl(entries=None, allowlist=allowlist)
+
+
+def _available_plugins_impl(*, entries: list[tuple[str, object]] | None = None,
+                            allowlist: tuple[str, ...] | None = None,
+                            ) -> list[dict[str, Any]]:
+    plugins = _load_plugins_impl(entries=entries, allowlist=allowlist)
     rows = []
     for name in sorted(plugins):
         row = plugins[name].descriptor().to_dict()
         row["allowlisted"] = True
         rows.append(row)
     return rows
+
+
+def available_plugins(*, allowlist: tuple[str, ...] | None = None,
+                      ) -> list[dict[str, Any]]:
+    return _available_plugins_impl(entries=None, allowlist=allowlist)
 
 
 def open_external_backend(name: str, **config: Any) -> HsmProvider:
@@ -418,17 +462,47 @@ def open_external_backend(name: str, **config: Any) -> HsmProvider:
                 raise PluginTckError(
                     f"plugin {name!r} probe key algorithm mismatch for {algorithm!r}"
                 )
+            try:
+                load_public_key(info.algorithm, info.public_key)
+            except Exception:
+                raise PluginTckError(
+                    f"plugin {name!r} probe public key does not match {algorithm!r}"
+                ) from None
+            info_again = provider.public_key(key_id)
+            if (info_again.algorithm != info.algorithm
+                    or info_again.public_key != info.public_key):
+                raise PluginTckError(
+                    f"plugin {name!r} probe public key changed between calls"
+                )
             probe_message = b"bubble-plugin-open-probe-v1:" + secrets.token_bytes(24)
+            probe_message2 = b"bubble-plugin-open-probe-v2:" + secrets.token_bytes(24)
             signature = provider.sign(key_id, probe_message)
+            signature2 = provider.sign(key_id, probe_message2)
             if not verify_with_public_key(
                 info.algorithm, info.public_key, probe_message, signature
             ):
                 raise PluginTckError(
                     f"plugin {name!r} probe signature failed for {algorithm!r}"
                 )
-            if provider.verify(key_id, probe_message + b"!", signature):
+            if not verify_with_public_key(
+                info.algorithm, info.public_key, probe_message2, signature2
+            ):
+                raise PluginTckError(
+                    f"plugin {name!r} second probe signature failed for {algorithm!r}"
+                )
+            if provider.verify(key_id, probe_message, signature) is not True:
+                raise PluginTckError(
+                    f"plugin {name!r} did not verify its own probe signature "
+                    f"for {algorithm!r}"
+                )
+            if provider.verify(key_id, probe_message + b"!", signature) is not False:
                 raise PluginTckError(
                     f"plugin {name!r} verified a wrong probe message for {algorithm!r}"
+                )
+            if provider.verify(key_id, probe_message, signature2) is not False:
+                raise PluginTckError(
+                    f"plugin {name!r} reused a signature across probe messages "
+                    f"for {algorithm!r}"
                 )
     except Exception as exc:  # noqa: BLE001
         try:
@@ -452,8 +526,9 @@ def run_tck(plugin: CustodyProviderPlugin, *,
 
     ``sample_keys`` maps an algorithm name to an existing key id on the
     plugin. When omitted, only descriptor, open, capabilities and wrong-key
-    refusal checks run; sign/verify checks are reported as skipped and the
-    caller must supply sample keys for a complete plugin check.
+    refusal checks run; a missing sign/verify sample is recorded as a failed
+    check and ``run_tck`` raises ``PluginTckError`` after the remaining checks,
+    so the caller must supply sample keys for a complete plugin check.
     """
     checks: list[dict[str, Any]] = []
 
@@ -514,12 +589,32 @@ def run_tck(plugin: CustodyProviderPlugin, *,
                     raise PluginTckError(
                         f"key {key_id!r} is {info.algorithm!r}, expected {algorithm!r}"
                     )
+                try:
+                    load_public_key(algorithm, info.public_key)
+                except Exception:
+                    raise PluginTckError(
+                        f"key {key_id!r} public key does not parse as {algorithm!r}"
+                    ) from None
+                info_again = provider.public_key(key_id)
+                if (info_again.algorithm != info.algorithm
+                        or info_again.public_key != info.public_key):
+                    raise PluginTckError("public_key changed between calls")
                 signature = provider.sign(key_id, message)
                 if not verify_with_public_key(
                     algorithm, info.public_key, message, signature
                 ):
                     raise PluginTckError("signature did not verify")
-                if provider.verify(key_id, message + b"!", signature):
+                second_message = message + b":second:" + secrets.token_bytes(16)
+                second_signature = provider.sign(key_id, second_message)
+                if not verify_with_public_key(
+                    algorithm, info.public_key, second_message, second_signature
+                ):
+                    raise PluginTckError("second signature did not verify")
+                if provider.verify(key_id, message, signature) is not True:
+                    raise PluginTckError("provider did not verify its own signature")
+                if provider.verify(key_id, message + b"!", signature) is not False:
+                    raise PluginTckError("signature verified over the wrong message")
+                if provider.verify(key_id, message, second_signature) is not False:
                     raise PluginTckError("signature verified over the wrong message")
                 return key_id
             check(f"sign:{algorithm}", _sign)

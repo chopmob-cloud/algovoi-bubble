@@ -37,8 +37,11 @@ Declare the entry point in the plugin distribution:
 my-provider = "my_provider_package:MyPlugin"
 ```
 
-The entry point name must equal the descriptor's `name`. Discover plugins
-with `bubble_custody_plugins.load_plugins()` or open one through
+The entry point name must equal the descriptor's `name`, and the pinned
+entry-point value `module:attribute` must name the loaded plugin class in
+its own module. Discover plugins with `bubble_custody_plugins.load_plugins()`
+or `bubble_custody_plugins.available_plugins()` (installed entry points only;
+the public functions take no caller-supplied entries), or open one through
 `bubble_custody.open_backend("my-provider", **config)` after setting:
 
 ```bash
@@ -51,7 +54,12 @@ missing value pin is refused, and a distribution, version or value mismatch
 is not loaded. Distribution names are compared after PEP 503 normalisation
 (lowercase, underscores to hyphens). This stops a different distribution or
 entry point claiming the allowlisted name; it is not a signature and does not
-stop a compromised distribution with the same name, version and value. An empty allowlist
+stop a compromised distribution with the same name, version and value. The
+pre-load entry-origin check fails closed when the entry-point module cannot
+be traced, and the loaded-module provenance check verifies that the plugin
+class's module file belongs to the pinned distribution; it does not
+independently verify helper modules, imported payloads or distribution
+contents, so the allowlist trusts the pinned distribution as a whole. An empty allowlist
 disables discovery. Unknown plugins, duplicate names, name
 mismatches, unsupported API versions and non-`HsmProvider` returns are
 refused. There is no automatic fallback to a software provider.
@@ -80,13 +88,19 @@ class MyPlugin(CustodyProviderPlugin):
 `PluginDescriptor` exposes `to_dict()` and is immutable. API version 1 is
 frozen; a plugin with another API major is refused. `probe_keys()` must map
 each advertised algorithm to an existing key id; `open_external_backend` uses
-it for the open-time sign/verify probe.
+it for the open-time sign/verify probe. The packaged `template_plugin.py` is a
+sandbox-only reference (`allow_sandbox=True`, `hardware=False`,
+`production=False`); production providers must wire their own PKCS#11/KMS or
+brokered backend and advertise only the algorithms they serve.
 
 ## 4. Policy, key references and statements
 
 `bubble_custody.KeyRef` is a public reference (`rung`, `key_id`, `algorithm`,
 `role`) and contains no key bytes. `CustodyPolicy` checks the operator-declared rung label, algorithm,
-operation and message length before signing. The rung label is not attested
+operation and the caller-supplied `message_len` before signing; the policy
+does not measure message bytes itself and a direct provider call bypasses it
+(it is an advisory deployment control, not enforced by providers; the broker
+measures the actual message length). The rung label is not attested
 by the provider or bound to hardware backing; audit readers must treat it as
 a deployment claim, not proof. `make_statement(...)` records a
 public `CustodyStatement` with a deterministic SHA-256 digest; it is an
@@ -99,7 +113,13 @@ is fail-closed and records no statement.
 protocol (protocol version 1) with `capabilities`, `public_key` and `sign`.
 Messages and public keys are base64 text; the broker re-checks the policy and
 the key algorithm on every request and verifies the provider's returned
-signature against the returned public key before responding. The protocol has
+signature against the returned public key before responding. A `sign`
+response echoes `key_id`, `algorithm` and `message_sha256`, the local
+client refuses a response that does not match its request and re-verifies the
+returned signature against the returned public key; a `public_key` response
+must match the requested algorithm and parse as a valid public key. The client
+does not pin the broker's public key: a compromised broker can substitute its
+own key, so a production deployment must pin or independently verify the key. The protocol has
 no caller authentication or rate limit in v1 and no IPC server is shipped:
 `LocalBrokerClient` is only the in-process software test adapter. A production
 deployment must run its own separate-process broker that holds vendor
@@ -131,10 +151,14 @@ descriptor advertises `generate_key`, it must also advertise `destroy_key`,
 and the TCK exercises a generate/visible/destroy/refused lifecycle.
 
 `open_external_backend` also requires the plugin's `probe_keys()` method to
-return an existing key id for every advertised algorithm; it signs and
-verifies a probe message before returning the provider. A plugin that cannot
-provide that probe is refused at open time rather than trusted on its
-capability list. Entry-point discovery checks that the loaded module is a file
+return an existing key id for every advertised algorithm; it checks that each
+public key parses for its advertised algorithm and is stable across calls,
+signs and verifies two distinct probe messages, checks that a signature for
+one probe does not verify for the other, and requires `provider.verify` to
+return a real bool (`True` for a valid signature, `False` for a wrong one)
+before returning the provider. A
+plugin that cannot provide that probe is refused at open time rather than
+trusted on its capability list. Entry-point discovery checks that the loaded module is a file
 provided by the pinned distribution.
 `python -m bubble_author_kit` prints the installed kit paths, including the
 descriptor schema and template plugin.

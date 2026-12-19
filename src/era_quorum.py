@@ -68,6 +68,74 @@ import sign_binding as SB
 VERSION = 1
 JOURNAL_VERSION = 2
 GENESIS_MAC = "0" * 64
+JOURNAL_RECORD_DOMAIN = b"bubble-journal-record-v2\0"
+LEGACY_PREFIX_DOMAIN = b"bubble-journal-legacy-prefix-v1\0"
+LEGACY_CHECKPOINT_DOMAIN = b"bubble-journal-legacy-checkpoint-v1\0"
+
+
+def _legacy_prefix_matches(checkpoint: dict[str, Any], counters: dict[str, int],
+                           chain: int | None, now: int | None,
+                           prefix: list[dict]) -> bool:
+    return (
+        counters == checkpoint.get("counters")
+        and chain == checkpoint.get("chain_epoch")
+        and now == checkpoint.get("now_epoch")
+        and _legacy_prefix_digest(prefix) == checkpoint.get("prefix_sha256")
+    )
+
+
+def _legacy_checkpoint_mac(mac_key: bytes, checkpoint: dict[str, Any]) -> str:
+    body = {key: value for key, value in checkpoint.items() if key != "mac"}
+    encoded = json.dumps(
+        body, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    return hmac.new(
+        mac_key, LEGACY_CHECKPOINT_DOMAIN + encoded, hashlib.sha256
+    ).hexdigest()
+
+
+def _legacy_prefix_digest(records: list[dict]) -> str:
+    encoded = b"\n".join(
+        json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        for record in records
+    )
+    return hashlib.sha256(
+        b"bubble-journal-legacy-prefix-sha256-v1\0" + encoded
+    ).hexdigest()
+
+
+def make_legacy_checkpoint(mac_key: bytes | bytearray, *, counters: dict[str, int],
+                           chain_epoch: int | None, now_epoch: int | None,
+                           legacy_records: list[dict[str, Any]] | None = None,
+                           ) -> dict[str, Any]:
+    """Build a MAC-authenticated legacy v1 checkpoint for BreathJournal.
+
+    ``legacy_records`` pins the exact canonical legacy prefix (default: an
+    empty prefix) so a writer cannot rewrite legacy record contents while
+    keeping the same aggregate counters and epochs.
+    """
+    if not isinstance(mac_key, (bytes, bytearray)) or len(mac_key) < 32:
+        raise QuorumValidationError("legacy checkpoint mac_key must be at least 32 bytes")
+    if not isinstance(counters, dict):
+        raise QuorumValidationError("legacy checkpoint counters must be a dict")
+    for field, value in (("chain_epoch", chain_epoch), ("now_epoch", now_epoch)):
+        if value is not None and (not _is_int(value) or value < 0):
+            raise QuorumValidationError(
+                f"legacy_checkpoint {field} must be a non-negative int or None"
+            )
+    records = [] if legacy_records is None else legacy_records
+    if not isinstance(records, list) or any(
+        not isinstance(record, dict) for record in records
+    ):
+        raise QuorumValidationError("legacy_records must be a list of dicts")
+    body: dict[str, Any] = {
+        "counters": dict(counters),
+        "chain_epoch": chain_epoch,
+        "now_epoch": now_epoch,
+        "prefix_sha256": _legacy_prefix_digest(records),
+    }
+    body["mac"] = _legacy_checkpoint_mac(bytes(mac_key), body)
+    return body
 ATTESTATION_DOMAIN = b"bubble-phq-breath-v1"
 MIN_THRESHOLD = 2
 MAX_ERA = 100000
@@ -425,26 +493,7 @@ class BreathJournal:
         self.last_chain_epoch: int | None = None
         self.last_now_epoch: int | None = None
         self.last_mac: str | None = None
-        if allow_legacy is True:
-            if not isinstance(legacy_checkpoint, dict) or set(legacy_checkpoint) != {
-                "counters", "chain_epoch", "now_epoch"
-            }:
-                raise QuorumValidationError(
-                    "allow_legacy requires legacy_checkpoint with counters, "
-                    "chain_epoch and now_epoch from an external source"
-                )
-            if not isinstance(legacy_checkpoint.get("counters"), dict):
-                raise QuorumValidationError("legacy_checkpoint counters must be a dict")
-            for field in ("chain_epoch", "now_epoch"):
-                value = legacy_checkpoint.get(field)
-                if value is not None and (not _is_int(value) or value < 0):
-                    raise QuorumValidationError(
-                        f"legacy_checkpoint {field} must be a non-negative int or None"
-                    )
-        elif legacy_checkpoint is not None:
-            raise QuorumValidationError(
-                "legacy_checkpoint is only valid with allow_legacy=True"
-            )
+        self._chain_base = GENESIS_MAC
         if mac_key is not None:
             if not isinstance(mac_key, (bytes, bytearray)):
                 raise QuorumValidationError(
@@ -456,13 +505,53 @@ class BreathJournal:
                 )
             mac_key = bytes(mac_key)
         self._mac_key = mac_key
+        if allow_legacy is True:
+            if mac_key is None:
+                raise QuorumValidationError(
+                    "allow_legacy requires mac_key to authenticate the legacy checkpoint"
+                )
+            if not isinstance(legacy_checkpoint, dict) or set(legacy_checkpoint) != {
+                "counters", "chain_epoch", "now_epoch", "prefix_sha256", "mac"
+            }:
+                raise QuorumValidationError(
+                    "allow_legacy requires legacy_checkpoint with counters, "
+                    "chain_epoch, now_epoch, prefix_sha256 and mac from an external source"
+                )
+            if not isinstance(legacy_checkpoint.get("counters"), dict):
+                raise QuorumValidationError("legacy_checkpoint counters must be a dict")
+            checkpoint_digest = legacy_checkpoint.get("prefix_sha256")
+            if not isinstance(checkpoint_digest, str) or len(checkpoint_digest) != 64:
+                raise QuorumValidationError(
+                    "legacy_checkpoint prefix_sha256 must be a 64-character digest"
+                )
+            for field in ("chain_epoch", "now_epoch"):
+                value = legacy_checkpoint.get(field)
+                if value is not None and (not _is_int(value) or value < 0):
+                    raise QuorumValidationError(
+                        f"legacy_checkpoint {field} must be a non-negative int or None"
+                    )
+            supplied_mac = legacy_checkpoint.get("mac")
+            if not isinstance(supplied_mac, str) or len(supplied_mac) != 64:
+                raise QuorumValidationError(
+                    "legacy_checkpoint mac must be a 64-character hex digest"
+                )
+            expected_mac = _legacy_checkpoint_mac(mac_key, legacy_checkpoint)
+            if not hmac.compare_digest(supplied_mac, expected_mac):
+                raise QuorumValidationError(
+                    "legacy_checkpoint mac does not verify with the journal mac_key"
+                )
+        elif legacy_checkpoint is not None:
+            raise QuorumValidationError(
+                "legacy_checkpoint is only valid with allow_legacy=True"
+            )
         self._allow_legacy = allow_legacy is True
         self._legacy_checkpoint = legacy_checkpoint
         self._fsync = os.fsync
         self._load()
 
     def _verify_record_auth(self, record: object,
-                            last_mac: str | None) -> str | None:
+                            last_mac: str | None,
+                            chain_base: str | None = None) -> str | None:
         if not isinstance(record, dict):
             raise ValueError("journal record is not a dict")
         version = record.get("version")
@@ -481,7 +570,8 @@ class BreathJournal:
         prev_mac = record.get("prev_mac")
         if not isinstance(mac, str) or len(mac) != 64:
             raise ValueError("journal record MAC is missing or malformed")
-        expected_prev = last_mac if last_mac is not None else GENESIS_MAC
+        base = GENESIS_MAC if chain_base is None else chain_base
+        expected_prev = last_mac if last_mac is not None else base
         if prev_mac != expected_prev:
             raise ValueError("journal MAC chain is broken")
         body = {key: value for key, value in record.items() if key != "mac"}
@@ -491,10 +581,44 @@ class BreathJournal:
             ).encode("utf-8")
         except (TypeError, ValueError) as exc:
             raise ValueError("journal record is not canonical JSON") from exc
-        expected = hmac.new(self._mac_key, encoded, hashlib.sha256).hexdigest()
+        expected = hmac.new(
+            self._mac_key, JOURNAL_RECORD_DOMAIN + encoded, hashlib.sha256
+        ).hexdigest()
         if not hmac.compare_digest(mac, expected):
             raise ValueError("journal MAC verification failed")
         return mac
+
+    @staticmethod
+    def _is_legacy_record(record: object) -> bool:
+        return (
+            isinstance(record, dict)
+            and record.get("version") == VERSION
+            and "mac" not in record
+            and "prev_mac" not in record
+        )
+
+    def _legacy_prefix_records(self, records: list[object]) -> list[dict]:
+        prefix: list[dict] = []
+        for record in records:
+            if self._is_legacy_record(record):
+                assert isinstance(record, dict)
+                prefix.append(record)
+            else:
+                break
+        return prefix
+
+    def _legacy_chain_base(self, prefix: list[dict]) -> str:
+        if not prefix:
+            return GENESIS_MAC
+        if self._mac_key is None:
+            raise ValueError("journal mac_key is required for a legacy prefix")
+        encoded = b"\n".join(
+            json.dumps(record, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            for record in prefix
+        )
+        return hmac.new(
+            self._mac_key, LEGACY_PREFIX_DOMAIN + encoded, hashlib.sha256
+        ).hexdigest()
 
     @staticmethod
     def _apply_record(
@@ -508,6 +632,8 @@ class BreathJournal:
         breaths = record.get("breaths")
         if not isinstance(breaths, list):
             raise ValueError("journal record has no breaths list")
+        if not breaths:
+            raise ValueError("journal record has an empty breath list")
         for breath in breaths:
             if not isinstance(breath, dict):
                 raise ValueError("journal breath is not a dict")
@@ -543,48 +669,53 @@ class BreathJournal:
         last_chain_epoch: int | None = None
         last_now_epoch: int | None = None
         last_mac: str | None = None
+        chain_base = GENESIS_MAC
         if self.path.exists():
             try:
                 lines = self.path.read_text(encoding="utf-8").splitlines()
-                for line in lines:
-                    if not line.strip():
-                        continue
-                    record = json.loads(line)
-                    last_mac = self._verify_record_auth(record, last_mac)
-                    counters, last_chain_epoch, last_now_epoch = self._apply_record(
-                        record, counters, last_chain_epoch, last_now_epoch
-                    )
+                records = [
+                    json.loads(line) for line in lines if line.strip()
+                ]
+                prefix = self._legacy_prefix_records(records)
                 if self._allow_legacy and self._legacy_checkpoint is not None:
-                    # The checkpoint authenticates the legacy prefix before the
-                    # first v2 record; compare it even when the prefix holds
-                    # records with empty breath lists.
+                    # The MAC-authenticated checkpoint pins the legacy prefix
+                    # counters and epochs before the first v2 record.
                     prefix_counters: dict[str, int] = {}
                     prefix_chain: int | None = None
                     prefix_now: int | None = None
-                    saw_legacy = False
-                    for line in lines:
-                        if not line.strip():
-                            continue
-                        record = json.loads(line)
-                        if record.get("version") != VERSION or "mac" in record or "prev_mac" in record:
-                            break
-                        saw_legacy = True
+                    for record in prefix:
                         prefix_counters, prefix_chain, prefix_now = self._apply_record(
                             record, prefix_counters, prefix_chain, prefix_now
                         )
-                    if saw_legacy:
-                        checkpoint = self._legacy_checkpoint
-                        if (prefix_counters != checkpoint.get("counters")
-                                or prefix_chain != checkpoint.get("chain_epoch")
-                                or prefix_now != checkpoint.get("now_epoch")):
-                            raise ValueError(
-                                "legacy checkpoint does not match journal prefix"
-                            )
+                    if (self._legacy_checkpoint is not None
+                            and not _legacy_prefix_matches(
+                                self._legacy_checkpoint, prefix_counters,
+                                prefix_chain, prefix_now, prefix)):
+                        raise ValueError(
+                            "legacy checkpoint does not match journal prefix"
+                        )
+                chain_base = self._legacy_chain_base(prefix)
+                for record in records:
+                    last_mac = self._verify_record_auth(
+                        record, last_mac, chain_base=chain_base
+                    )
+                    counters, last_chain_epoch, last_now_epoch = self._apply_record(
+                        record, counters, last_chain_epoch, last_now_epoch
+                    )
             except Exception:
                 self.stale = True
                 raise QuorumStaleError(
                     "breath journal is stale or torn; refusing"
                 ) from None
+        else:
+            if (self._allow_legacy and self._legacy_checkpoint is not None
+                    and not _legacy_prefix_matches(
+                        self._legacy_checkpoint, {}, None, None, [])):
+                self.stale = True
+                raise QuorumStaleError(
+                    "legacy checkpoint does not match an empty journal prefix"
+                )
+        self._chain_base = chain_base
         self.last_counter = counters
         self.last_chain_epoch = last_chain_epoch
         self.last_now_epoch = last_now_epoch
@@ -707,7 +838,7 @@ class BreathJournal:
             "breaths": [{name: breath[name] for name in BREATH_FIELDS} for breath in breaths],
             "chain_epoch": chain_epoch,
             "now_epoch": now_epoch,
-            "prev_mac": self.last_mac if self.last_mac is not None else GENESIS_MAC,
+            "prev_mac": self.last_mac if self.last_mac is not None else self._chain_base,
         }
         if self._mac_key is None:
             self.stale = True
@@ -718,7 +849,7 @@ class BreathJournal:
             record, sort_keys=True, separators=(",", ":")
         ).encode("utf-8")
         record["mac"] = hmac.new(
-            self._mac_key, encoded_body, hashlib.sha256
+            self._mac_key, JOURNAL_RECORD_DOMAIN + encoded_body, hashlib.sha256
         ).hexdigest()
         line = json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n"
         try:
@@ -810,11 +941,31 @@ class BreathJournal:
                 last_chain_epoch: int | None = None
                 last_now_epoch: int | None = None
                 last_mac: str | None = None
-                for raw in lines:
-                    if not raw.strip():
-                        continue
-                    record = json.loads(raw.decode("utf-8"))
-                    last_mac = self._verify_record_auth(record, last_mac)
+                records = [
+                    json.loads(raw.decode("utf-8"))
+                    for raw in lines if raw.strip()
+                ]
+                prefix = self._legacy_prefix_records(records)
+                if self._allow_legacy and self._legacy_checkpoint is not None:
+                    prefix_counters: dict[str, int] = {}
+                    prefix_chain: int | None = None
+                    prefix_now: int | None = None
+                    for record in prefix:
+                        prefix_counters, prefix_chain, prefix_now = self._apply_record(
+                            record, prefix_counters, prefix_chain, prefix_now
+                        )
+                    if (self._legacy_checkpoint is not None
+                            and not _legacy_prefix_matches(
+                                self._legacy_checkpoint, prefix_counters,
+                                prefix_chain, prefix_now, prefix)):
+                        raise QuorumStaleError(
+                            "legacy checkpoint does not match journal prefix"
+                        )
+                chain_base = self._legacy_chain_base(prefix)
+                for record in records:
+                    last_mac = self._verify_record_auth(
+                        record, last_mac, chain_base=chain_base
+                    )
                     counters, last_chain_epoch, last_now_epoch = self._apply_record(
                         record, counters, last_chain_epoch, last_now_epoch
                     )
@@ -846,7 +997,7 @@ class BreathJournal:
                             )
                         try:
                             probe_mac = self._verify_record_auth(
-                                decoded_tail, last_mac
+                                decoded_tail, last_mac, chain_base=chain_base
                             )
                             probe_counters, probe_chain, probe_now = self._apply_record(
                                 decoded_tail, dict(counters),
@@ -889,6 +1040,7 @@ class BreathJournal:
                 self.last_chain_epoch = last_chain_epoch
                 self.last_now_epoch = last_now_epoch
                 self.last_mac = last_mac
+                self._chain_base = chain_base
                 self.stale = False
                 return {
                     "recovered": new_data != data,

@@ -41,7 +41,44 @@ class CustodyBrokerTests(unittest.TestCase):
         })
         self.assertTrue(response["ok"])
         self.assertIn("signature", response)
-        self.assertEqual(len(self.broker.statements), 3)
+        self.assertEqual(response["key_id"], "broker-ed")
+        self.assertEqual(response["algorithm"], BH.ED25519)
+        self.assertEqual(len(response["message_sha256"]), 64)
+        self.assertEqual(len(self.broker.statements), 4)
+
+    def test_client_refuses_a_signature_that_does_not_match_the_returned_key(self):
+        original = self.broker.handle
+        def tampered(request):
+            response = original(request)
+            if request.get("operation") == "sign":
+                response = dict(response, signature="AAAA")
+            return response
+        with mock.patch.object(self.broker, "handle", side_effect=tampered):
+            with self.assertRaises(BH.HsmError):
+                self.client.sign("broker-ed", b"message")
+
+    def test_client_refuses_a_sign_response_that_mismatches_the_request(self):
+        original = self.broker.handle
+        def tampered(request):
+            response = original(request)
+            if request.get("operation") == "sign":
+                response = dict(response, message_sha256="0" * 64)
+            return response
+        with mock.patch.object(self.broker, "handle", side_effect=tampered):
+            with self.assertRaises(BH.HsmError):
+                self.client.sign("broker-ed", b"message")
+
+    def test_client_refuses_a_public_key_response_with_the_wrong_algorithm(self):
+        original = self.broker.handle
+        def tampered(request):
+            response = original(request)
+            if request.get("operation") == "public_key":
+                response = dict(response, algorithm=BH.ML_DSA_65)
+            return response
+        with mock.patch.object(BH, "load_public_key", return_value=None):
+            with mock.patch.object(self.broker, "handle", side_effect=tampered):
+                with self.assertRaises(BH.HsmError):
+                    self.client.public_key("broker-ed")
 
     def test_broker_statements_are_a_bounded_ring_buffer(self):
         self.broker.statements = BB.deque(maxlen=1)

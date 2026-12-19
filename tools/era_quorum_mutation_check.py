@@ -208,9 +208,45 @@ MUTATIONS = [
     },
     {
         "id": "EQ33-journal-write-mac-computed",
-        "old": b"        record[\"mac\"] = hmac.new(\n            self._mac_key, encoded_body, hashlib.sha256\n        ).hexdigest()",
+        "old": b"        record[\"mac\"] = hmac.new(\n            self._mac_key, JOURNAL_RECORD_DOMAIN + encoded_body, hashlib.sha256\n        ).hexdigest()",
         "new": b"        record[\"mac\"] = \"0\" * 64  # MUT-EQ33",
         "test": "QuorumTests::test_journal_mac_chain_detects_tampering_and_wrong_key",
+    },
+    {
+        "id": "EQ35-journal-record-domain-separated",
+        "old": b"        expected = hmac.new(\n            self._mac_key, JOURNAL_RECORD_DOMAIN + encoded, hashlib.sha256\n        ).hexdigest()",
+        "new": b"        expected = hmac.new(\n            self._mac_key, encoded, hashlib.sha256\n        ).hexdigest()  # MUT-EQ35",
+        "test": "QuorumTests::test_journal_mac_chain_detects_tampering_and_wrong_key",
+    },
+    {
+        "id": "EQ36-journal-legacy-prefix-anchor",
+        "old": b"        expected_prev = last_mac if last_mac is not None else base",
+        "new": b"        expected_prev = last_mac if last_mac is not None else GENESIS_MAC  # MUT-EQ36",
+        "test": "QuorumTests::test_journal_legacy_v1_record_loads_but_new_write_is_v2",
+    },
+    {
+        "id": "EQ37-legacy-checkpoint-mac-verified",
+        "old": b"            if not hmac.compare_digest(supplied_mac, expected_mac):\n                raise QuorumValidationError(\n                    \"legacy_checkpoint mac does not verify with the journal mac_key\"\n                )",
+        "new": b"            if False:  # MUT-EQ37\n                raise QuorumValidationError(\n                    \"legacy_checkpoint mac does not verify with the journal mac_key\"\n                )",
+        "test": "QuorumTests::test_journal_legacy_records_are_refused_by_default_and_need_matching_checkpoint",
+    },
+    {
+        "id": "EQ38-journal-empty-breath-list-refused",
+        "old": b"        if not breaths:\n            raise ValueError(\"journal record has an empty breath list\")",
+        "new": b"        if False:  # MUT-EQ38\n            raise ValueError(\"journal record has an empty breath list\")",
+        "test": "QuorumTests::test_journal_legacy_v1_record_loads_but_new_write_is_v2",
+    },
+    {
+        "id": "EQ39-legacy-prefix-anchor-domain",
+        "old": b"        return hmac.new(\n            self._mac_key, LEGACY_PREFIX_DOMAIN + encoded, hashlib.sha256\n        ).hexdigest()",
+        "new": b"        return hmac.new(\n            self._mac_key, encoded, hashlib.sha256\n        ).hexdigest()  # MUT-EQ39",
+        "test": "QuorumTests::test_journal_legacy_v1_record_loads_but_new_write_is_v2",
+    },
+    {
+        "id": "EQ40-legacy-checkpoint-counters-matched-empty-prefix",
+        "old": b"        counters == checkpoint.get(\"counters\")\n        and chain == checkpoint.get(\"chain_epoch\")",
+        "new": b"        True  # MUT-EQ40: skip legacy checkpoint counters\n        and chain == checkpoint.get(\"chain_epoch\")",
+        "test": "QuorumTests::test_journal_legacy_records_are_refused_by_default_and_need_matching_checkpoint",
     },
     {
         "id": "EQ34-journal-legacy-downgrade-refused",

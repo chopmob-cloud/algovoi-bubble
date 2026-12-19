@@ -553,6 +553,13 @@ def open_backend(name: str, **config) -> HsmProvider:
     try:
         option = _option(name)
     except HsmError:
+        if isinstance(name, str):
+            near = name.strip().lower().replace("_", "-")
+            if near in OPTION_NAMES and name not in OPTION_NAMES:
+                raise HsmError(
+                    f"unknown custody rung {name!r}; refusing a near-match of a "
+                    "built-in rung rather than routing to an external plugin"
+                ) from None
         from bubble_custody_plugins import open_external_backend
         return open_external_backend(name, **config)
     if option.name == "software":

@@ -718,17 +718,50 @@ class QuorumTests(unittest.TestCase):
                     [self._breath(member, counter=2)],
                     chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
                 )
+            empty_path = Path(td) / "no-legacy.jsonl"
+            empty_checkpoint = EQ.make_legacy_checkpoint(
+                MAC_KEY, counters={breath["verifier_id"]: 1},
+                chain_epoch=None, now_epoch=None,
+                legacy_records=[],
+            )
+            empty_journal = EQ.BreathJournal(
+                empty_path, allow_legacy=True, mac_key=MAC_KEY,
+                legacy_checkpoint=empty_checkpoint,
+            )
+            self.assertTrue(empty_journal.stale)
+            with self.assertRaises(EQ.QuorumStaleError):
+                empty_journal.consume(
+                    [self._breath(member, counter=2)],
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                )
             wrong_checkpoint = EQ.BreathJournal(
                 path, allow_legacy=True, mac_key=MAC_KEY,
-                legacy_checkpoint={
-                    "counters": {breath["verifier_id"]: 99},
-                    "chain_epoch": CHAIN_EPOCH, "now_epoch": NOW,
-                },
+                legacy_checkpoint=EQ.make_legacy_checkpoint(
+                    MAC_KEY, counters={breath["verifier_id"]: 99},
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                ),
             )
             self.assertTrue(wrong_checkpoint.stale)
             with self.assertRaises(EQ.QuorumValidationError):
                 EQ.BreathJournal(
                     path, allow_legacy=True, mac_key=MAC_KEY
+                )
+            with self.assertRaises(EQ.QuorumValidationError):
+                EQ.BreathJournal(
+                    path, allow_legacy=True, mac_key=MAC_KEY,
+                    legacy_checkpoint={
+                        "counters": {breath["verifier_id"]: 1},
+                        "chain_epoch": CHAIN_EPOCH, "now_epoch": NOW,
+                    },
+                )
+            with self.assertRaises(EQ.QuorumValidationError):
+                EQ.BreathJournal(
+                    path, allow_legacy=True, mac_key=MAC_KEY,
+                    legacy_checkpoint=EQ.make_legacy_checkpoint(
+                        b"wrong-key-0123456789abcdef-0123456789",
+                        counters={breath["verifier_id"]: 1},
+                        chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                    ),
                 )
 
     def test_journal_mac_chain_detects_tampering_and_wrong_key(self):
@@ -743,10 +776,13 @@ class QuorumTests(unittest.TestCase):
             self.assertRegex(record["mac"], r"^[0-9a-f]{64}$")
             body = {k: v for k, v in record.items() if k != "mac"}
             expected_mac = hmac.new(
-                MAC_KEY, json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"),
+                MAC_KEY,
+                EQ.JOURNAL_RECORD_DOMAIN
+                + json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"),
                 hashlib.sha256,
             ).hexdigest()
             self.assertEqual(record["mac"], expected_mac)
+            self.assertFalse(EQ.BreathJournal(path, mac_key=MAC_KEY).stale)
             tampered = dict(record)
             tampered["breaths"] = [dict(breath, counter=2)]
             path.write_text(json.dumps(tampered) + "\n", encoding="utf-8")
@@ -810,10 +846,10 @@ class QuorumTests(unittest.TestCase):
                 handle.write(json.dumps(legacy) + "\n")
             downgraded = EQ.BreathJournal(
                 path, allow_legacy=True, mac_key=MAC_KEY,
-                legacy_checkpoint={
-                    "counters": {}, "chain_epoch": CHAIN_EPOCH,
-                    "now_epoch": NOW,
-                },
+                legacy_checkpoint=EQ.make_legacy_checkpoint(
+                    MAC_KEY, counters={}, chain_epoch=None,
+                    now_epoch=None,
+                ),
             )
             self.assertTrue(downgraded.stale)
             with self.assertRaises(EQ.QuorumStaleError):
@@ -835,10 +871,10 @@ class QuorumTests(unittest.TestCase):
             path.write_bytes((json.dumps(legacy) + "\n").encode("utf-8") + b"{truncated")
             journal = EQ.BreathJournal(
                 path, allow_legacy=True, mac_key=MAC_KEY,
-                legacy_checkpoint={
-                    "counters": {breath["verifier_id"]: 1},
-                    "chain_epoch": CHAIN_EPOCH, "now_epoch": NOW,
-                },
+                legacy_checkpoint=EQ.make_legacy_checkpoint(
+                    MAC_KEY, counters={breath["verifier_id"]: 1},
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                ),
             )
             with self.assertRaises(EQ.QuorumStaleError):
                 journal.recover_torn_tail(
@@ -872,10 +908,11 @@ class QuorumTests(unittest.TestCase):
                 "now_epoch": NOW,
             }
             path.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
-            checkpoint = {
-                "counters": {breath["verifier_id"]: 1},
-                "chain_epoch": CHAIN_EPOCH, "now_epoch": NOW,
-            }
+            checkpoint = EQ.make_legacy_checkpoint(
+                MAC_KEY, counters={breath["verifier_id"]: 1},
+                chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                legacy_records=[legacy],
+            )
             journal = EQ.BreathJournal(
                 path, allow_legacy=True, mac_key=MAC_KEY,
                 legacy_checkpoint=checkpoint,
@@ -888,7 +925,62 @@ class QuorumTests(unittest.TestCase):
             lines = path.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(lines), 2)
             self.assertEqual(json.loads(lines[1])["version"], EQ.JOURNAL_VERSION)
-            self.assertEqual(json.loads(lines[1])["prev_mac"], EQ.GENESIS_MAC)
+            expected_anchor = hmac.new(
+                MAC_KEY,
+                EQ.LEGACY_PREFIX_DOMAIN
+                + json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode("utf-8"),
+                hashlib.sha256,
+            ).hexdigest()
+            self.assertEqual(json.loads(lines[1])["prev_mac"], expected_anchor)
+            self.assertNotEqual(json.loads(lines[1])["prev_mac"], EQ.GENESIS_MAC)
+            self.assertFalse(EQ.BreathJournal(
+                path, allow_legacy=True, mac_key=MAC_KEY,
+                legacy_checkpoint=checkpoint,
+            ).stale)
+            default_reopen = EQ.BreathJournal(path, mac_key=MAC_KEY)
+            self.assertTrue(default_reopen.stale)
+            with self.assertRaises(EQ.QuorumStaleError):
+                default_reopen.consume(
+                    [self._breath(member, counter=3)],
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                )
+            # Tampering with the legacy prefix after the first v2 record must
+            # break the anchor and mark the reopened journal stale.
+            tampered = dict(legacy)
+            tampered["breaths"] = [dict(breath, counter=1, expiry=CHAIN_EPOCH + 1)]
+            path.write_text(
+                json.dumps(tampered) + "\n" + lines[1] + "\n", encoding="utf-8"
+            )
+            with self.assertRaises(EQ.QuorumStaleError):
+                EQ.BreathJournal(
+                    path, allow_legacy=True, mac_key=MAC_KEY,
+                    legacy_checkpoint=EQ.make_legacy_checkpoint(
+                        MAC_KEY, counters={breath["verifier_id"]: 1},
+                        chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                        legacy_records=[legacy],
+                    ),
+                ).consume(
+                    [self._breath(member, counter=3)],
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                )
+            # A legacy prefix record with an empty breath list is refused.
+            empty_path = Path(td) / "legacy-empty.jsonl"
+            empty_legacy = {
+                "version": EQ.VERSION, "breaths": [],
+                "chain_epoch": CHAIN_EPOCH, "now_epoch": NOW,
+            }
+            empty_path.write_text(json.dumps(empty_legacy) + "\n", encoding="utf-8")
+            with self.assertRaises(EQ.QuorumStaleError):
+                EQ.BreathJournal(
+                    empty_path, allow_legacy=True, mac_key=MAC_KEY,
+                    legacy_checkpoint=EQ.make_legacy_checkpoint(
+                        MAC_KEY, counters={}, chain_epoch=CHAIN_EPOCH,
+                        now_epoch=NOW, legacy_records=[empty_legacy],
+                    ),
+                ).consume(
+                    [self._breath(member, counter=1)],
+                    chain_epoch=CHAIN_EPOCH, now_epoch=NOW,
+                )
 
     def test_journal_atomic_snapshot_keeps_previous_record_on_fsync_failure(self):
         members = [self._member(1), self._member(2)]

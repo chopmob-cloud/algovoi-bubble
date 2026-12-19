@@ -3,7 +3,9 @@
 ## v1.0.0 final public build validation record (2026-12-19)
 
 Terminal public build. Adds HMAC-SHA256 chained BreathJournal v2 records
-with an explicit legacy migration checkpoint, `KeyRef`/`CustodyPolicy`/
+with a MAC-authenticated legacy migration checkpoint that pins the exact
+legacy prefix digest, a domain-separated journal MAC, an anchored legacy
+prefix and empty-breath refusal, `KeyRef`/`CustodyPolicy`/
 `CustodyStatement`, the allowlisted external custody plugin API v1 with
 distribution/value provenance pinning, an open-time sign/verify probe and a
 public TCK, the local broker protocol v1, and the packaged author kit and
@@ -16,11 +18,11 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
 liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 2026-12-19 against the v1.0.0 release tree. Raw log:
-`evidence/cleanroom-v1.0.0-20261219-r2.txt`.
+`evidence/cleanroom-v1.0.0-20261219-r3.txt`.
 
 | measure | result |
 |---|---|
-| test suite | 1406 passed, 12 skipped, 150 subtests passed (1,418 collected) |
+| test suite | 1409 passed, 12 skipped, 150 subtests passed (1,421 collected) |
 | unittest | rc=0 |
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
@@ -30,21 +32,35 @@ liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 | private-core mutation battery | 81 / 81 killed |
 | PKI mutation battery | 41 / 41 caught |
 | CRL mutation battery | 8 / 8 caught |
-| custody mutation battery | 8 / 8 caught |
+| custody mutation battery | 17 / 17 caught |
 | CRL fetch mutation battery | 7 / 7 caught |
 | root custody mutation battery | 6 / 6 caught |
 | composite authority mutation battery | 14 / 14 caught |
 | KEM binding mutation battery | 18 / 18 killed |
 | merge gate mutation battery | 47 / 47 caught |
 | era custody mutation battery | 7 / 7 caught |
-| era quorum mutation battery | 34 / 34 caught |
+| era quorum mutation battery | 40 / 40 caught |
 | PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
 | fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
-| wheel build / install / import | installed version 1.0.0; 52 py files plus `bubble_author_kit`; size and sha256 recorded in the evidence log |
+| wheel build / install / import | installed version 1.0.0; 52 py files including the 2-module `bubble_author_kit` package; size and sha256 recorded in the evidence log |
 | external-author dry run | example plugin installed outside the repository against the built wheel; TCK 6 passed/0 skipped; allowlisted open succeeded |
 | live software token (softhsm2pqc 0.1.6) | PKCS#11 provider suite 53 passed; live `pkcs11-software` and `pkcs11-enterprise` ladder round trips passed with ML-DSA-65 (3309 B) and Ed25519 (64 B), and missing enterprise profile and bad module paths were refused | `evidence/software-token-v1.0.0-20261219.md` |
 
 Each mutation battery restored its mutated source byte-identically after the run.
+
+Disclosed boundaries and residual limits, unchanged by the validation above:
+the journal `mac_key` is a caller-managed software key outside the custody
+ladder; rollback to an earlier valid prefix, first-use caller-clock trust and
+restoring deleted records require an external checkpoint or protected storage;
+legacy migration requires an external checkpoint plus the journal key and
+refuses empty breath lists; an in-process plugin has host privileges and the
+allowlist is a provenance pin, not a signature or process boundary; descriptor
+`hardware`/`production`/`attestation` labels are publisher claims; the local
+broker protocol has no caller authentication or rate limit and no
+out-of-process server ships; the PKCS#11 live check used a software token
+(softhsm2pqc), not a hardware HSM; AWS KMS is exercised with a fake client;
+Stage 4 live issuance remains owner-approval HOLD. Each is a stated deployment
+limit rather than an unvalidated claim.
 
 
 ## v0.9.1 release validation record (2026-12-19)

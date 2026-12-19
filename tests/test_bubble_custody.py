@@ -113,6 +113,10 @@ class LadderTests(unittest.TestCase):
     def test_unknown_backend_and_option_refused(self):
         with self.assertRaises(HsmError):
             open_backend("no-such-rung")
+        with self.assertRaisesRegex(HsmError, "near-match"):
+            open_backend("aws-kms ")
+        with self.assertRaisesRegex(HsmError, "near-match"):
+            open_backend("aws_kms")
         with self.assertRaises(HsmError):
             bubble_custody._option("no-such-rung")
         with self.assertRaises(HsmError):

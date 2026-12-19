@@ -169,13 +169,34 @@ Malformed complete records, non-monotonic counters, rolled-back epoch
 metadata, a MAC/chain failure, a failed durable append or a failed recovery
 mark the journal stale; every later call refuses. There is no in-memory
 fallback. v1.0.0 journal records are version 2 and carry `prev_mac` plus an
-HMAC-SHA256 `mac` over the canonical record, chained from `GENESIS_MAC`
-(`"0" * 64`). Writes require a caller-supplied `mac_key` of at least 32 bytes;
+HMAC-SHA256 `mac` over a domain-separated canonical record
+(`bubble-journal-record-v2\0` prefix, distinct from the legacy prefix and
+legacy checkpoint labels), chained from `GENESIS_MAC` (`"0" * 64`). Writes require a caller-supplied `mac_key` of at least 32 bytes;
 an empty or short key, a missing MAC, a broken `prev_mac` chain or a MAC
 mismatch is refused. Legacy v1 records are refused by default. Migration requires
-`allow_legacy=True` plus `legacy_checkpoint` containing the legacy `counters`,
-`chain_epoch` and `now_epoch` from an external source; the legacy prefix must
-match that checkpoint exactly. Legacy records are accepted only before any
+`allow_legacy=True`, a `mac_key`, plus a `legacy_checkpoint` built with
+`make_legacy_checkpoint(mac_key, ..., legacy_records=...)` or an equivalent
+external record containing the legacy `counters`, `chain_epoch`, `now_epoch`,
+`prefix_sha256` and its `mac`; the checkpoint MAC is verified with the journal
+key, `prefix_sha256` pins the exact canonical legacy prefix, the legacy
+prefix counters/epochs must match that checkpoint exactly (and an empty or
+missing journal prefix must match a checkpoint that states empty counters and
+no epoch high-water marks), a legacy record
+with an empty `breaths` list is refused, and the first v2 record's `prev_mac`
+is anchored to the domain-separated digest of the legacy prefix rather than
+`GENESIS_MAC`, so rewriting the prefix contents or order (even with the same
+aggregate counters and epochs) is refused before migration and breaks the
+chain after migration. The legacy checkpoint pins only the legacy prefix; it
+does not provide rollback protection for the v2 suffix. Truncating a migrated
+journal to an earlier valid v2 prefix still requires an external checkpoint
+or protected storage, as for any v2 journal. Recovery requires at least one
+authenticated v2 record in the surviving prefix; a legacy-only torn journal
+must be migrated or restored from a checkpoint rather than repaired.
+`make_legacy_checkpoint` must be built from a trusted offline copy or backup
+of the legacy prefix, not from the live journal after an untrusted write: the
+checkpoint MAC authenticates the checkpoint and the included prefix digest,
+so building it from tampered bytes pins the tampered state.
+Legacy records are accepted only before any
 authenticated record, and a v1 record after a v2 record is refused. Recovery
 refuses a journal prefix that has no authenticated v2 record. The MAC authenticates
 records against a writer who does not hold the key, but it is not
@@ -272,7 +293,9 @@ must update this overlay or the gate will fail closed.
   record; an actor holding both the path and the key, or a delete-and-rollback
   to an earlier valid prefix, still requires an external checkpoint or
   protected storage. Legacy v1 records load before an authenticated record and
-  a v1 record after v2 is refused (no silent downgrade).
+  a v1 record after v2 is refused (no silent downgrade); the legacy prefix
+  is checkpointed and anchored into the first v2 record, an empty breath
+  list is refused, and the journal HMAC uses a domain-separation label.
   `recover_torn_tail(expected_counters={...}, expected_chain_epoch=...,
   expected_now_epoch=...)` drops only a non-JSON unterminated trailing fragment
   and refuses a missing journal, a mismatched checkpoint, or a JSON tail unless explicitly accepted with matching
@@ -368,7 +391,7 @@ quorum prevents a compromised `m`-of-`n` set.
   quorum/next-era/unique constraints, signal coverage, exact key roles,
   pre-verification rejection and I9 preservation.
 - `tools/era_custody_mutation_check.py`: 7/7 mutants caught.
-- `tools/era_quorum_mutation_check.py`: 34/34 mutants caught (v1.0.0).
+- `tools/era_quorum_mutation_check.py`: 40/40 mutants caught (v1.0.0).
 
 The biological-envelope framing is design motivation, not a security
 proof. The mechanism is the deterministic state machine above; a hostile
