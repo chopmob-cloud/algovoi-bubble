@@ -10,15 +10,17 @@ Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
 ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
 carried per era rather than per key. A seal can be made to expire, and its
 stored era key can be shredded so the era store refuses it. A retained root
-seed can still rederive that key; see `docs/ERA-VS-KEYS.md`. The 2026-12-18 v0.8.5 release ships the
+seed can still rederive that key; see `docs/ERA-VS-KEYS.md`. The 2026-12-18 v0.9.0 release ships the
 operational core, the PKI layer, HSM custody adapters (ECDSA P-256, Ed25519 and
 ML-DSA-65 PKCS#11), the optional authority-key custody ladder (software,
 PKCS#11, AWS KMS and enterprise PKCS#11 HSM), RFC 7748 X448 key agreement with a hybrid ML-KEM-768
 combiner (`x448_agility.py`), the Shamir k-of-n threshold split over GF(256)
-(`shamir_split.py`) and the `bubble-verify` ERA front door (`era_verify.py`),
-hardened by independent security review, together with the in-repo clean-room gate. Stage 4 live issuance remains owner-approval HOLD.
+(`shamir_split.py`), the `bubble-verify` ERA front door (`era_verify.py`), and two additive ERA
+overlays: threshold root custody (`era_custody.py`) and the Perishable Habitat Quorum
+(`era_quorum.py`), hardened by independent security review, together with the in-repo
+clean-room gate. Stage 4 live issuance remains owner-approval HOLD.
 
-This repository publishes the Bubble reference implementation with its proof: 45
+This repository publishes the Bubble reference implementation with its proof: 47
 Python modules, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
 clean-room evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 The operational core (sealing, custody, ledger and key anchoring, epoch storage,
@@ -47,23 +49,27 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.8.5/algovoi_bubble-0.8.5-py3-none-any.whl
+pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v0.9.0/algovoi_bubble-0.9.0-py3-none-any.whl
 bubble-demo
 bubble-verify
 ```
 
-The v0.8.5 wheel (2026-12-18) carries the operational core, the Bubble PKI layer,
-and the custody ladder: `BubbleCA`/`BubCert` issuance and chain verification,
-hybrid-signed CRLs and CRL fetch, root-key custody, composite authority, KEM binding,
-PKCS#11-backed key custody (ECDSA P-256 and ML-DSA-65; optional extra `.[hsm]`
-with `python-pkcs11>=0.10.1`), and the optional authority-key custody ladder
-(`bubble_custody.py`, console script `bubble-custody`) offering software,
-PKCS#11, AWS KMS (`bubble_hsm_kms`, extra `.[kms]`) and enterprise PKCS#11 HSM
-rungs. HSM is the ultimate option, not a requirement, and no rung falls back
-automatically. It also ships `x448_agility.py` (RFC 7748 X448 key agreement and
-hybrid ML-KEM-768 combiner), `shamir_split.py` (Shamir threshold split with
-optional shard commitments), and `era_verify.py` with the `bubble-verify`
-console script. From a clone of this repository, `pip install .` builds the fixed tree.
+The v0.9.0 wheel (2026-12-18) carries the operational core, the Bubble PKI layer,
+the custody ladder, and the additive ERA overlays: `BubbleCA`/`BubCert` issuance
+and chain verification, hybrid-signed CRLs and CRL fetch, root-key custody,
+composite authority, KEM binding, PKCS#11-backed key custody (ECDSA P-256 and
+ML-DSA-65; optional extra `.[hsm]` with `python-pkcs11>=0.10.1`), and the optional
+authority-key custody ladder (`bubble_custody.py`, console script `bubble-custody`)
+offering software, PKCS#11, AWS KMS (`bubble_hsm_kms`, extra `.[kms]`) and
+enterprise PKCS#11 HSM rungs. HSM is the ultimate option, not a requirement, and
+no rung falls back automatically. It also ships `x448_agility.py` (RFC 7748 X448
+key agreement and hybrid ML-KEM-768 combiner), `shamir_split.py` (Shamir threshold
+split with optional shard commitments), `era_verify.py` with the `bubble-verify`
+console script, `era_custody.py` (threshold root custody with a version/k/n/seed-bound
+root commitment) and `era_quorum.py` (Perishable Habitat Quorum with hybrid
+ML-DSA-65 + Ed25519 breaths and a fail-closed journal). The overlays do not modify
+the ERA core and do not lift the HOLD; read `docs/ERA-THRESHOLD-CUSTODY.md` for the
+controls and limits. From a clone of this repository, `pip install .` builds the fixed tree.
 
 The ladder covers authority and issuance keys only; era keys and the HKDF ratchet stay
 outside every rung. Software rungs are sandbox/CI only; AWS KMS is API-only and
@@ -91,7 +97,7 @@ Use `--window N` if the store's retention window is not 1. Add `--json` for a
 machine-readable report. The default run is a public demonstration with fixed
 demo constants; it does not lift the Stage 4 HOLD.
 
-The wheel contains only the 45 Python modules and their dist-info; `vectors/` and
+The wheel contains only the 47 Python modules and their dist-info; `vectors/` and
 `kat/` are not shipped in it. The conformance and KAT gates must therefore be run
 from a repository clone:
 
@@ -120,18 +126,19 @@ The 92-second explainer is at
 
 Measured in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, pytest 9.2.0, `python-pkcs11` 0.10.1, liboqs 0.17.0 built
-into the gate image with `liboqs-python` 0.17.0) on 2026-12-18 against the v0.8.5
+into the gate image with `liboqs-python` 0.17.0) on 2026-12-18 against the v0.9.0
 release tree; the raw log is
-[`evidence/cleanroom-v0.8.5-20261218.txt`](evidence/cleanroom-v0.8.5-20261218.txt).
-The release run reports **1328 passed, 12 skipped, 150 subtests passed** (unittest:
-`Ran 1212 tests`, `OK (skipped=4)`), conformance 86/86, demo 174/174 on both entry
+[`evidence/cleanroom-v0.9.0-20261218.txt`](evidence/cleanroom-v0.9.0-20261218.txt).
+The release run reports **1370 passed, 12 skipped, 150 subtests passed** (unittest:
+`Ran 1254 tests`, `OK (skipped=4)`), conformance 86/86, demo 174/174 on both entry
 points, KAT 7 families with 0 failed (ML-KEM-768 VAL 10/55 matched with 45
 unreachable), `mutation_harness.py` 63 mutants: 63 killed + 0 unproven (score
 100.0%), PKI mutation 41/41, CRL 8/8, custody 7/7, CRL fetch 7/7, root
 custody 6/6, composite authority 14/14, KEM binding 18/18, merge gate 47/47,
-private-core mutation 81/81, PKI red-team 46/46, and fault injection 200 refusal
-exceptions + 50 implicit rejections with 0 allowed and 0 unexpected. The wheel
-build, install and import checks pass inside the same container. HSM live custody
+private-core mutation 81/81, era custody 7/7, era quorum 22/22, PKI red-team 46/46,
+and fault injection 200 refusal exceptions + 50 implicit rejections with 0 allowed
+and 0 unexpected. The wheel build, install and import checks pass inside the same
+container. HSM live custody
 was proven in a separate SoftHSM2 container on 2026-12-17 (see
 [`evidence/cleanroom-v0.6.0-20261217.txt`](evidence/cleanroom-v0.6.0-20261217.txt)).
 
@@ -160,16 +167,16 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1328 passed, 12 skipped** (1,340 collected, plus **150 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.8.5-20261218.txt`) |
+| test suite | **1370 passed, 12 skipped** (1,382 collected, plus **150 subtests passed**; Linux clean-room figure from `evidence/cleanroom-v0.9.0-20261218.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
 | NIST CAVP KAT | **7 families**, documented unreachable cases (attempted ML-KEM-768 VAL decapsulation mismatches count as failures, never as unreachable; 10/55 matched with liboqs and 0/55 without, where the backend is absent; the clean-room gate image builds liboqs 0.17.0 in, so its run matches 10/55 with 45 unreachable and 0 failed; run from a repository clone because `kat/cavp` is not in the wheel) |
-| mutation | **63 single-point mutants: 63 killed** in the pinned clean room (the gate image builds liboqs 0.17.0 from source with `liboqs-python==0.17.0`, so FALCON01's covering test runs; MW02, HSM01, HSM02, X44801–X44807, SHAMIR01–SHAMIR06 and ERA01–ERA05 are killed; [`evidence/cleanroom-v0.8.5-20261218.txt`](evidence/cleanroom-v0.8.5-20261218.txt)). GitHub CI runs without liboqs and reports 62 killed + 1 unproven (FALCON01), never counted as a pass. The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **41 / 41** (`tools/pki_mutation_check.py`), CRL **8 / 8** (`tools/crl_mutation_check.py`), custody **7 / 7** (`tools/custody_mutation_check.py`), CRL fetch **7 / 7** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), composite authority **14 / 14** (`tools/authority_mutation_check.py`) and KEM binding **18 / 18** (`conformance/kem_mutation_check.py`); all of these run in CI |
+| mutation | **63 single-point mutants: 63 killed** in the pinned clean room (the gate image builds liboqs 0.17.0 from source with `liboqs-python==0.17.0`, so FALCON01's covering test runs; MW02, HSM01, HSM02, X44801–X44807, SHAMIR01–SHAMIR06 and ERA01–ERA05 are killed; [`evidence/cleanroom-v0.9.0-20261218.txt`](evidence/cleanroom-v0.9.0-20261218.txt)). GitHub CI runs without liboqs and reports 62 killed + 1 unproven (FALCON01), never counted as a pass. The merge-gate battery adds **47 / 47 killed** (`tools/merge_gate_mutation_check.py`), the PKI layer **41 / 41** (`tools/pki_mutation_check.py`), CRL **8 / 8** (`tools/crl_mutation_check.py`), custody **7 / 7** (`tools/custody_mutation_check.py`), CRL fetch **7 / 7** (`tools/crl_fetch_mutation_check.py`), root custody **6 / 6** (`tools/root_custody_mutation_check.py`), composite authority **14 / 14** (`tools/authority_mutation_check.py`), KEM binding **18 / 18** (`conformance/kem_mutation_check.py`), ERA custody **7 / 7** (`tools/era_custody_mutation_check.py`) and ERA quorum **22 / 22** (`tools/era_quorum_mutation_check.py`); all of these run in CI |
 | PKI red-team battery | **46 / 46 sound** (`tools/pki_redteam_battery.py`: 39 refusal attacks, 1 implicit-rejection detection, 6 honest controls; every denial row must also match its expected refusal reason); fault injection: honest controls pass, then **200 refusal exceptions + 50 ML-KEM implicit-rejection disagreements**, 0 allowed, 0 unexpected (`tools/pki_sidechannel_fault_check.py`) |
 | era-vs-keys benchmark | **PASS**, 7/7 controls fired |
 | secret scan | **0** findings in a working-tree scan and on the HEAD commit diff (`gitleaks` 8.24.3 with the shipped `.gitleaks.toml`); planted control fires **1**. Full history reports **5** reviewed non-secrets (four demo era keys in an older copy of the clean-room evidence log, redacted at HEAD, and one test-string false positive). The 16 GitHub secret-scanning alerts were the vendored upstream gitleaks sample-key allowlist literals, rewritten as equivalent regexes and resolved as false positives; details in [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) |
-| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.8.5-20261218.txt`; installed version 0.8.5, `bubble-demo` 174/174 and wheel build/install/import passed; the wheel carries all 45 modules and dist-info, so the conformance and KAT gates require a repository clone) |
+| wheel built and run installed | yes, inside the container (`evidence/cleanroom-v0.9.0-20261218.txt`; installed version 0.9.0, `bubble-demo` 174/174 and wheel build/install/import passed; the wheel carries all 47 modules and dist-info, so the conformance and KAT gates require a repository clone) |
 
 The workflow at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the
 suite, demo, conformance, KAT and mutation checks from a repository checkout on
@@ -217,8 +224,12 @@ The composition rules and object lifecycle are published as Internet-Draft
   custody adapters (ECDSA P-256, Ed25519 and ML-DSA-65 via PKCS#11, plus AWS KMS
   for authority keys); software remains the default and HSM is the ultimate
   option, not a requirement. X448 key agreement and the Shamir threshold split
-  ship in `x448_agility.py` and `shamir_split.py`; Stage 4 live issuance remains
-  owner-approval HOLD. Each document says which part it describes.
+  ship in `x448_agility.py` and `shamir_split.py`. `era_custody.py` and
+  `era_quorum.py` are additive software overlays: they are not hardware
+  non-exportability, tamper resistance, or AI-proof prevention, and their honest
+  limits are in [`docs/ERA-THRESHOLD-CUSTODY.md`](docs/ERA-THRESHOLD-CUSTODY.md);
+  Stage 4 live issuance remains owner-approval HOLD. Each document says which part
+  it describes.
 - **Not a promise of freshness or custody.** Residual risks are stated, not hidden, in
   [`docs/claims.md`](docs/claims.md).
 
@@ -238,6 +249,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | [`docs/CHAIN-COVERAGE.md`](docs/CHAIN-COVERAGE.md) | 116 habitats, and how each one is bound |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | measured costs, read from the committed JSON |
 | [`docs/ERA-VS-KEYS.md`](docs/ERA-VS-KEYS.md) | why era keys beat stored keys: the argument and the validated numbers |
+| [`docs/ERA-THRESHOLD-CUSTODY.md`](docs/ERA-THRESHOLD-CUSTODY.md) | threshold root custody and the Perishable Habitat Quorum: controls, honest limits and the AI/post-quantum posture |
 | [`docs/SECURITY-VALIDATION.md`](docs/SECURITY-VALIDATION.md) | the validation record: clean-room gate, mutation batteries, red-team battery |
 | [`docs/primitive-surface-and-interoperability.md`](docs/primitive-surface-and-interoperability.md) | primitive surface and binding families |
 | [`docs/BUBBLE-SCITT-INTEROP.md`](docs/BUBBLE-SCITT-INTEROP.md) | SCITT interop: the statement and receipt binding, the live SCRAPI adapter, and what remains unproven |
@@ -246,8 +258,8 @@ The composition rules and object lifecycle are published as Internet-Draft
 
 | path | contents |
 |---|---|
-| `src/` | 45 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapters (ECDSA P-256, Ed25519 and ML-DSA-65), the optional authority-key custody ladder and AWS KMS adapter (`bubble_custody.py`, `bubble_hsm_kms.py`), X448 key agreement, the Shamir threshold split, the ERA front door (`era_verify.py`) and the demo |
-| `tests/` | 66 test modules plus the 25-test root `test_sats.py`; 1,328 passed and 12 skipped in the v0.8.5 clean room (`evidence/cleanroom-v0.8.5-20261218.txt`) |
+| `src/` | 47 modules: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapters (ECDSA P-256, Ed25519 and ML-DSA-65), the optional authority-key custody ladder and AWS KMS adapter (`bubble_custody.py`, `bubble_hsm_kms.py`), X448 key agreement, the Shamir threshold split, the ERA front door (`era_verify.py`), the additive ERA overlays (`era_custody.py`, `era_quorum.py`) and the demo |
+| `tests/` | 68 test modules plus the 25-test root `test_sats.py`; 1,370 passed and 12 skipped in the v0.9.0 clean room (`evidence/cleanroom-v0.9.0-20261218.txt`) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

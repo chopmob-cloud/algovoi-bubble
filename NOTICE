@@ -19,7 +19,7 @@ specific language governing permissions and limitations under the License.
 --------------------------------------------------------------------------------
 Scope of this edition
 
-This repository publishes the Bubble reference implementation: src/ (45
+This repository publishes the Bubble reference implementation: src/ (47
 modules — key derivation, era management, algorithm migration, intent shredding,
 sign binding, SCITT adapter, chain context, the PKI layer, CRL and CRL fetch,
 root custody, composite authority, KEM binding, the HSM custody adapters
@@ -27,7 +27,8 @@ root custody, composite authority, KEM binding, the HSM custody adapters
 custody ladder and AWS KMS adapter (`bubble_custody.py`, `bubble_hsm_kms.py`),
 X448 key agreement
 (`x448_agility.py`), the Shamir threshold split (`shamir_split.py`), the ERA front door
-(`era_verify.py`, console script `bubble-verify`), and the
+(`era_verify.py`, console script `bubble-verify`), the additive ERA overlays
+(`era_custody.py`, `era_quorum.py`), and the
 operational core:
 sealing, custody, ledger/key anchoring, epoch storage, lifecycle, signing, pack
 verification, canonicalisation, domain separation, limits and gate logging),
@@ -35,9 +36,10 @@ tests/, golden conformance vectors (vectors/), NIST CAVP KAT fixtures
 (kat/cavp/), the mutation harness and batteries (tools/), documentation (docs/),
 evidence logs (evidence/), and media (media/).
 
-X448 key agreement and the Shamir threshold split ship in this edition. Stage 4
-(live wiring) remains owner-approval HOLD. No live wiring and no destructive
-capability are granted by this edition.
+X448 key agreement, the Shamir threshold split and the additive ERA threshold custody
+and Perishable Habitat Quorum overlays ship in this edition. Stage 4 (live wiring)
+remains owner-approval HOLD. No live wiring and no destructive capability are granted
+by this edition.
 
 The figures quoted in README.md and docs/ are measurements taken on this
 published implementation. Every figure is attributable to a raw log committed

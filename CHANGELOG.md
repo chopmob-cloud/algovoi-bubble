@@ -19,13 +19,20 @@ All notable changes to this project are recorded here. The format follows
   verifier counts for an era only while it holds a valid hybrid
   ML-DSA-65 + Ed25519 breath bound to suite, era, habitat, chain epoch,
   expiry, action purpose, custody domain, key lineage and a monotonic
-  counter. Breath consumption uses a locked, append-only fsync'd journal
-  (directory fsync on POSIX) that re-reads counters under the lock and
+  counter. Breath consumption uses a locked fsync'd journal (append-only by
+  convention; rollback protection requires an external checkpoint;
+  directory fsync on POSIX) that re-reads counters under the lock and
   fails closed on write errors, torn reads or counter replay. Membership
-  drifts only by a live quorum and only at the next era.
-  `evaluate_with_quorum` calls the existing I9 `shred_intent.evaluate`
-  unchanged, re-binds the actual I9-accepted winner, and adds the
-  live-quorum precondition. Refusals do not consume journal counters.
+  drifts only by a live quorum and only at the next era. `apply_drift`
+  consumes the journal before returning the new registry; the caller
+  must durably persist the registry, and a crash between the two fails
+  closed with burned counters. `evaluate_with_quorum` calls the existing
+  I9 `shred_intent.evaluate` unchanged, re-binds the actual I9-accepted
+  winner, and adds the live-quorum precondition. Validation refusals do
+  not consume journal counters; a failed journal write or fsync can leave
+  a record while the gate refuses, burning counters without bypassing a
+  check. The journal is append-only by convention and has no MAC or hash
+  chain; rollback protection requires an external checkpoint.
 - `tests/test_era_custody.py`, `tests/test_era_quorum.py`,
   `tools/era_custody_mutation_check.py` (7/7 caught) and
   `tools/era_quorum_mutation_check.py` (22/22 caught).

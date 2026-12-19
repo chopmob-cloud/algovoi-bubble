@@ -52,17 +52,40 @@ list, not a pass.
 | X2 | The hybrid combiner binds the X448 secret, the ML-KEM-768 secret, the transcript and the suite label under HKDF-SHA256 with length-prefixed inputs | PASS | `tests/test_x448_agility.py` (`HybridCombinerTests`, frozen vector `5d619df1...`) |
 | S1 | Any threshold shards reconstruct; fewer than threshold, duplicate x, x=0 and inconsistent shards are refused; commitments refuse tampered or shifted shards | PASS | `tests/test_shamir_split.py`; mutations SHAMIR01-SHAMIR06 |
 
+## ERA threshold custody and Perishable Habitat Quorum (v0.9.0)
+
+| # | Claim | Verdict | Evidence |
+|---|---|---|---|
+| T1 | Threshold root splits reconstruct from any k distinct shares; the root commitment binds version, k, n and seed; below-threshold, duplicate-x, tampered-shard, malformed-metadata and cross-split inputs are refused | PASS | `tests/test_era_custody.py`; mutations EC1-EC7 |
+| T2 | `RootCustody` seals and opens through the existing ERA path, wipes its internal buffer on normal and exception exit as a best-effort measure, and refuses use after exit, re-entry, nesting or a failed enter | PASS | `tests/test_era_custody.py`; best-effort wipe boundary stated in `docs/ERA-THRESHOLD-CUSTODY.md` |
+| Q1 | Quorum breaths are hybrid ML-DSA-65 + Ed25519, strict 13-field objects, bound to suite, era, habitat, chain epoch, expiry, purpose, custody domain, lineage and counter; ML-DSA absence fails closed | PASS | `tests/test_era_quorum.py`; mutations EQ1-EQ5, EQ12, EQ14, EQ15, EQ17, EQ19-EQ22 |
+| Q2 | The fsync'd journal reloads counters under an OS lock, fails closed on torn reads or write errors, and refuses counter replay against a non-rollback adversary; rollback by a writer is a disclosed residual requiring an external checkpoint | PASS | `tests/test_era_quorum.py`; mutations EQ6, EQ7, EQ16, EQ18 |
+| Q3 | Membership drift requires a live quorum, is effective only at the next era, binds the current era and the new entry, and enforces unique IDs, domains, lineages and key material plus the removal floor | PASS | `tests/test_era_quorum.py`; mutations EQ8-EQ10, EQ13, EQ19, EQ20 |
+| Q4 | `evaluate_with_quorum` preserves I9, re-binds the actual accepted winner, requires live breaths covering every signal identity and never consumes counters on a validation refusal | PASS | `tests/test_era_quorum.py`; mutations EQ10, EQ11, EQ21; `src/shred_intent.py` unchanged |
+
+### Journal and I9 limits
+
+The journal is append-only by convention and has no MAC or hash chain; an actor
+with write or delete access to its path can roll counters back, so a deployment
+needs an external checkpoint or protected storage. `apply_drift` consumes the
+journal before returning the new registry, and the caller must durably persist
+that registry; a crash between the two fails closed with burned counters. The
+I9 winner-selection key is mirrored from `shred_intent.py` and pinned by a
+tie-break test, so a future change to that selection must update the overlay.
+
 ## Mutation coverage
 
 63 single-point mutants across 19 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
 liboqs-python 0.17.0, so the Falcon mutant is exercised: all 63 are killed
-(`evidence/cleanroom-v0.8.3-20261218.txt`). GitHub CI runs without liboqs
+(`evidence/cleanroom-v0.9.0-20261218.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
 MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational
 core adds 81 mutants in `tools/private_core_mutation_check.py`, 81/81 killed in
-the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`).
+the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`). The
+v0.9.0 overlay adds 7 era-custody mutants and 22 era-quorum mutants, all killed
+in the v0.9.0 clean room (`evidence/cleanroom-v0.9.0-20261218.txt`).
 
 `mutation_harness.py` reports three mutually exclusive verdicts: KILLED,
 SURVIVED, UNPROVEN. The harness mutates in place and restores byte-identically.

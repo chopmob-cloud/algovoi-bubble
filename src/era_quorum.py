@@ -5,9 +5,10 @@ The quorum is not a static list of standing verifier identities. A
 registered verifier counts for an era only while it holds a live,
 hybrid-signed breath bound to the suite, era, habitat digest, chain epoch,
 expiry and a monotonic counter. Breath consumption is recorded in an
-append-only, fsync'd journal; a write error, torn read or counter
-ambiguity makes the journal stale and every later gate refuses (fail
-closed, no in-memory fallback).
+fsync'd journal (append-only by convention; rollback protection requires
+an external checkpoint); a write error, torn read or counter ambiguity
+makes the journal stale and every later gate refuses (fail closed, no
+in-memory fallback).
 
 Honest limits:
 - The quorum is a software policy layer. Self-reported domains and
@@ -350,10 +351,12 @@ def verify_breath(
 
 
 class BreathJournal:
-    """Append-only fsync'd journal of consumed breaths.
+    """Append-only-by-convention fsync'd journal of consumed breaths.
 
-    A missing file is an empty fresh journal. Any malformed line, torn
-    read or failed fsync marks it stale; all later calls fail closed.
+    The journal has no MAC or hash chain; rollback protection requires an
+    external checkpoint or protected storage. A missing file is an empty
+    fresh journal. Any malformed line, torn read or failed fsync marks it
+    stale; all later calls fail closed.
     """
 
     def __init__(self, path: Path | str) -> None:
@@ -556,6 +559,11 @@ def apply_drift(
     Only ``add`` and ``remove`` are supported. A birth must use a fresh
     verifier_id, domain and lineage and is never effective in the current
     era; a removal may not leave fewer members than the threshold.
+
+    The breath journal is consumed before return. The caller must persist
+    the returned registry durably before relying on the new membership; a
+    crash between journal consumption and registry persistence leaves the
+    old registry with burned counters, which fails closed.
     """
     validate_registry(registry)
     if op not in ("add", "remove"):

@@ -1,5 +1,49 @@
 # Security validation
 
+## v0.9.0 release validation record (2026-12-18)
+
+Additive ERA overlay release: `era_custody.py` adds threshold root custody over
+the unchanged `shamir_split.py`, and `era_quorum.py` adds the Perishable Habitat
+Quorum. The core modules (`era_kdf`, `bubble_life`, `EpochStore`,
+`destroy_order`, `shred_intent`) and the seal format are unchanged; no new
+cryptographic primitive is added. Stage 4 live issuance remains owner-approval
+HOLD. The docs state the honest limits, including that software threshold
+custody is not hardware non-exportability, that the journal has no MAC or hash
+chain and is not rollback-resistant, and that the quorum is a software policy
+rather than AI-proof prevention.
+
+Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
+`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
+liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on 2026-12-18
+against the v0.9.0 release tree, two runs with `GATE_EXIT=0`. Raw log:
+`evidence/cleanroom-v0.9.0-20261218.txt`.
+
+| measure | result |
+|---|---|
+| test suite | 1370 passed, 12 skipped, 150 subtests passed |
+| unittest | Ran 1254 tests, OK (skipped=4) |
+| demo (module and documented path) | 174 / 174 checks passed |
+| bubble-verify front door (installed wheel) | rc=0, `ok: true` |
+| conformance vectors | 86 / 86 matched, overall PASS |
+| NIST CAVP KAT | 7 families passed with documented unreachable cases; ML-KEM-768 VAL 10/55 matched, 45 unreachable, 0 failed |
+| `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
+| private-core mutation battery | 81 / 81 killed, 0 survived, 0 unproven |
+| PKI mutation battery | 41 / 41 caught |
+| CRL mutation battery | 8 / 8 caught |
+| custody mutation battery | 7 / 7 caught |
+| CRL fetch mutation battery | 7 / 7 caught |
+| root custody mutation battery | 6 / 6 caught |
+| composite authority mutation battery | 14 / 14 caught |
+| KEM binding mutation battery | 18 / 18 killed |
+| merge gate mutation battery | 47 / 47 caught |
+| era custody mutation battery | 7 / 7 caught |
+| era quorum mutation battery | 22 / 22 caught |
+| PKI red-team battery | checks=46 sound=46 bypass=0 error=0 fail=0 |
+| fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
+| wheel build / install / import | RC_wheel=0, RC_wheel_install=0, RC_wheel_import=0; installed version 0.9.0; 47 py files; size and sha256 recorded in the evidence log |
+
+Each mutation battery restored its mutated source byte-identically after the run.
+
 ## v0.8.5 release validation record (2026-12-18)
 
 Patch release for the KMS orphan cleanup: when `AwsKmsHsm.generate_key` creates a

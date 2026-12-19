@@ -21,7 +21,8 @@ sales conversation, a README or a handover.
 > mapped in the Shipped edition table further down. Stage 4 live wiring and HSM
 > custody remain HOLD/unshipped; X448 key agreement and the Shamir threshold split
 > ship as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the ERA front door
-> `era_verify.py` and `bubble-verify` ship as of v0.8.2.
+> `era_verify.py` and `bubble-verify` ship as of v0.8.2; the ERA threshold custody
+> and Perishable Habitat Quorum overlays ship as of v0.9.0.
 
 | # | Claim | Test that proves it | What it does not cover |
 |---|---|---|---|
@@ -87,6 +88,8 @@ stops doing what it says. These are the claims a reader of *this* repository can
 | `x448_agility.py` | `test_x448_agility.py` | X448 matches the RFC 7748 vectors, malformed and small-order peers are refused, and the hybrid combiner binds both secrets, transcript and suite under HKDF-SHA256 |
 | `shamir_split.py` | `test_shamir_split.py` | any threshold shards reconstruct; too-few, duplicate-x, x=0 and inconsistent shards are refused; commitments refuse tampered shards |
 | `era_verify.py` | `test_era_verify.py` | a seal opens under its era key and is refused with `era has been destroyed` after the era is shredded; malformed records are refused with `EraVerifyError` |
+| `era_custody.py` | `test_era_custody.py` | threshold root custody over `shamir_split`; the root commitment binds version, k, n and seed; malformed metadata, shards and cross-split material are refused; context wiping is best-effort only |
+| `era_quorum.py` | `test_era_quorum.py` | hybrid ML-DSA-65 + Ed25519 breaths bound to suite, era, habitat, chain epoch, expiry, purpose and counter; locked journal fails closed and refuses non-rollback counter replay; drift is next-era only; I9 selection and signal coverage are preserved; rollback is a disclosed residual requiring an external checkpoint |
 | `sats_seal.py` | `test_seal.py`, `test_repro.py`, `test_limits_wiring.py` | seal, verify, stage and reproduction writes are atomic, size-budgeted and refuse malformed manifests or belongings |
 
 `test_adversarial.py`, `test_compromise.py` and `test_bench_era_vs_key.py` are cross-cutting:
@@ -116,6 +119,10 @@ that validates the committed evidence.
 - **R7 — the envelope is not rotated.** Rotating the signing key does not change the passphrase or
   the shard set. A copied shard set stays attackable at the same offline cost after a key rotation;
   only re-sealing the envelope (new passphrase, new split) closes that window.
+- **R8 — software threshold custody and quorum.** `era_custody` wipes are best-effort, and a
+  reconstruction host or k colluding share holders can read the root. `era_quorum` trusts
+  caller-supplied epochs, enforces single-use only per journal path, and its journal is not
+  rollback-resistant without an external checkpoint; see `docs/ERA-THRESHOLD-CUSTODY.md`.
 
 ## Language that must not be used
 

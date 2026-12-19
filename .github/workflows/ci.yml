@@ -51,6 +51,8 @@ jobs:
           python tools/crl_fetch_mutation_check.py
           python tools/root_custody_mutation_check.py
           python tools/authority_mutation_check.py
+          python tools/era_custody_mutation_check.py
+          python tools/era_quorum_mutation_check.py
           python conformance/kem_mutation_check.py
       # The foreign-owned staging_root test (MG20) needs root to chown; the
       # GitHub runner is non-root, so this battery runs under sudo like the VM2 gate.

@@ -108,16 +108,21 @@ verification fail closed.
 - a valid hybrid signature for every breath;
 - distinct verifier IDs and distinct custody domains;
 - at least `threshold` live breaths (`threshold >= 2`);
-- a fresh append-only breath journal (`BreathJournal`) and strictly
+- a fresh `BreathJournal` (append-only by convention) and strictly
   increasing per-verifier counters.
 
-The journal is one JSON record per certification, written with flush and
-fsync; on POSIX the containing directory is fsync'd too. Access takes
-an OS file lock on a sibling `.lock` file and re-reads the counters
-under that lock before appending, so two independent `BreathJournal`
-instances cannot both accept the same counter. A write error, fsync
-error, malformed line, torn read or non-monotonic counter marks it
-stale; every later call refuses. There is no in-memory fallback.
+The journal is append-only by convention: one JSON record per
+certification, written with flush and fsync; on POSIX the containing
+directory is fsync'd too. Access takes an OS file lock on a sibling
+`.lock` file and re-reads the counters under that lock before appending,
+so two independent `BreathJournal` instances cannot both accept the same
+counter. A write error, fsync error, malformed line, torn read or
+non-monotonic counter marks it stale; every later call refuses. There is
+no in-memory fallback. The journal has no MAC or hash chain and is not
+rollback-resistant: an actor with write or delete access to the journal
+path can restore an earlier snapshot and replay a breath. Counter replay
+refusal holds against non-rollback adversaries; rollback protection
+requires an external checkpoint or protected storage.
 
 `apply_drift` supports `add` and `remove` membership changes only,
 requires `effective_era == current_era + 1`, and requires the breaths'
@@ -130,6 +135,13 @@ current era.
 - an added verifier must have a fresh ID, custody domain, lineage and
   hybrid key material;
 - a removal may not leave fewer members than the threshold.
+
+`apply_drift` consumes the breath journal before returning the new
+registry. The caller must persist the returned registry durably before
+relying on the new membership; a crash after journal consumption but
+before registry persistence leaves the old registry with burned
+counters, which fails closed. The journal record and the returned
+registry are not written in one cross-file transaction.
 
 `evaluate_with_quorum` calls the existing `shred_intent.evaluate`
 unchanged. If I9 refuses, or any quorum check refuses, no breath is
@@ -147,7 +159,9 @@ intent, a valid signer signature, at least two distinct registered
 verifier keys naming the same failed ledger, grace elapsed on a monotonic
 clock, no valid owner cancellation, and the era not already destroyed.
 The `shred_intent` module is not modified; its selection order is mirrored
-and pinned by a tie-break test.
+and pinned by a tie-break test. The mirror is a maintenance coupling:
+any future change to `shred_intent.evaluate` selection must update this
+overlay or the two can diverge.
 
 ### Honest limits
 
@@ -164,15 +178,17 @@ and pinned by a tie-break test.
   library cannot detect a lying or skewed clock and does not verify chain
   height itself. The caller must supply the authentic chain epoch, and
   the lifetime bound limits but does not eliminate a stale-clock caller.
-- Single-use is enforced per journal path. A deployment that uses
-  separate journal files for the same action domain allows a breath to
-  be accepted once per journal; persist one journal per policy domain and
-  protect it from rollback. The journal has no MAC or hash chain, so an
-  actor with write or delete access can roll counters back; an external
-  checkpoint or protected storage is required for that threat.
-- A failed fsync can leave a record in the file while the gate refuses;
+- Single-use is enforced per journal path against a non-rollback
+  adversary. A deployment that uses separate journal files for the same
+  action domain allows a breath to be accepted once per journal; persist
+  one journal per policy domain. The journal has no MAC or hash chain,
+  so an actor with write or delete access can roll counters back; an
+  external checkpoint or protected storage is required for that threat.
+- A refusal during validation consumes no counter. A failed journal
+  write or fsync can leave a record in the file while the gate refuses;
   this burns counters (fail-closed availability cost) and never bypasses
-  a check.
+  a check. "Refusal writes nothing" describes validation refusals, not
+  a failed durable append.
 - Ed25519 is not post-quantum. The hybrid bundle is a hybrid posture, not
   a proof that the scheme survives every future break. ML-DSA-65 absence
   fails closed.
@@ -193,7 +209,8 @@ The design answers the threat model in two limited senses:
   Grover bound; this is a bound, not a proof of deployment security.
 - **AI-speed exploitation:** the primary controls are the biological
   lifecycle (perishable authority, habitat binding, short expiry,
-  quorum-gated drift, refusal writes nothing, visible tombstones) rather
+  quorum-gated drift, no counter consumption when a refusal completes
+  all checks, visible tombstones) rather
   than a claim that AI cannot attack cryptography. Rapid automated
   credential reuse is met by monotonic counters, chain-epoch binding and
   a fail-closed journal; operator impersonation is met by registered

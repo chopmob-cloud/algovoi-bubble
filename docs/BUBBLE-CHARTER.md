@@ -1,6 +1,6 @@
 # Bubble Framework Charter
 
-Version 0.3 (v0.8.5 edition). Status: DRAFT for owner sign-off. This document
+Version 0.3 (v0.9.0 edition). Status: DRAFT for owner sign-off. This document
 grants no capability and authorises no live change. Live wiring remains behind
 the server-enforced operator approval gate, unchanged.
 
@@ -8,10 +8,11 @@ This edition of the charter covers the reference implementation shipped in
 this repository, including the operational core (sealing, custody, ledger/key
 anchoring, epoch storage, lifecycle, signing, pack verification,
 canonicalisation, domain separation, limits and gate logging), X448 key
-agreement (`x448_agility.py`), the Shamir threshold split (`shamir_split.py`)
-and the optional authority-key custody ladder (`bubble_custody.py`,
-`bubble_hsm_kms.py`). Production HSM deployment and Stage 4 live wiring remain
-on HOLD.
+agreement (`x448_agility.py`), the Shamir threshold split (`shamir_split.py`),
+the optional authority-key custody ladder (`bubble_custody.py`,
+`bubble_hsm_kms.py`), and the additive ERA threshold custody and Perishable
+Habitat Quorum overlays (`era_custody.py`, `era_quorum.py`). Production HSM
+deployment and Stage 4 live wiring remain on HOLD.
 
 ## 0. The sentence an owner would sign
 
@@ -45,9 +46,9 @@ This edition ships key derivation, era management, algorithm migration, intent
 shredding, sign binding, SCITT binding, chain context, the PKI layer and the
 operational core (sealing, custody, ledger/key anchoring, epoch storage,
 lifecycle, signing, pack verification, canonicalisation, domain separation,
-limits and gate logging), X448 key agreement and the Shamir threshold split,
-with their test suite, golden conformance vectors, NIST CAVP KAT fixtures,
-mutation harness, and evidence logs. Stage 4 live wiring remains
+limits and gate logging), X448 key agreement, the Shamir threshold split and the additive ERA threshold
+custody and Perishable Habitat Quorum overlays, with their test suite, golden
+conformance vectors, NIST CAVP KAT fixtures, mutation harness, and evidence logs. Stage 4 live wiring remains
 owner-approval HOLD.
 
 ## 0.5 Assumptions and non-goals
@@ -86,10 +87,10 @@ tree. Nothing is typed from memory.
 
 | measure | result | source |
 |---|---|---|
-| test suite | 1328 passed, 12 skipped, 150 subtests passed (v0.8.5 release clean room) | `evidence/cleanroom-v0.8.5-20261218.txt` |
+| test suite | 1370 passed, 12 skipped, 150 subtests passed (v0.9.0 release clean room) | `evidence/cleanroom-v0.9.0-20261218.txt` |
 | conformance vectors | 86/86, 11 families | CI and clean room, `tests/test_bubble_conform.py` |
 | NIST CAVP KAT | 7 families, documented unreachable cases | CI and clean room |
-| mutation harness | 63 single-point mutants across 19 modules; 63 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 62 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 41 PKI mutants (41/41 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 8 CRL (8/8), 7 custody (7/7), 6 root-custody (6/6), 14 composite-authority (14/14) and 18 KEM-binding (18/18) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/custody_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py` |
+| mutation harness | 63 single-point mutants across 19 modules; 63 killed in the clean-room gate image (liboqs 0.17.0 built in), GitHub CI still 62 killed + 1 unproven without liboqs; private-core mutation 81/81 killed; plus 41 PKI mutants (41/41 killed), 47 merge-gate mutants (47/47 killed), 7 CRL-fetch (7/7), 8 CRL (8/8), 7 custody (7/7), 6 root-custody (6/6), 14 composite-authority (14/14), 18 KEM-binding (18/18), 7 era-custody (7/7) and 22 era-quorum (22/22) mutants | `mutation_harness.py`, `tools/private_core_mutation_check.py`, `tools/pki_mutation_check.py`, `tools/merge_gate_mutation_check.py`, `tools/crl_fetch_mutation_check.py`, `tools/crl_mutation_check.py`, `tools/custody_mutation_check.py`, `tools/root_custody_mutation_check.py`, `tools/authority_mutation_check.py`, `conformance/kem_mutation_check.py`, `tools/era_custody_mutation_check.py`, `tools/era_quorum_mutation_check.py` |
 | rotation (one ratchet step) | 3.239 us | `evidence/bench-era-vs-key-20261208.json` |
 | era shred | 0.1042 ms, stored copy removed and open refused via tombstone; not irreversible against a retained seed or copied material | same |
 | rotation | O(1), 533.3x faster than re-encrypting 1000 stored blobs | same |

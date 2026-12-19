@@ -146,8 +146,8 @@ Explicitly not covered, and not claimed:
   without liboqs.** `falcon_agility.py` is optional agility code; its verify
   guard mutant is exercised wherever liboqs is present. The clean-room gate
   image builds liboqs 0.17.0 with `liboqs-python` 0.17.0, and the 2026-12-18
-  v0.8.3 run reports 63/63 killed, score 100.0%
-  (`evidence/cleanroom-v0.8.3-20261218.txt`). GitHub CI (ubuntu-latest,
+  v0.9.0 run reports 63/63 killed, score 100.0%
+  (`evidence/cleanroom-v0.9.0-20261218.txt`). GitHub CI (ubuntu-latest,
   no liboqs) still classifies the mutant unproven, its covering test
   early-returning on the refusal path; it is never counted as a pass. An
   earlier liboqs-host record (`evidence/cleanroom-liboqs-20261215.txt`,
@@ -165,14 +165,14 @@ The guards above are not asserted; they are exercised:
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
 - 63 single-point mutants across 19 modules, each killed by a named test:
   63 killed in the clean-room gate image on 2026-12-18
-  (`evidence/cleanroom-v0.8.5-20261218.txt`); GitHub CI without liboqs
+  (`evidence/cleanroom-v0.9.0-20261218.txt`); GitHub CI without liboqs
   reports 62 killed + 1 unproven (FALCON01, whose covering test early-returns
   on the refusal path there, so it is classified unproven, never a pass). The
   MW02 constructor mutant is killed in both. The PKI layer adds
   41 mutants (41/41 killed) via `tools/pki_mutation_check.py`; the
   merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 7 (7/7),
   CRL fetch 7 (7/7), root custody 6 (6/6), composite authority 14 (14/14),
-  KEM binding 18 (18/18).
+  KEM binding 18 (18/18), era custody 7 (7/7) and era quorum 22 (22/22).
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families. The
   v0.5.0 release clean room reports 1178 passed, 4 skipped, 131 subtests
   passed, plus private-core mutation 81/81
@@ -194,5 +194,8 @@ v0.5.0 the operational core (sealing, custody, ledger/key anchoring, epoch
 storage, lifecycle, signing, pack verification, canonicalisation, domain
 separation, limits and gate logging) ships and is covered by the tests and
 mutation battery above. X448 key agreement and the Shamir threshold split ship
-as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); HSM-backed live custody
-and live wiring remain HOLD.
+as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the additive ERA threshold
+custody and Perishable Habitat Quorum overlays ship as of v0.9.0
+(`era_custody.py`, `era_quorum.py`) with the limits stated in
+`docs/ERA-THRESHOLD-CUSTODY.md`; HSM-backed live custody and live wiring remain
+HOLD.
