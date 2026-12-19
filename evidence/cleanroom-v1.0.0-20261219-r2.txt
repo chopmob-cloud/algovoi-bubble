@@ -1,0 +1,87 @@
+# AlgoVoi Bubble v1.0.0 r2 clean-room gate and validation record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Commit under test: `d96280f21de0d7a36f6936a8101045a91b225b08`
+Tree under test: `c47a816796aaf0991249c3ded6dc3adcb151409f`
+Source archive: `bubble-v100-final10.tar.gz`
+Gate image: `bubble-gate:v100final10` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This r2 gate supersedes the earlier `193d8739...` gate for the unpublished
+v1.0.0 tree. It adds the live-token routing fix, the plugin algorithm contract
+and the extra hostile TCK coverage. Nothing has been pushed, tagged or published;
+Stage 4 live issuance remains owner-approval HOLD.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:v100final10` on the same tree both ended
+`GATE_EXIT=0` with no failed stages. Each run reported:
+
+- test suite: `1406 passed, 12 skipped, 150 subtests passed` (27.62 s / 27.13 s)
+- conformance vectors: `86/86 matched`, `overall: PASS`
+- demo: `RESULT: 174/174 checks passed` on both entry points
+- KAT: rc=0 (7 families, 0 failed)
+- public mutation harness: `mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%`
+- private-core mutation: `mutants=81 killed=81 survived=0 unproven=0`
+- PKI mutation 41/41, CRL mutation 8/8, CRL-fetch 7/7, root-custody 6/6,
+  composite-authority 14/14, custody 8/8 (including CUST8), era-custody 7/7,
+  era-quorum 34/34, KEM-binding 18/18, merge-gate 47/47
+- PKI red-team: `checks=46 sound=46 bypass=0 error=0 fail=0`
+- fault injection: `certificate=refused:100`, `crl=refused:60`,
+  `authority_proof=refused:40`, `kem_ciphertext=implicit:50`;
+  `fault gate: PASS`
+- generated docs: unchanged
+- wheel build/install/import:
+  `WHEEL_FILE=algovoi_bubble-1.0.0-py3-none-any.whl`,
+  `WHEEL_BYTES=238100`,
+  `WHEEL_SHA256=a04a386f9ca2083b01b5306c4b89a0baf43c4ada6e7768550b138cf1f9918c56`,
+  `py_files: 52`, installed version `1.0.0`, wheel demo `174/174`,
+  `ok: true` (verify).
+
+## Secret scan
+
+`gitleaks detect --no-git --config .gitleaks.toml` on the same tree:
+`GL_RC=0`, `12,222,165 bytes (12.22 MB)` scanned in 2.02 s, `no leaks found`.
+
+## Independent model lanes
+
+Same release packet built from the r2 working tree:
+
+- Qwen: `clean` (98.3 s)
+- Mistral (`mistral-large-4`, gating lane): `clean` (299.3 s)
+- Claude Code (`claude -p --model sonnet --effort medium --max-turns 24`):
+  `clean` (200.8 s)
+
+No lane returned a blocking finding on the r2 tree. Qwen's earlier block on the
+`193d8739...` tree (F1 medium, plugin descriptors accepting algorithms outside
+the ladder contract) was fixed by enforcing the contract in
+`PluginDescriptor.__post_init__`, covered by
+`tests/test_bubble_custody_plugins.py` and mutation CUST8.
+
+## Live software-token check on the same tree
+
+Run in `bubble-pqc-token:test` on VM2 with softhsm2pqc 0.1.6, a fresh SoftHSM2
+token (`bubble-hsm-test`, PIN 1234) and the final10 source:
+
+- PKCS#11 provider suite: `53 passed in 0.50s` (`-rs`)
+- Live ladder probe:
+  - `pkcs11-software capabilities ['ed25519', 'ml-dsa-65']`,
+    `LIVE_ROUNDTRIP PASS`
+  - `pkcs11-enterprise capabilities ['ed25519', 'ml-dsa-65']`,
+    `LIVE_ROUNDTRIP PASS`
+  - missing enterprise `ml_dsa_profile` refused; bad module path refused
+    (`HsmUnavailable`)
+
+Details and commands are in
+`evidence/software-token-v1.0.0-20261219.md`. This is a software token, not
+hardware custody; Stage 4 live issuance remains HOLD.
+
+## Residual notes
+
+- The standard clean-room image still has no PKCS#11 token, so the 9 live
+  PKCS#11 tests remain skipped in the gate and must be run with the token image
+  as a separate release check.
+- Dedicated hardware HSM and live AWS KMS were not exercised; AWS KMS remains
+  covered by injected fake-client tests.
+- Qwen's low-severity notes on the legacy journal migration window and the
+  journal HMAC domain label were recorded but not changed in this r2 fix.
