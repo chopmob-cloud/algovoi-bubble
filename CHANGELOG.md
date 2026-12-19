@@ -10,6 +10,11 @@ Final public build of the software-ready custody ladder and external plugin
 surface. v1.0.0 is the terminal public release; post-v1 providers ship as
 separate packages against the frozen API v1.
 
+Scope note: Stage 4 live issuance and live wiring are outside the v1.0.0
+scope and left to adopters under their own governance. Earlier changelog
+entries retain the historical "owner-approval HOLD" wording; that pending
+gate does not describe the v1.0.0 position.
+
 ### Added
 
 - Software custody mitigation slice for share theft and verifier coercion:
@@ -22,8 +27,9 @@ separate packages against the frozen API v1.
   two-phase pending certificates with veto windows; destruction stays on the
   unchanged I9 path) and `era_pending_intent.py` (append-only HMAC-chained
   journal with an anchored head for certificates, vetoes, finalisations and
-  rate records). Stage 4 live issuance remains owner-approval HOLD; the
-  controls are software layers, not hardware custody. `PendingJournal.recover(...)`
+  rate records). Stage 4 live issuance is outside the v1.0.0 scope and
+  adopter-owned; the controls are software layers, not hardware custody.
+  `PendingJournal.recover(...)`
   (or `recover=True`) adds the fresh-process recovery path for a crash between
   journal fsync and anchor replace; normal construction still refuses a
   mismatched anchor, recovery refuses a missing anchor for a non-empty journal,
@@ -105,6 +111,9 @@ separate packages against the frozen API v1.
 ### Changed
 
 - Version bumped from 0.9.1 to 1.0.0; v1.0.0 is the last public build.
+- Documentation clarification: Stage 4 live issuance and live wiring are outside
+  the v1.0.0 scope and adopter-owned; Bubble does not ship, approve, operate or
+  supervise production issuance, and no pending AlgoVoi approval gate is implied.
 
 ## [0.9.1] - 2026-12-19
 

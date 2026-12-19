@@ -12,7 +12,7 @@ encapsulation or decapsulation itself.
 Golden KAT vectors are published inside test_era_kdf.py (P5 seed): fixed
 inputs, fixed expected outputs, so any drift in the derivation fails.
 
-Sandbox reference model only; live key handling remains Stage 4.
+Sandbox reference model only; live key handling is outside the v1.0.0 scope.
 """
 
 from __future__ import annotations

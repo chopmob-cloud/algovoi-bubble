@@ -27,8 +27,7 @@ guard is mutation-proven by tools/crl_mutation_check.py:
   C5  Revoked entries are exact 32-byte digests (SHA-256 of a full encoded
       cert); a malformed entry is refused at construction/decode.
 
-Sandbox reference model only.  No live wiring.  Stage 4 (live issuance)
-remains HOLD, the same boundary as bubble_pki.py.
+Sandbox reference model only.  No live wiring.  Stage 4 (live issuance) is outside the v1.0.0 scope and adopter-owned, the same boundary as bubble_pki.py.
 """
 
 from __future__ import annotations

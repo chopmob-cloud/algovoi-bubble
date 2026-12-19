@@ -19,7 +19,7 @@ check that fails if it is removed.
 > `epoch_store.py`, `bubble_life.py`, `gate_run.py`, `sats_seal.py`,
 > `pack_verify.py`, `exposure.py`, `exposure_report.py`, `x448_agility.py` and
 > `shamir_split.py`. The commands in this document can be run from a repository
-> clone. Stage 4 live wiring is not part of this edition.
+> clone. Stage 4 live wiring is not part of this edition and is adopter-owned under the adopter's own governance.
 
 ## I1 — The era is the unit of risk, and a destroyed era is refused and not resurrected by storage or merge
 

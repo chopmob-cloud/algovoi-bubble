@@ -9,7 +9,7 @@ shared `HsmKey` signing facade.
 `BubbleCA.from_private_keys` currently accepts only in-memory `cryptography`
 key objects (it checks `isinstance(..., MLDSA65PrivateKey)` and
 `isinstance(..., Ed25519PrivateKey)`), so wiring HSM-backed keys into a
-BubbleCA is Stage 4 (owner-approval HOLD, docs/HSM-CUSTODY-DESIGN.md) and
+BubbleCA is Stage 4 (outside the v1.0.0 scope and adopter-owned, docs/HSM-CUSTODY-DESIGN.md) and
 is not shown here.
 
 Prerequisites:

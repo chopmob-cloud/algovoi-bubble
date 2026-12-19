@@ -24,8 +24,8 @@ Honest limits:
   hybrid posture, not a proof against a future break of either scheme.
 - The public habitat digest is not a trusted receipt anchor. A real
   receipt anchor remains an external checkpoint or SCITT receipt.
-- Stage 4 live issuance is owner-approval HOLD; this module does not
-  lift it.
+- Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned;
+  this module does not include or approve it.
 """
 
 from __future__ import annotations

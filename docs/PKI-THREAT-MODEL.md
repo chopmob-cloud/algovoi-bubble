@@ -3,7 +3,7 @@
 Annex to [BUBBLE-THREAT-MODEL.md](BUBBLE-THREAT-MODEL.md), scoped to
 `src/bubble_pki.py`. Same convention: every guard names the test or mutation
 that fails when the guard is removed. Sandbox reference model only — no live
-wiring, no hardware custody. Stage 4 (live issuance) remains HOLD, unchanged
+wiring, no hardware custody. Stage 4 (live issuance) is outside the v1.0.0 scope and adopter-owned, unchanged
 by this document.
 
 ## 1. Assets
@@ -21,8 +21,7 @@ by this document.
 ## 2. Trust boundaries
 
 - Sandbox-only reference implementation; no production key custody, no
-  network-facing issuance service. Stage 4 (live issuance) is HOLD and this
-  document makes no claim about it.
+  network-facing issuance service. Stage 4 (live issuance) is outside the v1.0.0 scope and adopter-owned; this document makes no claim about it.
 - Trust is anchored at self-signed roots (F2) within one habitat digest
   (F5); nothing here claims cross-habitat or cross-deployment trust.
 - The transparency backend (F11, `scitt_binding.py`) records issuance but is
@@ -88,9 +87,7 @@ is supplied by an integration owner.
 
 ## 5. Residual risks
 
-- **Stage 4 live issuance** — remains HOLD. No part of this document or the
-  guards below changes that boundary; a production issuance service is out
-  of scope until Stage 4 is explicitly unblocked.
+- **Stage 4 live issuance** — outside the v1.0.0 scope and adopter-owned. No part of this document or the guards below includes or approves a production issuance service; adopters who build one do so under their own governance.
 - **Falcon-512 hybrid demotion** — `falcon_agility.py` / suite id
   `bubble-agility-falcon-v1` (the plan's brief cited this as
   `bubble-pki-hybrid-falcon-v1`; corrected here to the string actually in

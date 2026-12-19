@@ -1,7 +1,7 @@
 # ERA threshold custody and Perishable Habitat Quorum
 
 Status: v0.9.0 additive overlay, v0.9.1 red-team patch; sandbox reference
-model; Stage 4 live issuance remains owner-approval HOLD.
+model; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 This release adds two modules over the unchanged ERA core, with v0.9.1
 hardening the Perishable Habitat Quorum journal, epoch metadata, I9
@@ -347,8 +347,7 @@ must update this overlay or the gate will fail closed.
 - The public habitat digest is not a trusted receipt anchor. A real
   receipt anchor remains an external checkpoint or SCITT receipt.
 - The module is a library state machine; it does not by itself execute
-  on-chain destruction. Stage 4 live issuance remains owner-approval
-  HOLD.
+  on-chain destruction. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 ## AI and post-quantum posture
 

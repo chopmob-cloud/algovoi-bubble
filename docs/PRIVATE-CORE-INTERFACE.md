@@ -55,7 +55,7 @@ External check: `tools/authority_mutation_check.py` (14 entries,
 mutation-proven), `tools/root_custody_mutation_check.py` (6 entries
 covering the mandatory nonce, fail-closed approve, and old-digest and
 wrong-new-key refusal at rotation), `tools/pki_mutation_check.py` (F8).
-HSM custody of lineage keys remains Stage 4 HOLD; no claim is made
+HSM custody of lineage keys is outside the v1.0.0 scope; no claim is made
 about hardware.
 
 ### Ledger
@@ -126,7 +126,7 @@ defect, not a variant.
 - No naming of an external estate repository, module or path. The founder
   default stands: describe guarantees, not locations.
 - No new code, imports or runtime dependency on an unshipped module.
-- Stage 4 (live issuance) remains HOLD; nothing here unblocks it.
+- Stage 4 (live issuance) is outside the v1.0.0 scope and adopter-owned; nothing here unblocks it.
 
 ## 5. Drift rule
 

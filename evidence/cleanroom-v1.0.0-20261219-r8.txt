@@ -1,0 +1,51 @@
+# AlgoVoi Bubble v1.0.0 r8 Stage 4 scope clarification clean-room record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Tree under test: `b2cae91b572ccd4ad9ab06a44594fbc7459d8afa`
+Gate image: `bubble-gate:r8final` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This is an in-place v1.0.0 documentation update, not a new version. It
+supersedes the earlier in-place v1.0.0 publish at commit
+`ca6048532f73b444002ab672c5d9a8675caf8bb4` and wheel sha256
+`c083a3d48cfedd4afb11b97ad511a864a616ea3f3adfeb4e023cc72184f79cbc`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction.
+
+## Change
+
+Stage 4 live issuance and live wiring are clarified as outside the v1.0.0
+scope and adopter-owned across README.md, NOTICE, CHANGELOG.md, docs/ and
+source-module docstrings. Bubble does not ship, approve, operate or supervise
+production issuance; adopters implement and operate it under their own
+governance, risk assessment and controls. No AlgoVoi approval gate or future
+clearance is offered or implied. Runtime behaviour, tests and the version are
+unchanged.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r8final` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1471 passed, 12 skipped, 150 subtests passed` (30.78 s / 30.65 s)
+- public mutation harness: 63/63 killed; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16; KEM: 18/18;
+  merge-gate: 47/47
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- demo: 174/174; conformance: 86/86 matched; KAT: PASS
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `259161` bytes, sha256
+  `b66344c5cf8ad5b589abb7afc8f69a357b0cc662bb55cc5c297c2d035c5362f6`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r8-gate1.log`,
+`/root/bubble-r8-gate2.log` (runs on `bubble-gate:r8final`,
+`SOURCE_DATE_EPOCH=1797682200`). No runtime code changed, so the r7 stress and
+adversarial checks remain the latest stress evidence on the same runtime code.
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `b2cae91b572ccd4ad9ab06a44594fbc7459d8afa` is this file alone. The wheel
+was built from the gated tree before this file was added.

@@ -28,7 +28,7 @@ Rungs, lowest to highest custody:
 Every rung fails closed.  There is no automatic fallback from a higher rung
 to a lower one, and a missing library is reported as an unavailable option,
 not silently replaced.  Era keys and the HKDF ratchet stay outside every rung;
-Stage 4 live issuance remains HOLD.
+Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 User-facing API
 ---------------

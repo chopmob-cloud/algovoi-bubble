@@ -13,7 +13,7 @@ lives only in the era store; ``shred_era`` calls ``EpochStore.prune``, which
 zero-overwrites and removes the era file and records the era as destroyed so
 it cannot be resurrected.
 
-Sandbox reference model only; Stage 4 live issuance remains HOLD.  The demo
+Sandbox reference model only; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.  The demo
 constants are public and must never be used for anything real.
 """
 

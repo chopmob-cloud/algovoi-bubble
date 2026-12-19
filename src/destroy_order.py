@@ -8,8 +8,7 @@ A destroy interrupted between the two steps is reported INCOMPLETE, not
 successful — a crash must not leave a recoverable copy behind, and a resume
 must not redo completed steps.
 
-Sandbox reference model only; live destruction remains Stage 4 behind the
-owner-minted operator approval gate.
+Sandbox reference model only; live destruction is Stage 4, outside the v1.0.0 scope and left to adopters under their own governance.
 """
 
 from __future__ import annotations

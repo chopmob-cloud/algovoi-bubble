@@ -31,8 +31,7 @@ reason, and refusals write nothing and touch no inputs:
 One activation executes at most ONE era: when several intents qualify, the
 earliest-created wins and the rest are refused with the cap reason.
 
-This is a sandbox reference model, not a live wiring. Live destruction remains
-Stage 4 behind the owner-minted operator approval gate.
+This is a sandbox reference model, not a live wiring. Live destruction is Stage 4, outside the v1.0.0 scope and left to adopters under their own governance.
 """
 
 from __future__ import annotations

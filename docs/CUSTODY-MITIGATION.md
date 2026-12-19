@@ -2,9 +2,7 @@
 
 This note records the additive software controls added to the v1.0.0 tree in
 the same release line. They do not change the ERA core, `era_kdf`, `bubble_life`,
-`EpochStore`, `destroy_order`, I9 or the seal format. They do not lift the
-Stage 4 live issuance HOLD and make no hardware-equivalence, tamper-proof or
-AI-proof claim.
+`EpochStore`, `destroy_order`, I9 or the seal format. They do not include Stage 4 live issuance or live wiring and make no hardware-equivalence, tamper-proof or AI-proof claim.
 
 ## Controls added
 
@@ -36,8 +34,7 @@ AI-proof claim.
   deliberately not a configurable class here: it keeps the existing
   `era_quorum.evaluate_with_quorum` I9 path with its existing threshold and no
   veto, journal or broker call from these modules. Issuance is also absent as
-  an action class in this slice: Stage 4 live issuance stays on the owner
-  approval HOLD and gets no quorum-only pending path here.
+  an action class in this slice: Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned and gets no quorum-only pending path here.
 - Policy values are bounds, not suggestions: a certificate cannot shorten the
   policy veto window, extend the policy lifetime, lower the threshold, raise
   the threshold above 255, or set an arbitrary accepted-breath count. A
@@ -79,7 +76,7 @@ AI-proof claim.
 | T2: k colluding custodians or a compromised reconstruction host | Distinct declared domains, checked reconstruction entry point and pending ceremony state (ceremony and rotation are later phases) | A k-set still reconstructs the root; rotation can revoke old shares only for data re-sealed under the new root; historical ciphertext remains old-root readable |
 | T3: m coerced live verifiers | Per-class thresholds, fresh nonce, pending window and veto for drift and routine rotation, anchored journal state | Coerced m can pass after the window if they control every channel; destruction is never vetoable; the veto is not a signature over a hardware trust anchor |
 | T4: software token or broker compromise | No new claim of hardware custody; vault and journal are software layers only | Same-uid debugger, root, core dump, swap or VM snapshot can capture keys; Python `bytes` and `str` copies cannot be wiped; heap residue is process-lifetime dependent |
-| T5: accidental or agent-driven Stage 4 issuance | No issuance action class or pending path exists in this slice (the owner issuance gate is a later phase) | Stage 4 live issuance remains owner-approval HOLD; no runtime flag lifts it; an owner key compromise is outside software control |
+| T5: accidental or agent-driven Stage 4 issuance | No issuance action class or pending path exists in this slice (issuance is not shipped and is adopter-owned) | Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned; no runtime flag offers it; an owner key compromise is outside software control |
 
 ## Validation anchors
 
@@ -102,5 +99,4 @@ host that holds k unlock secrets; live-process root capture during
 reconstruction; coerced m verifiers inside a freshness window; self-reported
 topology labels; journal key compromise and rollback of both journal and anchor
 to a matching old pair; Python immutable byte residue; software tokens are not
-hardware custody; Stage 4 live issuance HOLD. Ceremony, rotation, issuance gate
-and witness phases remain planned and are not shipped in this slice.
+hardware custody; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned. Ceremony, rotation, issuance gate and witness phases are not shipped in this slice.

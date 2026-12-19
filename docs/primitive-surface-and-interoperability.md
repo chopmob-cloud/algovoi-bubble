@@ -218,6 +218,6 @@ XRPL re-verify: POST to `s1.ripple.com:51234` with `method=ledger params=[{ledge
 - No side-channel or timing-attack resistance.
 - No formal security proof.
 - No hardware root of trust.
-- No production deployment or live wiring. Stage 4 (live wiring) is on HOLD pending a separate owner-minted approval.
+- No production deployment or live wiring. Stage 4 (live wiring) is outside the v1.0.0 scope and adopter-owned; no AlgoVoi approval is offered or implied.
 
 These limits are stated in `docs/SECURITY-VALIDATION.md`.

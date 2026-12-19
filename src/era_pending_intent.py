@@ -37,8 +37,8 @@ except ImportError:  # pragma: no cover
     msvcrt = None
 
 OPS = frozenset({"cert", "veto", "finalize", "rate"})
-# Stage 4 issuance is deliberately absent: live issuance stays on the owner
-# approval HOLD and must not gain a quorum-only pending path in this slice.
+# Stage 4 issuance is deliberately absent: live issuance is outside the
+# v1.0.0 scope and adopter-owned and must not gain a quorum-only pending path in this slice.
 ALLOWED_ACTION_CLASSES = frozenset({
     "drift", "routine_rotation", "revocation_rotation",
 })

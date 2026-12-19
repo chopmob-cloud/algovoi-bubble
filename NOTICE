@@ -37,9 +37,7 @@ tests/, golden conformance vectors (vectors/), NIST CAVP KAT fixtures
 evidence logs (evidence/), and media (media/).
 
 X448 key agreement, the Shamir threshold split and the additive ERA threshold custody
-and Perishable Habitat Quorum overlays ship in this edition. Stage 4 (live wiring)
-remains owner-approval HOLD. No live wiring and no destructive capability are granted
-by this edition.
+and Perishable Habitat Quorum overlays ship in this edition. Stage 4 (live wiring and live issuance) is outside the v1.0.0 scope and adopter-owned; adopters implement and operate it under their own governance. No live wiring, live issuance or destructive capability is granted by this edition, and no approval or supervision by AlgoVoi is offered or implied.
 
 The figures quoted in README.md and docs/ are measurements taken on this
 published implementation. Every figure is attributable to a raw log committed

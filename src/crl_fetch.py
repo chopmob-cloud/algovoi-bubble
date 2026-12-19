@@ -49,8 +49,7 @@ tools/crl_fetch_mutation_check.py:
       cache back to an older revocation list, even one the freshness
       policy would still accept.
 
-Sandbox reference model only. No live wiring; Stage 4 (live issuance/fetch)
-remains HOLD, the same boundary as bubble_crl.py and bubble_pki.py.
+Sandbox reference model only. No live wiring; Stage 4 (live issuance/fetch) is outside the v1.0.0 scope and adopter-owned, the same boundary as bubble_crl.py and bubble_pki.py.
 """
 
 from __future__ import annotations

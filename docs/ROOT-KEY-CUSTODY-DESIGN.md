@@ -9,9 +9,7 @@ The sandbox reference model now ships: `src/root_custody.py` implements
 Part A's crypto-agility wiring also ships in `src/bubble_pki.py` with the F22
 shredded-suite guard. The operational core also ships in `src/` as of v0.5.0.
 As of v0.8.0, plain Shamir and X448 ship in `shamir_split.py` and
-`x448_agility.py`, and the HSM adapters exist (v0.7.0); HSM-backed live custody
-and Stage 4 issuance remain on HOLD; no live key material or live wiring is
-included.
+`x448_agility.py`, and the HSM adapters exist (v0.7.0); HSM-backed live custody and Stage 4 issuance are outside the v1.0.0 scope and adopter-owned; no live key material or live wiring is included.
 
 ## 0. Correcting the brief's "Shamir" framing — now with full context
 
@@ -157,7 +155,7 @@ grep for one outside `sign_binding` in `root_custody.py` returns nothing.
   distribution/consensus problem with no existing primitive in this repo to
   build on, and is not addressed here.
 - **Hardware/HSM custody of the lineage keys themselves.** Out of scope per
-  the sandbox-reference-model boundary (Stage 4 HOLD), same as everywhere
+  the sandbox-reference-model boundary (Stage 4 outside the v1.0.0 scope), same as everywhere
   else in this repo.
 - **The Shamir-based custody module** named in the README and in the demo
   transcript. Plain Shamir now ships in `shamir_split.py` (v0.8.0), but the
@@ -172,5 +170,4 @@ implementation followed: `src/root_custody.py` and `tests/test_root_custody.py`
 ship (root-custody mutation battery 6/6), and the crypto-agility wiring ships
 in `src/bubble_pki.py` with the F22 shredded-suite guard
 (`tests/test_crypto_agility.py`). From v0.8.0, X448 and the Shamir threshold
-split also ship (`x448_agility.py`, `shamir_split.py`); HSM-backed live
-custody remains HOLD; no live key material or live wiring is included.
+split also ship (`x448_agility.py`, `shamir_split.py`); HSM-backed live custody is outside the v1.0.0 scope and adopter-owned; no live key material or live wiring is included.

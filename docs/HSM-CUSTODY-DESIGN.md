@@ -1,8 +1,7 @@
 # HSM-Backed Custody for Bubble — Design Document
 
 **Status:** design only (research + architecture). No code, no stub, no key
-material, no wiring change. Stage 4 live wiring and live issuance remain
-owner-approval HOLD (Bubble Charter v0.2 §3; `PKI-THREAT-MODEL.md`).
+material, no wiring change. Stage 4 live wiring and live issuance are outside the v1.0.0 scope and adopter-owned (Bubble Charter v0.2 §3; `PKI-THREAT-MODEL.md`).
 
 **Target tree:** Bubble v0.5.0 (`C:/algo/algovoi-enterprise-waf/bubble`), which
 ships the operational core alongside the PKI layer. The standalone
@@ -17,7 +16,7 @@ date; HSM roadmaps move quickly and must be re-checked before implementation.
 
 - **The gap.** `docs/ROOT-KEY-CUSTODY-DESIGN.md` §2 explicitly leaves
   hardware/HSM custody of lineage keys out of scope, and
-  `docs/PRIVATE-CORE-INTERFACE.md` says HSM custody remains Stage 4 HOLD.
+  `docs/PRIVATE-CORE-INTERFACE.md` says HSM custody is outside the v1.0.0 scope.
   Today every long-lived key is a live `cryptography` object loaded from a
   PKCS#8 PEM file on the app host: the operator key (ML-DSA-87,
   `sats_seal.py`), the CA hybrid key (ML-DSA-65 + Ed25519,
@@ -72,7 +71,7 @@ date; HSM roadmaps move quickly and must be re-checked before implementation.
 
 - Implementation, stubs or wiring; live key material; contract negotiations;
   HSM procurement.
-- Stage 4 live issuance / live wiring (remains HOLD).
+- Stage 4 live issuance / live wiring (outside the v1.0.0 scope, adopter-owned).
 - HSM-internal threshold signing. Bubble's threshold remains
   `CompositeAuthority`'s k-of-n over distinct lineages.
 - Making the HKDF era ratchet or the life seed run inside an HSM; making
@@ -939,7 +938,7 @@ them). If Bubble is packaged as a wheel, it ships only `hsm_custody.py` (client
   v1.
 - Changing `BubCert`, `SignatureBundle`, ledger, manifest, era on-disk formats,
   or making verification depend on any network/HSM.
-- Unblocking Stage 4 live wiring or claiming production readiness.
+- Providing Stage 4 live wiring or claiming production readiness.
 
 **Open decisions (owner):**
 
@@ -951,7 +950,7 @@ them). If Bubble is packaged as a wheel, it ships only `hsm_custody.py` (client
 | D4 | Whether issuance requires quorum pre-approval in addition to CA key | No for v1; optional `CompositeAuthority` pre-sign gate later | Owner / PKI |
 | D5 | Where the broker lives and who operates it | Operator-owned sidecar, separate process per vendor; not shipped in the wheel | Owner / ops |
 | D6 | Trust-anchor distribution process for rotated roots | Existing gap, unchanged; must be solved before live wiring | Owner |
-| D7 | Approval of Stage 4 live wiring | Remains HOLD; this design does not change it | Owner |
+| D7 | Stage 4 live wiring | Outside the v1.0.0 scope; adopter-owned; no AlgoVoi approval; this design does not include it | Owner / adopter |
 
 ---
 

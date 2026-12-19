@@ -20,15 +20,14 @@ combiner (`x448_agility.py`), the Shamir k-of-n threshold split over GF(256)
 (`shamir_split.py`), the `bubble-verify` ERA front door (`era_verify.py`), and two additive ERA
 overlays: threshold root custody (`era_custody.py`) and the Perishable Habitat Quorum
 (`era_quorum.py`), hardened by independent security review and the v0.9.1 and v1.0.0 red-team
-review, together with the in-repo clean-room gate. Stage 4 live issuance remains owner-approval HOLD.
+review, together with the in-repo clean-room gate. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 This repository publishes the Bubble reference implementation with its proof: 50
 Python modules plus the installed author-kit package, frozen conformance vectors, NIST CAVP known-answer tests, the recorded
 clean-room evidence, and a SCITT statement and receipt binding with a live SCRAPI adapter.
 The operational core (sealing, custody, ledger and key anchoring, epoch storage,
 lifecycle, signing, pack verification, canonicalisation, domain separation, limits and
-gate logging) ships in `src/` with its tests in `tests/`. Stage 4 live wiring remains
-owner-approval HOLD; see **What this is not** below.
+gate logging) ships in `src/` with its tests in `tests/`. Stage 4 live wiring is outside the v1.0.0 scope and adopter-owned; see **What this is not** below.
 
 Bubble is described as a biological envelope: an era is the unit of risk, a
 habitat is a digest of the chain a key belongs to, the ratchet lets the envelope
@@ -77,13 +76,13 @@ types, the allowlisted external plugin API with broker protocol and the packaged
 v1.0.0 in-place software custody slice adds `era_share_vault.py`,
 `era_custody_topology.py`, `era_action_policy.py` and `era_pending_intent.py`
 for encrypted share envelopes, declared-topology refusal, action-class pending
-certificates and an anchored journal (see `docs/CUSTODY-MITIGATION.md`). The overlays do not modify the ERA core and do not lift the HOLD; read
+certificates and an anchored journal (see `docs/CUSTODY-MITIGATION.md`). The overlays do not modify the ERA core and do not include Stage 4 live issuance or live wiring; read
 `docs/ERA-THRESHOLD-CUSTODY.md` for the controls and limits. From a clone of this repository, `pip install .` builds the fixed tree.
 
 The ladder covers authority and issuance keys only; era keys and the HKDF ratchet stay
 outside every rung. Software rungs are sandbox/CI only; AWS KMS is API-only and
 multi-tenant, not PKCS#11; KMS key deletion is scheduled (minimum seven-day window),
-not instantaneous shredding. On a post-create read-back failure the KMS adapter schedules deletion of the key it created; if that cleanup fails the refusal names the key as orphaned. Stage 4 live issuance remains owner-approval HOLD.
+not instantaneous shredding. On a post-create read-back failure the KMS adapter schedules deletion of the key it created; if that cleanup fails the refusal names the key as orphaned. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 ### See an era die in sixty seconds
 
@@ -104,7 +103,7 @@ bubble-verify seal.json --store DIR --vault-key-file KEYFILE --shred
 
 Use `--window N` if the store's retention window is not 1. Add `--json` for a
 machine-readable report. The default run is a public demonstration with fixed
-demo constants; it does not lift the Stage 4 HOLD.
+demo constants; it does not include Stage 4 live issuance or live wiring.
 
 The wheel contains only the 52 Python modules (50 top-level modules plus the 2-module `bubble_author_kit` package) and their dist-info; `vectors/` and
 `kat/` are not shipped in it. The conformance and KAT gates must therefore be run
@@ -238,8 +237,12 @@ The composition rules and object lifecycle are published as Internet-Draft
   `era_quorum.py` are additive software overlays: they are not hardware
   non-exportability, tamper resistance, or AI-proof prevention, and their honest
   limits are in [`docs/ERA-THRESHOLD-CUSTODY.md`](docs/ERA-THRESHOLD-CUSTODY.md);
-  Stage 4 live issuance remains owner-approval HOLD. Each document says which part
-  it describes.
+  Stage 4 live issuance and live wiring are outside the v1.0.0 scope.
+- **Stage 4 live issuance is adopter-owned, not a pending AlgoVoi gate.**
+  Bubble does not ship, approve, operate or supervise production issuance.
+  Adopters who build or run one do so under their own governance, risk
+  assessment and controls. No AlgoVoi approval gate or future clearance is
+  offered or implied. Each document says which part it describes.
 - **Not a promise of freshness or custody.** Residual risks are stated, not hidden, in
   [`docs/claims.md`](docs/claims.md).
 

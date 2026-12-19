@@ -68,8 +68,7 @@ Security properties enforced, each with a covering test. The load-bearing guard 
 
 Sandbox reference model only.  No live wiring and no destructive capability
 in this module.  Hardware key custody ships separately as the optional
-``hsm`` extra (``bubble_hsm_pkcs11``); Stage 4 live issuance remains a
-separate, owner-approval decision.
+``hsm`` extra (``bubble_hsm_pkcs11``); Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 """
 
 from __future__ import annotations

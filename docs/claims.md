@@ -18,8 +18,7 @@ sales conversation, a README or a handover.
 >
 > **Shipped edition.** The claim rows C1–C24 below describe the wider estate; the
 > modules that ship in this repository and the shipped tests that enforce them are
-> mapped in the Shipped edition table further down. Stage 4 live wiring and HSM
-> custody remain HOLD/unshipped; X448 key agreement and the Shamir threshold split
+> mapped in the Shipped edition table further down. Stage 4 live wiring and HSM-backed live custody are outside the v1.0.0 scope and adopter-owned; X448 key agreement and the Shamir threshold split
 > ship as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the ERA front door
 > `era_verify.py` and `bubble-verify` ship as of v0.8.2; the ERA threshold custody
 > and Perishable Habitat Quorum overlays ship as of v0.9.0. v1.0.0 is the

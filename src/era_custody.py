@@ -19,8 +19,7 @@ Honest limits:
   does not revoke old threshold shares; true revocation needs a new root
   and re-sealing.
 
-Sandbox reference model only; Stage 4 live issuance remains owner-approval
-HOLD.
+Sandbox reference model only; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 """
 
 from __future__ import annotations

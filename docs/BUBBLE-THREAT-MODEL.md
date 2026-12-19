@@ -190,7 +190,7 @@ The guards above are not asserted; they are exercised:
   90 passed; `tools/merge_gate_mutation_check.py` 47/47 caught (MG1–MG47),
   restore byte-identical and green.
 
-The boundary stands: no live wiring, Stage 4 issuance HOLD, Apache-2.0. As of
+The boundary stands: no live wiring, Stage 4 issuance outside the v1.0.0 scope and adopter-owned, Apache-2.0. As of
 v0.5.0 the operational core (sealing, custody, ledger/key anchoring, epoch
 storage, lifecycle, signing, pack verification, canonicalisation, domain
 separation, limits and gate logging) ships and is covered by the tests and
@@ -198,5 +198,4 @@ mutation battery above. X448 key agreement and the Shamir threshold split ship
 as of v0.8.0 (`x448_agility.py`, `shamir_split.py`); the additive ERA threshold
 custody and Perishable Habitat Quorum overlays ship as of v0.9.0
 (`era_custody.py`, `era_quorum.py`) with the limits stated in
-`docs/ERA-THRESHOLD-CUSTODY.md`; HSM-backed live custody and live wiring remain
-HOLD.
+`docs/ERA-THRESHOLD-CUSTODY.md`; HSM-backed live custody and live wiring are outside the v1.0.0 scope and adopter-owned.

@@ -10,7 +10,7 @@ prefix and empty-breath refusal, `KeyRef`/`CustodyPolicy`/
 distribution/value provenance pinning, an open-time sign/verify probe and a
 public TCK, the local broker protocol v1, and the packaged author kit and
 template. Core ERA modules, built-in custody rungs and the seal format are
-unchanged; Stage 4 live issuance remains owner-approval HOLD. The broker
+unchanged; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned. The broker
 protocol ships as an in-process test adapter only: no out-of-process broker or
 caller authentication is included in v1.0.0.
 
@@ -37,8 +37,7 @@ The in-place software custody slice adds `era_share_vault.py`,
 It adds 59 tests (24 vault/topology, 35 action policy/pending intent) and two
 mutation batteries (17/17 vault and topology, 16/16 action policy and pending
 journal). Destruction keeps the existing I9 path with no veto; issuance is not
-an action class in this slice and Stage 4 live issuance remains owner-approval
-HOLD.
+an action class in this slice and Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 | measure | result |
 |---|---|
@@ -81,7 +80,7 @@ allowlist is a provenance pin, not a signature or process boundary; descriptor
 broker protocol has no caller authentication or rate limit and no
 out-of-process server ships; the PKCS#11 live check used a software token
 (softhsm2pqc), not a hardware HSM; AWS KMS is exercised with a fake client;
-Stage 4 live issuance remains owner-approval HOLD. Each is a stated deployment
+Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned. Each is a stated deployment
 limit rather than an unvalidated claim.
 
 
@@ -100,8 +99,7 @@ with rollback refusal (F3), a runtime I9 winner cross-check using
 duplicate, unregistered and below-threshold requests (F6), key-role tests (F5),
 and a Windows concurrency test with a CI Windows job (F4).
 First-use caller-clock trust, journal rollback, per-path single use and bounded
-hybrid-verification CPU cost remain disclosed deployment limits. Stage 4 live
-issuance remains owner-approval HOLD.
+hybrid-verification CPU cost remain disclosed deployment limits. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
@@ -141,8 +139,7 @@ Additive ERA overlay release: `era_custody.py` adds threshold root custody over
 the unchanged `shamir_split.py`, and `era_quorum.py` adds the Perishable Habitat
 Quorum. The core modules (`era_kdf`, `bubble_life`, `EpochStore`,
 `destroy_order`, `shred_intent`) and the seal format are unchanged; no new
-cryptographic primitive is added. Stage 4 live issuance remains owner-approval
-HOLD. The docs state the honest limits, including that software threshold
+cryptographic primitive is added. Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned. The docs state the honest limits, including that software threshold
 custody is not hardware non-exportability, that the journal has no MAC or hash
 chain and is not rollback-resistant, and that the quorum is a software policy
 rather than AI-proof prevention.
@@ -187,8 +184,7 @@ and calls `ScheduleKeyDeletion` with the minimum seven-day pending window for th
 key. If that cleanup call also fails, the refusal and warning report both
 failures and state that the key is orphaned. The KMS suite covers both outcomes
 and `tools/custody_mutation_check.py` adds CUST7, taking the custody battery to
-7/7. ERA and the custody ladder are otherwise unchanged; Stage 4 live issuance
-remains owner-approval HOLD.
+7/7. ERA and the custody ladder are otherwise unchanged; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
@@ -233,7 +229,7 @@ orphaned-key warning if post-create read-back fails. ERA claims are corrected
 to match the unchanged core: a retained root seed rederives any era, an earlier
 era key derives later eras, and shredding removes the stored copy only; these
 properties are pinned by `tests/test_era_characterisation.py`. HSM custody is
-optional; Stage 4 live issuance remains owner-approval HOLD.
+optional; Stage 4 live issuance is outside the v1.0.0 scope and adopter-owned.
 
 Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,

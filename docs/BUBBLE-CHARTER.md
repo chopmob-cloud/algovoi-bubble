@@ -11,8 +11,7 @@ canonicalisation, domain separation, limits and gate logging), X448 key
 agreement (`x448_agility.py`), the Shamir threshold split (`shamir_split.py`),
 the optional authority-key custody ladder (`bubble_custody.py`,
 `bubble_hsm_kms.py`), and the additive ERA threshold custody and Perishable
-Habitat Quorum overlays (`era_custody.py`, `era_quorum.py`). Production HSM
-deployment and Stage 4 live wiring remain on HOLD.
+Habitat Quorum overlays (`era_custody.py`, `era_quorum.py`). Production HSM deployment and Stage 4 live wiring are outside the v1.0.0 scope and adopter-owned.
 
 ## 0. The sentence an owner would sign
 
@@ -48,8 +47,7 @@ operational core (sealing, custody, ledger/key anchoring, epoch storage,
 lifecycle, signing, pack verification, canonicalisation, domain separation,
 limits and gate logging), X448 key agreement, the Shamir threshold split and the additive ERA threshold
 custody and Perishable Habitat Quorum overlays, with their test suite, golden
-conformance vectors, NIST CAVP KAT fixtures, mutation harness, and evidence logs. Stage 4 live wiring remains
-owner-approval HOLD.
+conformance vectors, NIST CAVP KAT fixtures, mutation harness, and evidence logs. Stage 4 live wiring is outside the v1.0.0 scope and adopter-owned.
 
 ## 0.5 Assumptions and non-goals
 
@@ -104,7 +102,7 @@ tree. Nothing is typed from memory.
 
 ## 3. Boundary
 
-No live wiring. Stage 4 issuance is owner-approval HOLD. No destructive
+No live wiring. Stage 4 issuance is outside the v1.0.0 scope and adopter-owned. No destructive
 capability is granted by this edition. Licensed Apache-2.0.
 
 The threat model for this edition is `docs/BUBBLE-THREAT-MODEL.md`: the
