@@ -123,9 +123,10 @@ bubble-custody-tck --plugin my-provider \
 The TCK checks the descriptor, opens the provider, checks advertised
 capabilities and their stability across calls, verifies sign/verify for each
 supplied key, checks that a wrong message fails verification and checks that a
-missing key is refused. A sign check without a sample key is reported as
-`SKIP`, the command exits 1 and `run_tck` raises `PluginTckError`; a complete
-provider check needs sample keys for every advertised algorithm. If the
+missing key is refused. A sign check without a sample key is recorded as a
+failed check; `run_tck` raises `PluginTckError` and the packaged command exits
+1 with `TCK refused`, so a complete provider check needs sample keys for every
+advertised algorithm. If the
 descriptor advertises `generate_key`, it must also advertise `destroy_key`,
 and the TCK exercises a generate/visible/destroy/refused lifecycle.
 

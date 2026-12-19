@@ -16,11 +16,11 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
 liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 2026-12-19 against the v1.0.0 release tree. Raw log:
-`evidence/cleanroom-v1.0.0-20261219.txt`.
+`evidence/cleanroom-v1.0.0-20261219-r2.txt`.
 
 | measure | result |
 |---|---|
-| test suite | 1404 passed, 12 skipped, 150 subtests passed (1,416 collected) |
+| test suite | 1406 passed, 12 skipped, 150 subtests passed (1,418 collected) |
 | unittest | rc=0 |
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
@@ -30,7 +30,7 @@ liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 | private-core mutation battery | 81 / 81 killed |
 | PKI mutation battery | 41 / 41 caught |
 | CRL mutation battery | 8 / 8 caught |
-| custody mutation battery | 7 / 7 caught |
+| custody mutation battery | 8 / 8 caught |
 | CRL fetch mutation battery | 7 / 7 caught |
 | root custody mutation battery | 6 / 6 caught |
 | composite authority mutation battery | 14 / 14 caught |
@@ -42,6 +42,7 @@ liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 | fault injection | certificate 100, CRL 60, authority proof 40, KEM implicit 50; 0 allowed, 0 unexpected |
 | wheel build / install / import | installed version 1.0.0; 52 py files plus `bubble_author_kit`; size and sha256 recorded in the evidence log |
 | external-author dry run | example plugin installed outside the repository against the built wheel; TCK 6 passed/0 skipped; allowlisted open succeeded |
+| live software token (softhsm2pqc 0.1.6) | PKCS#11 provider suite 53 passed; live `pkcs11-software` and `pkcs11-enterprise` ladder round trips passed with ML-DSA-65 (3309 B) and Ed25519 (64 B), and missing enterprise profile and bad module paths were refused | `evidence/software-token-v1.0.0-20261219.md` |
 
 Each mutation battery restored its mutated source byte-identically after the run.
 

@@ -421,13 +421,22 @@ class RoutedHsm(HsmProvider):
     ambiguous rather than guessed.
     """
 
-    def __init__(self, providers) -> None:
+    def __init__(self, providers, *, algorithms=None) -> None:
         rows = tuple(providers)
         if not rows:
             raise ValueError("RoutedHsm requires at least one provider")
         for provider in rows:
             if not isinstance(provider, HsmProvider):
                 raise TypeError("each routed backend must be an HsmProvider")
+        if algorithms is not None:
+            if not isinstance(algorithms, tuple) or not algorithms:
+                raise ValueError("algorithms must be a non-empty tuple or None")
+            for algorithm in algorithms:
+                if not isinstance(algorithm, str) or not algorithm:
+                    raise ValueError("each routed algorithm must be a non-empty string")
+            self._allowed = frozenset(algorithms)
+        else:
+            self._allowed = None
         self._providers = rows
         self._closed = False
 
@@ -442,10 +451,15 @@ class RoutedHsm(HsmProvider):
             for algorithm in provider.capabilities():
                 counts[algorithm] = counts.get(algorithm, 0) + 1
         return frozenset(
-            algorithm for algorithm, count in counts.items() if count == 1
+            algorithm for algorithm, count in counts.items()
+            if count == 1 and (self._allowed is None or algorithm in self._allowed)
         )
 
     def _for_new_key(self, algorithm: str) -> HsmProvider:
+        if self._allowed is not None and algorithm not in self._allowed:
+            raise UnsupportedAlgorithm(
+                f"algorithm {algorithm!r} is outside the routed custody ladder contract"
+            )
         candidates = [p for p in self._providers if p.supports(algorithm)]
         if not candidates:
             raise UnsupportedAlgorithm(
@@ -462,7 +476,9 @@ class RoutedHsm(HsmProvider):
         for provider in self._providers:
             try:
                 info = provider.public_key(key_id)
-            except KeyNotFound:
+            except (KeyNotFound, UnsupportedAlgorithm):
+                continue
+            if self._allowed is not None and info.algorithm not in self._allowed:
                 continue
             matches.append((provider, info))
         if not matches:
@@ -522,7 +538,10 @@ def _open_pkcs11(*, module_path, profile: MlDsaProfile, config: dict) -> RoutedH
     except Exception:
         legacy.close()
         raise
-    return RoutedHsm((legacy, ml_dsa))
+    return RoutedHsm(
+        (legacy, ml_dsa),
+        algorithms=_LADDER_ALGORITHMS,
+    )
 
 
 def open_backend(name: str, **config) -> HsmProvider:

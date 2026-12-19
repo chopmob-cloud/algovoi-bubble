@@ -416,7 +416,7 @@ class BreathJournal:
     the journal stale; all later calls fail closed.
     """
 
-    def __init__(self, path: Path | str, *, mac_key: bytes | str | None = None,
+    def __init__(self, path: Path | str, *, mac_key: bytes | bytearray | None = None,
                  allow_legacy: bool = False,
                  legacy_checkpoint: dict[str, Any] | None = None) -> None:
         self.path = Path(path)

@@ -17,7 +17,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PY = sys.executable
 ENV = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
-TESTFILES = ["tests/test_bubble_custody.py", "tests/test_bubble_hsm_kms.py"]
+TESTFILES = ["tests/test_bubble_custody.py", "tests/test_bubble_hsm_kms.py",
+             "tests/test_bubble_custody_plugins.py"]
 
 MUTATIONS = [
     {
@@ -32,8 +33,8 @@ MUTATIONS = [
         "id": "CUST2-routed-capabilities-omit-ambiguous",
         "src": "src/bubble_custody.py",
         "testfile": "tests/test_bubble_custody.py",
-        "old": b"        return frozenset(\n            algorithm for algorithm, count in counts.items() if count == 1\n        )",
-        "new": b"        return frozenset(  # MUT-CUST2: advertise ambiguous routes\n            algorithm for algorithm, count in counts.items() if True\n        )",
+        "old": b"        return frozenset(\n            algorithm for algorithm, count in counts.items()\n            if count == 1 and (self._allowed is None or algorithm in self._allowed)\n        )",
+        "new": b"        return frozenset(  # MUT-CUST2: advertise ambiguous routes\n            algorithm for algorithm, count in counts.items()\n            if (self._allowed is None or algorithm in self._allowed)\n        )",
         "test": "RoutedHsmTests::test_ambiguous_provider_or_key_refused",
     },
     {
@@ -75,6 +76,14 @@ MUTATIONS = [
         "old": b"                self._client.schedule_key_deletion(\n                    KeyId=resolved,\n                    PendingWindowInDays=_KMS_PENDING_WINDOW_DAYS,\n                )",
         "new": b"                pass  # MUT-CUST7: skip orphan cleanup",
         "test": "AwsKmsHsmTests::test_generate_key_readback_failure_schedules_deletion_and_warns",
+    },
+    {
+        "id": "CUST8-plugin-algorithm-off-ladder-refused",
+        "src": "src/bubble_custody_plugins.py",
+        "testfile": "tests/test_bubble_custody_plugins.py",
+        "old": b"        off_contract = sorted(set(self.algorithms) - set(_LADDER_ALGORITHMS))\n        if off_contract:\n",
+        "new": b"        off_contract = sorted(set(self.algorithms) - set(_LADDER_ALGORITHMS))\n        if False:  # MUT-CUST8: allow off-contract plugin algorithms\n",
+        "test": "CustodyPluginTests::test_descriptor_validation_and_serialization",
     },
 ]
 

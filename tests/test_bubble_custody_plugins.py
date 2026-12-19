@@ -168,6 +168,12 @@ class CustodyPluginTests(unittest.TestCase):
         with self.assertRaises(BP.PluginDescriptorError):
             BP.PluginDescriptor(
                 name="x", version="1", api_version=1, package="p",
+                description="d", algorithms=("ecdsa-p-256",),
+                hardware=False, production=False,
+            )
+        with self.assertRaises(BP.PluginDescriptorError):
+            BP.PluginDescriptor(
+                name="x", version="1", api_version=1, package="p",
                 description="d", algorithms=(BH.ED25519,),
                 hardware=False, production=False,
                 operations=("escalate",),
@@ -311,6 +317,76 @@ class CustodyPluginTests(unittest.TestCase):
         not_provider = _HostilePlugin("not-provider")
         with self.assertRaises(BP.PluginTckError):
             BP.run_tck(not_provider)
+
+    def test_tck_refuses_bad_signature_unstable_capabilities_and_lifecycle_leak(self):
+        class _Wrap(BH.HsmProvider):
+            def __init__(self, inner, *, bad_sig=False, unstable=False, leak=False):
+                self._inner = inner
+                self._bad_sig = bad_sig
+                self._unstable = unstable
+                self._leak = leak
+                self._flip = False
+
+            def capabilities(self):
+                if self._unstable:
+                    self._flip = not self._flip
+                    caps = self._inner.capabilities()
+                    return frozenset(list(caps) if self._flip else [next(iter(caps))])
+                return self._inner.capabilities()
+
+            def public_key(self, key_id):
+                return self._inner.public_key(key_id)
+
+            def sign(self, key_id, message):
+                if self._bad_sig:
+                    return b"\x00" * 64
+                return self._inner.sign(key_id, message)
+
+            def destroy_key(self, key_id):
+                if self._leak:
+                    return
+                return self._inner.destroy_key(key_id)
+
+            def close(self):
+                return self._inner.close()
+
+        class _WrappedPlugin(_ExamplePlugin):
+            kind = "bad"
+
+            def open_provider(self, **config):
+                return _Wrap(
+                    super().open_provider(**config),
+                    bad_sig=self.kind == "bad_sig",
+                    unstable=self.kind == "unstable",
+                    leak=self.kind == "leak",
+                )
+
+            def descriptor(self):
+                base = super().descriptor()
+                if self.kind == "leak":
+                    return BP.PluginDescriptor(
+                        name=base.name, version=base.version,
+                        api_version=base.api_version, package=base.package,
+                        description=base.description,
+                        algorithms=base.algorithms, hardware=False,
+                        production=False, config_fields=base.config_fields,
+                        operations=("capabilities", "public_key", "sign",
+                                    "generate_key", "destroy_key", "close"),
+                    )
+                return base
+
+        for kind, key_arg in (
+            ("bad_sig", {BH.ED25519: "tck-ed25519"}),
+            ("unstable", {BH.ED25519: "tck-ed25519"}),
+            ("leak", {BH.ED25519: "tck-ed25519"}),
+        ):
+            plugin = _WrappedPlugin()
+            plugin.kind = kind
+            with self.assertRaises(BP.PluginTckError, msg=kind):
+                BP.run_tck(
+                    plugin, config={"allow_sandbox": True},
+                    sample_keys=key_arg,
+                )
 
 
 if __name__ == "__main__":

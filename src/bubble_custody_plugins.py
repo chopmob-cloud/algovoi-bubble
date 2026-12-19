@@ -30,6 +30,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Callable, Mapping
 
 from bubble_hsm import HsmError, HsmProvider, KeySpec, verify_with_public_key
+from bubble_custody import _LADDER_ALGORITHMS
 
 PLUGIN_API_VERSION = 1
 ENTRY_POINT_GROUP = "algovoi.bubble.custody_providers"
@@ -84,6 +85,12 @@ class PluginDescriptor:
             raise PluginDescriptorError("descriptor algorithms must be a non-empty tuple")
         if any(not isinstance(a, str) or not a for a in self.algorithms):
             raise PluginDescriptorError("descriptor algorithms must be strings")
+        off_contract = sorted(set(self.algorithms) - set(_LADDER_ALGORITHMS))
+        if off_contract:
+            raise PluginDescriptorError(
+                "descriptor algorithms are outside the ladder contract: "
+                f"{off_contract}"
+            )
         if not isinstance(self.hardware, bool) or not isinstance(self.production, bool):
             raise PluginDescriptorError("descriptor hardware/production must be booleans")
         if not isinstance(self.config_fields, tuple) or any(

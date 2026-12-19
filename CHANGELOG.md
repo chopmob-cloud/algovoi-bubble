@@ -37,6 +37,19 @@ separate packages against the frozen API v1.
 - Documentation `docs/CUSTODY-PLUGIN-API.md` fixing API v1, the allowlist,
   broker boundary, compatibility policy and the TCK.
 
+### Fixed
+
+- The PKCS#11 ladder rungs now route existing ML-DSA-65 keys past the
+  Ed25519/ECDSA provider when it raises `UnsupportedAlgorithm` for an
+  ML-DSA key type, and the `pkcs11-software` and `pkcs11-enterprise` rung
+  providers are restricted to the ladder contract algorithms `ml-dsa-65` and
+  `ed25519`. Found by live software-token testing on softhsm2pqc 0.1.6;
+  see `evidence/software-token-v1.0.0-20261219.md`.
+- Additional hostile TCK coverage for bad signatures, unstable capabilities
+  and lifecycle leaks.
+- `PluginDescriptor` now refuses algorithms outside the ladder contract
+  `ml-dsa-65` and `ed25519` at load time, with CUST8 mutation coverage.
+
 ### Changed
 
 - Version bumped from 0.9.1 to 1.0.0; v1.0.0 is the last public build.

@@ -198,6 +198,36 @@ class RoutedHsmTests(unittest.TestCase):
     def test_empty_routing_refused(self):
         with self.assertRaises(ValueError):
             RoutedHsm(())
+        with self.assertRaises(ValueError):
+            RoutedHsm((_OneAlgProvider(ED25519),), algorithms=())
+
+    def test_routed_provider_skips_unsupported_public_key_and_filters_ladder(self):
+        class _LegacyRaisesUnsupported(SandboxSoftwareHsm):
+            def __init__(self):
+                super().__init__(allow_sandbox=True)
+                self._seen = []
+
+            def capabilities(self):
+                return frozenset({ED25519, ECDSA_P256_SHA256})
+
+            def public_key(self, key_id):
+                if key_id.startswith("ml-"):
+                    raise UnsupportedAlgorithm("key type ML_DSA is not supported")
+                return super().public_key(key_id)
+
+        legacy = _LegacyRaisesUnsupported()
+        ml = _OneAlgProvider(ML_DSA_65)
+        routed = RoutedHsm((legacy, ml), algorithms=(ML_DSA_65, ED25519))
+        self.assertEqual(routed.capabilities(), frozenset({ML_DSA_65, ED25519}))
+        with self.assertRaises(UnsupportedAlgorithm):
+            routed.generate_key(KeySpec(ECDSA_P256_SHA256, "p256"))
+        ml_info = routed.generate_key(KeySpec(ML_DSA_65, "ml-live-route"))
+        self.assertEqual(routed.public_key(ml_info.key_id).algorithm, ML_DSA_65)
+        msg = b"live route"
+        self.assertTrue(routed.verify(ml_info.key_id, msg, routed.sign(ml_info.key_id, msg)))
+        ed_info = routed.generate_key(KeySpec(ED25519, "ed-live-route"))
+        self.assertTrue(routed.verify(ed_info.key_id, msg, routed.sign(ed_info.key_id, msg)))
+        routed.close()
 
 
 @unittest.skipUnless(_PQC, "I10: ML-DSA-65 unavailable")
