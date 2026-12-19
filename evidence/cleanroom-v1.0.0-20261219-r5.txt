@@ -1,0 +1,111 @@
+# AlgoVoi Bubble v1.0.0 r5 software custody mitigation slice clean-room record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Code/docs commit under test: `8dd20f206d87abca1ac8b4bdace73a384d8d1427`
+Tree under test: `5c467ff1383e948ce79d3d5c0a9b21bfb375f01a`
+Gate image: `bubble-gate:r5final4` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This is an in-place v1.0.0 update, not a new version. It supersedes the earlier
+in-place v1.0.0 publish at commit
+`e2ba7a04824dffa19a3c109e6eeddc4ef4904a0c` and wheel sha256
+`c008060809027c619e43d49f714d26b369c1e64a7ef35ba4397604e376f187d6`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction. Stage 4
+live issuance remains on the owner-approval HOLD.
+
+## Change
+
+Additive software custody mitigation slice; no ERA core path changed and
+destruction keeps its existing `era_quorum.evaluate_with_quorum` I9 path with
+no veto, journal or broker dependency.
+
+- `src/era_share_vault.py` sha256
+  `8f855ed768c598e577d6125d995208b982515a600d6580e5901afb443a31cd34`:
+  Argon2id + AES-256-GCM share envelopes, version/suite/KDF floor-ceiling and
+  aggregate KDF budget checks before any KDF work, full sealed AAD binding,
+  fresh salt/nonce, and topology-first `reconstruct_checked` returning a
+  wipeable `bytearray`.
+- `src/era_custody_topology.py` sha256
+  `8c7247780500b814e0003009ec2efe111f7a74245435c81496b76da7c70f1763`:
+  declared-domain/host canonicalisation including IP-literal loopback folding
+  and compressed IPv6, effective-threshold computation and separation refusal.
+  The fields are self-reported policy lint, not an authenticated proof.
+- `src/era_action_policy.py` sha256
+  `1a72320cd4cd7f5b2b40203e170a9c29cf20818f3fd844689a7b944d005d0923`:
+  `drift`, `routine_rotation` and non-vetoable `revocation_rotation` bounds
+  (destruction and issuance are deliberately absent), strict length-prefixed
+  `phq-action-v1` purpose parsing, idempotent veto handling and finalisation
+  checks before quorum consumption.
+- `src/era_pending_intent.py` sha256
+  `7631768452cd43a40ab6e75960fc67600cb9bfaca28a575969ddd359375c6788`:
+  append-only HMAC-chained journal with an anchor file, guarded
+  `O_NOFOLLOW`/regular-file/inode reads, atomic unique-temp anchor writes,
+  rollback on anchor failure, explicit `recover_anchor()` with prefix check,
+  and replay validation under the same lock as every append.
+- Tests: 55 new tests across `tests/test_era_share_vault.py`,
+  `tests/test_era_custody_topology.py`, `tests/test_era_action_policy.py` and
+  `tests/test_era_pending_intent.py`.
+- Mutation batteries: `tools/era_share_vault_mutation_check.py` 17/17 caught
+  (vault and topology) and `tools/era_action_policy_mutation_check.py` 16/16
+  caught (policy, purpose parser, pending journal and anchor).
+- Documentation: `docs/CUSTODY-MITIGATION.md` added; README,
+  `docs/SECURITY-VALIDATION.md` and `docs/BUBBLE-CHARTER.md` updated;
+  `CHANGELOG.md` records the slice.
+
+## Independent reviews
+
+- Claude Code (`claude -p --model sonnet --effort medium`, resolved to
+  `claude-sonnet-5`) reviewed the final source packet twice after fixes:
+  final verdict **CLEAN** (no blockers; two sub-blocker observations only,
+  both fail-closed correctness notes).
+- Mistral direct (`mistral-large-latest`) blocked earlier revisions with real
+  findings (write-ahead anchor temp collision and half-commit, KDF aggregate
+  unit mismatch, incomplete loopback folding, odd-length hex contract); each
+  was fixed and covered by a test. `mistral-large-latest` then timed out at
+  600 s on the final packet; `mistral-medium-latest` reviewed the final packet
+  and returned **CLEAN**.
+- Each finding above was re-read against the source; where it held, the fix
+  carries a covering test and, where applicable, a mutation or adversarial
+  probe.
+
+## Stress and adversarial checks
+
+Run inside `bubble-gate:r5final4` from `/work/src` with
+`BUBBLE_SRC=/work/src python /tmp/custody_stress.py` (exit 0, `ok: true`,
+`failures: []`):
+
+- concurrent journal appends: 400 appends across 4 threads, 0 errors, anchor
+  sequence 400 (2.27 s)
+- concurrent veto/finalize race: 120/120 rounds satisfied the
+  never-both-finalized-and-vetoed invariant
+- malformed certificate/policy fuzz: 300/300 refused, journal stayed at seq 0
+- journal tamper probes: edit, truncate, forged record append, deleted anchor,
+  wrong anchor MAC and symlink anchor all refused
+- vault stress: 12/12 reconstructions matched the root (3.54 s), 150/150
+  ciphertext tamper probes refused
+- topology: same-host loopback aliases refused by `assert_separation(k=2)`
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r5final4` on the same tree both ended
+`GATE_EXIT=0` with no failed stages. Each run reported:
+
+- test suite: `1467 passed, 12 skipped, 150 subtests passed` (30.53 s / 30.58 s)
+- unittest discover: rc=0
+- conformance vectors: `86/86 matched`, `overall: PASS`
+- demo: `RESULT: 174/174 checks passed` on both entry points
+- KAT: rc=0 (7 families, 0 failed; ML-KEM-768 VAL 10/55 matched with 45
+  unreachable)
+- public mutation harness: `mutants=63 killed=63 survived=0 unproven=0 errors=0
+  score=100.0%`
+- private-core mutation: `mutants=84 killed=84 survived=0 unproven=0`
+- PKI 41/41, CRL 8/8, CRL-fetch 7/7, root-custody 6/6, composite-authority
+  14/14, custody 17/17, era-custody 7/7, era-quorum 40/40, era-share-vault
+  17/17, era-action-policy 16/16, KEM-binding 18/18, merge-gate 47/47
+- PKI red-team: `checks=46 sound=46 bypass=0 error=0 fail=0`
+- fault injection: `fault gate: PASS`
+- generated docs: unchanged
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `WHEEL_BYTES=258506`,
+  `WHEEL_SHA256=ade90308e3d2f6f927712754a45fcee5608b6d9dc633c144e3ebc6fbd7b56bec`,
+  `py_files: 56`, installed version `1.0.0`, wheel demo `174/174`,
+  `bubble-verify` `"ok": true`
