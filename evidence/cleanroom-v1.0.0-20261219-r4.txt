@@ -3,8 +3,9 @@
 Date: 2026-12-19 (GMT)
 Branch: `feat/v1.0.0-software-ready-ladder-plugins`
 Code/docs commit under test: `bb569d8db1c10d22e5fcdfbe9d3c86f8333129a7`
-Tree under test: `83c33c9d2772df49f9ff652a45ca0572dd58812b`
-Gate image: `bubble-gate:fix3` (`SOURCE_DATE_EPOCH=1797682200`)
+Evidence commit gated: `ae743bd241cb3042cfaf21835e64ff559e6b7884`
+Tree under test: `331e3069812bdba3d9a66b1ca86e36502a92e9c9`
+Gate image: `bubble-gate:r4final` (`SOURCE_DATE_EPOCH=1797682200`)
 
 This is an in-place v1.0.0 update, not a new version. It supersedes the
 earlier v1.0.0 publish at commit `259d4861d94b4bc524c3571c46ee3db22d9cdd23`
@@ -42,7 +43,8 @@ runs each reported:
 ## Prolonged soak
 
 Run in `bubble-gate:fix3` on 64.176.185.105 for 900 seconds with 4 worker
-processes plus a 4-process pool:
+processes plus a 4-process pool (the fixed EpochStore source hash is identical
+to the later gated tree):
 
 - stale-handle rounds: `300990`
 - thread contention rounds: `300990`
@@ -53,10 +55,10 @@ processes plus a 4-process pool:
 
 ## Clean-room gate
 
-Two independent runs of `bubble-gate:fix3` on the same code/test tree both
+Two independent runs of `bubble-gate:r4final` on the same tree both
 ended `GATE_EXIT=0` with no failed stages. Each run reported:
 
-- test suite: `1412 passed, 12 skipped, 150 subtests passed` (22.40 s / 22.24 s)
+- test suite: `1412 passed, 12 skipped, 150 subtests passed` (22.78 s / 22.64 s)
 - unittest discover: rc=0
 - conformance vectors: `86/86 matched`, `overall: PASS`
 - demo: `RESULT: 174/174 checks passed` on both entry points
@@ -69,8 +71,8 @@ ended `GATE_EXIT=0` with no failed stages. Each run reported:
 - PKI red-team: `checks=46 sound=46 bypass=0 error=0 fail=0`
 - fault injection: `fault gate: PASS`
 - generated docs: unchanged
-- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `WHEEL_BYTES=240984`,
-  `WHEEL_SHA256=b573da6ad6956adad0c6bc4df734e174e93591489436ba9184c12fd90989c52b`,
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `WHEEL_BYTES=240985`,
+  `WHEEL_SHA256=c008060809027c619e43d49f714d26b369c1e64a7ef35ba4397604e376f187d6`,
   `py_files: 52`, installed version `1.0.0`, wheel demo `174/174`,
   `bubble-verify` `"ok": true`
 
