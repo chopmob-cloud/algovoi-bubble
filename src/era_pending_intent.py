@@ -247,7 +247,10 @@ class PendingJournal:
     """Append-only HMAC journal with an anchored head and replayable state."""
 
     def __init__(self, path: pathlib.Path | str, *, mac_key: bytes,
-                 anchor_path: pathlib.Path | str, expected_head: dict | None = None):
+                 anchor_path: pathlib.Path | str, expected_head: dict | None = None,
+                 recover: bool = False):
+        if not isinstance(recover, bool):
+            raise PendingJournalError("recover must be a bool")
         self.path = pathlib.Path(os.path.abspath(str(path)))
         self.anchor_path = pathlib.Path(os.path.abspath(str(anchor_path)))
         if not isinstance(mac_key, (bytes, bytearray)) or len(mac_key) < 32:
@@ -267,7 +270,27 @@ class PendingJournal:
             self._expected_head = None
         self._validate_paths()
         with _journal_lock(self.path):
-            self._load()
+            if recover:
+                self._recover_anchor_locked()
+                self._load()
+            else:
+                self._load()
+
+    @classmethod
+    def recover(cls, path: pathlib.Path | str, *, mac_key: bytes,
+                anchor_path: pathlib.Path | str,
+                expected_head: dict | None = None) -> "PendingJournal":
+        """Open a journal after a crash between journal fsync and anchor replace.
+
+        This is the fresh-process form of :meth:`recover_anchor`: the full
+        chain is verified and the existing anchor must be a prefix of it before
+        the anchor is rewritten. The returned instance is then reopened with
+        the normal anchor check.
+        """
+        return cls(
+            path, mac_key=mac_key, anchor_path=anchor_path,
+            expected_head=expected_head, recover=True,
+        )
 
     def _validate_paths(self) -> None:
         if not self.path.parent.is_dir():
@@ -467,32 +490,37 @@ class PendingJournal:
                 raise PendingJournalError("journal head does not match expected external head")
         return records
 
+    def _recover_anchor_locked(self) -> dict:
+        records = self._load(check_anchor=False)
+        anchor = self._read_anchor()
+        head = records[-1] if records else None
+        if head is None:
+            if anchor is not None and (anchor["seq"] != 0 or anchor["mac"] != _EMPTY_PREV):
+                raise PendingJournalError("journal empty but anchor is non-empty")
+            target_seq, target_mac = 0, _EMPTY_PREV
+        else:
+            if anchor is not None and anchor["seq"] != 0:
+                if anchor["seq"] > len(records) or not hmac.compare_digest(
+                    records[anchor["seq"] - 1]["mac"], anchor["mac"]
+                ):
+                    raise PendingJournalError("anchor is not a prefix of the journal chain")
+            elif anchor is not None and anchor["mac"] != _EMPTY_PREV:
+                raise PendingJournalError("empty anchor must carry the empty MAC")
+            target_seq, target_mac = head["seq"], head["mac"]
+        self._write_anchor(target_seq, target_mac)
+        return {"seq": target_seq, "mac": target_mac}
+
     def recover_anchor(self) -> dict:
         """Re-anchor after a crash between a journal append and anchor replace.
 
         The complete chain is re-verified under the lock first. Recovery is
         refused unless the existing anchor (if any) is a prefix of that chain,
         so a deleted/replaced anchor cannot silently bless a different history.
+        A fresh process that cannot construct a normal journal after such a
+        crash uses :meth:`PendingJournal.recover` instead.
         """
         with _journal_lock(self.path):
-            records = self._load(check_anchor=False)
-            anchor = self._read_anchor()
-            head = records[-1] if records else None
-            if head is None:
-                if anchor is not None and (anchor["seq"] != 0 or anchor["mac"] != _EMPTY_PREV):
-                    raise PendingJournalError("journal empty but anchor is non-empty")
-                target_seq, target_mac = 0, _EMPTY_PREV
-            else:
-                if anchor is not None and anchor["seq"] != 0:
-                    if anchor["seq"] > len(records) or not hmac.compare_digest(
-                        records[anchor["seq"] - 1]["mac"], anchor["mac"]
-                    ):
-                        raise PendingJournalError("anchor is not a prefix of the journal chain")
-                elif anchor is not None and anchor["mac"] != _EMPTY_PREV:
-                    raise PendingJournalError("empty anchor must carry the empty MAC")
-                target_seq, target_mac = head["seq"], head["mac"]
-            self._write_anchor(target_seq, target_mac)
-            return {"seq": target_seq, "mac": target_mac}
+            return self._recover_anchor_locked()
 
     def verify(self) -> dict:
         with _journal_lock(self.path):

@@ -191,6 +191,30 @@ class PendingJournalTests(unittest.TestCase):
         with self.assertRaisesRegex(PI.PendingJournalError, "not a prefix"):
             j2.recover_anchor()
 
+    def test_fresh_process_recovery_after_crash_window(self):
+        j = self._journal()
+        j.append("rate", {"bucket": "b", "epoch": 20})
+        with mock.patch.object(j, "_write_anchor", side_effect=KeyboardInterrupt()):
+            with self.assertRaises(KeyboardInterrupt):
+                j.append("rate", {"bucket": "b", "epoch": 21})
+        with self.assertRaisesRegex(PI.PendingJournalError, "does not match anchor"):
+            self._journal()
+        recovered = PI.PendingJournal.recover(
+            self.path, mac_key=MAC, anchor_path=self.anchor,
+        )
+        self.assertEqual(recovered.verify()["seq"], 2)
+        self.assertEqual(recovered.state()["rates"]["b"], 2)
+        self.assertEqual(self._journal().verify()["seq"], 2)
+
+    def test_fresh_process_recovery_refuses_non_prefix_anchor(self):
+        j = self._journal()
+        j.append("rate", {"bucket": "b", "epoch": 20})
+        anchor = json.loads(self.anchor.read_text(encoding="utf-8"))
+        anchor["mac"] = "11" * 32
+        self.anchor.write_text(json.dumps(anchor), encoding="utf-8")
+        with self.assertRaisesRegex(PI.PendingJournalError, "not a prefix"):
+            PI.PendingJournal.recover(self.path, mac_key=MAC, anchor_path=self.anchor)
+
     def test_invalid_expected_head_and_non_int_version_refused(self):
         with self.assertRaises(PI.PendingJournalError):
             PI.PendingJournal(self.path, mac_key=MAC, anchor_path=self.anchor,

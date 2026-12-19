@@ -64,7 +64,10 @@ AI-proof claim.
   inode checks; anchor writes use a unique temporary name and a failed anchor
   write rolls the journal append back. `recover_anchor()` is an explicit
   operator recovery that re-verifies the full chain and only accepts an
-  existing anchor that is a prefix of that chain.
+  existing anchor that is a prefix of that chain. A fresh process that cannot
+  construct a normal journal after that crash window uses
+  `PendingJournal.recover(...)` (or `PendingJournal(..., recover=True)`);
+  normal construction still refuses the mismatched anchor.
 
 ## Threat mapping and limits
 
@@ -78,7 +81,7 @@ AI-proof claim.
 
 ## Validation anchors
 
-The slice is covered by 55 tests in `tests/test_era_share_vault.py`,
+The slice is covered by 57 tests in `tests/test_era_share_vault.py`,
 `tests/test_era_custody_topology.py`, `tests/test_era_action_policy.py` and
 `tests/test_era_pending_intent.py`. The mutation batteries are
 `tools/era_share_vault_mutation_check.py` (17 mutants across the vault and

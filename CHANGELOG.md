@@ -23,7 +23,10 @@ separate packages against the frozen API v1.
   unchanged I9 path) and `era_pending_intent.py` (append-only HMAC-chained
   journal with an anchored head for certificates, vetoes, finalisations and
   rate records). Stage 4 live issuance remains owner-approval HOLD; the
-  controls are software layers, not hardware custody.
+  controls are software layers, not hardware custody. `PendingJournal.recover(...)`
+  (or `recover=True`) adds the fresh-process recovery path for a crash between
+  journal fsync and anchor replace; normal construction still refuses a
+  mismatched anchor.
 - Keyed journal authentication for `era_quorum.BreathJournal`: v2 records
   carry `prev_mac` and an HMAC-SHA256 `mac` over the canonical record, chained
   from `GENESIS_MAC`. Writes require a `mac_key` of at least 32 bytes; legacy

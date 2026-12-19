@@ -18,7 +18,7 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
 liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 2026-12-19 against the v1.0.0 release tree. Raw log:
-`evidence/cleanroom-v1.0.0-20261219-r5.txt`.
+`evidence/cleanroom-v1.0.0-20261219-r6.txt`.
 
 In-place v1.0.0 hardening update: `epoch_store.EpochStore` now reloads the
 on-disk index under a per-root thread lock and an OS file lock (fcntl on POSIX,
@@ -34,7 +34,7 @@ tree; details are in the r4 evidence record.
 
 The in-place software custody slice adds `era_share_vault.py`,
 `era_custody_topology.py`, `era_action_policy.py` and `era_pending_intent.py`.
-It adds 55 tests (24 vault/topology, 31 action policy/pending intent) and two
+It adds 57 tests (24 vault/topology, 33 action policy/pending intent) and two
 mutation batteries (17/17 vault and topology, 16/16 action policy and pending
 journal). Destruction keeps the existing I9 path with no veto; issuance is not
 an action class in this slice and Stage 4 live issuance remains owner-approval
@@ -42,7 +42,7 @@ HOLD.
 
 | measure | result |
 |---|---|
-| test suite | 1467 passed, 12 skipped, 150 subtests passed (1,479 collected) |
+| test suite | 1469 passed, 12 skipped, 150 subtests passed (1,481 collected) |
 | unittest | rc=0 |
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
