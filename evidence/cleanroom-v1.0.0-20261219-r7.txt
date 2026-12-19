@@ -1,0 +1,82 @@
+# AlgoVoi Bubble v1.0.0 r7 red-team F2 missing-anchor recovery fix clean-room record
+
+Date: 2026-12-19 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Code/docs commit under test: `0799ffed1042c0ec3ddf88ee59ac2ca7f9eeaed9`
+Tree under test: `9a2b1d52a51f3ce5116ead5f4f065850989d9690`
+Gate image: `bubble-gate:r7final` (`SOURCE_DATE_EPOCH=1797682200`)
+
+This is an in-place v1.0.0 update, not a new version. It supersedes the earlier
+in-place v1.0.0 publish at commit
+`cc12d360d642fa55ed5a0cf5ba2e25ccc8e6d8cc` and wheel sha256
+`1df8d3a86308f8ad294cc0589fdcbe51ba4e60cde6bee5e77e8037650aaa90f5`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction. Stage 4
+live issuance remains on the owner-approval HOLD.
+
+## Red-team finding F2 and fix
+
+The r2 red-team retest confirmed F1 resolved and reported one new medium
+finding:
+
+- with the anchor file missing, `PendingJournal.recover(...)` skipped the
+  prefix check and accepted the current or truncated head, writing a fresh
+  anchor for it; the documented property was that recovery only accepts an
+  existing anchor that is a prefix of the chain.
+
+Fix in `src/era_pending_intent.py`:
+
+- `PendingJournal.__init__` writes an empty sequence-0 anchor at construction
+  for a new empty journal, so the only legitimate anchor-less crash, the first
+  append before any anchor replacement, still has a valid prefix anchor.
+- `_recover_anchor_locked()` refuses recovery when a non-empty journal has a
+  missing anchor: `non-empty journal has no anchor; refusing recovery without
+  a prefix`. Existing non-empty anchors must still be a prefix of the full
+  chain; empty anchors must carry the empty MAC.
+- Normal construction still refuses a mismatched or missing anchor.
+
+Regression tests added to `tests/test_era_pending_intent.py`:
+
+- `test_fresh_process_recovery_refuses_missing_anchor` (3-record journal and
+  truncated 1-record journal, anchor deleted, both refused)
+- `test_fresh_process_recovery_after_first_append_crash` (sequence-0 anchor
+  exists before first append and recovers the one-record chain)
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r7final` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1471 passed, 12 skipped, 150 subtests passed`
+- four custody modules: `59 passed`
+- public mutation harness: 63/63 killed; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `258901` bytes, sha256
+  `c083a3d48cfedd4afb11b97ad511a864a616ea3f3adfeb4e023cc72184f79cbc`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r7-gate1.log`,
+`/root/bubble-r7-gate2.log` (runs on `bubble-gate:r7final`,
+`SOURCE_DATE_EPOCH=1797682200`).
+
+## Stress and adversarial checks
+
+Run inside `bubble-gate:r7final` with the final source mounted at `/work`:
+
+- `custody_stress.py`: `ok: true`, `failures: []`
+- certificate fuzz: 300/300 refused
+- concurrent journal appends: 400 appends, 0 errors, anchor sequence 400
+  (2.201 s)
+- veto/finalize race: 120/120 rounds correct
+- vault stress: 12 reconstructions, 150/150 tamper probes refused
+- journal probes edit/truncate/delete-anchor/forged-record/wrong-anchor-MAC/
+  symlink-anchor: all refused
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `9a2b1d52a51f3ce5116ead5f4f065850989d9690` is this file alone. The wheel
+was built from the gated tree before this file was added.
