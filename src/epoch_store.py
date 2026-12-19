@@ -5,14 +5,105 @@ import json
 import os
 import stat
 import tempfile
+import threading
+import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import List
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
+
 
 class StoreError(ValueError):
     """Unified error type for all store‑related problems."""
+
+
+_STORE_LOCKS: dict[str, threading.RLock] = {}
+_STORE_LOCKS_GUARD = threading.Lock()
+_STORE_LOCK_STATE = threading.local()
+
+
+@contextmanager
+def _store_lock(root: str):
+    """Serialise store access across threads and cooperating processes."""
+    key = os.path.normcase(os.path.abspath(root))
+    with _STORE_LOCKS_GUARD:
+        thread_lock = _STORE_LOCKS.setdefault(key, threading.RLock())
+    with thread_lock:
+        depths = getattr(_STORE_LOCK_STATE, "depths", None)
+        if depths is None:
+            depths = {}
+            _STORE_LOCK_STATE.depths = depths
+        if depths.get(key, 0) > 0:
+            depths[key] += 1
+            try:
+                yield
+            finally:
+                depths[key] -= 1
+            return
+        if os.path.islink(root):
+            raise StoreError("store root must not be a symlink")
+        if fcntl is None and msvcrt is None:
+            raise StoreError("no OS file lock available; refusing store access")
+        lock_path = os.path.join(root, ".epoch-store.lock")
+        fd = None
+        handle = None
+        locked = False
+        try:
+            try:
+                fd = os.open(
+                    lock_path,
+                    os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0),
+                    0o600,
+                )
+                handle = os.fdopen(fd, "r+b")
+                fd = None
+            except OSError as exc:
+                raise StoreError("cannot open store lock") from exc
+            try:
+                if fcntl is not None:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                    locked = True
+                elif msvcrt is not None:
+                    handle.seek(0, os.SEEK_END)
+                    if handle.tell() == 0:
+                        handle.write(b"\0")
+                        handle.flush()
+                    while True:
+                        try:
+                            handle.seek(0)
+                            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                            break
+                        except OSError:
+                            time.sleep(0.05)
+                    locked = True
+            except OSError as exc:
+                raise StoreError("cannot lock store") from exc
+            depths[key] = 1
+            yield
+        finally:
+            depths.pop(key, None)
+            try:
+                if locked and handle is not None:
+                    if fcntl is not None:
+                        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                    elif msvcrt is not None:
+                        handle.seek(0)
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            finally:
+                if handle is not None:
+                    handle.close()
+                elif fd is not None:
+                    os.close(fd)
 
 
 def _check_vault_key(vault_key: bytes) -> None:
@@ -153,6 +244,11 @@ class EpochStore:
     # --------------------------------------------------------------------- #
     def eras(self) -> List[int]:
         """Return sorted list of eras that are currently stored (not destroyed)."""
+        with _store_lock(self.root):
+            self._load_index()
+            return self._eras_locked()
+
+    def _eras_locked(self) -> List[int]:
         eras = []
         for name in os.listdir(self.root):
             if name == "index.json":
@@ -175,6 +271,11 @@ class EpochStore:
 
         if not isinstance(key, (bytes, bytearray)) or len(key) != 32:
             raise StoreError("key must be exactly 32 bytes")
+        with _store_lock(self.root):
+            self._load_index()
+            self._put_locked(era, key, vault_key)
+
+    def _put_locked(self, era: int, key: bytes, vault_key: bytes) -> None:
         if era in self._destroyed or era in self._pending:
             raise StoreError("cannot resurrect a destroyed or pending-destroy era")
         path = self._era_path(era)
@@ -205,6 +306,17 @@ class EpochStore:
         self._ensure_valid_era(era)
         _check_vault_key(vault_key)
 
+        with _store_lock(self.root):
+            self._load_index()
+            return self._get_locked(era, vault_key=vault_key, current=current)
+
+    def _get_locked(
+        self,
+        era: int,
+        *,
+        vault_key: bytes,
+        current: int | None = None,
+    ) -> bytes:
         if era in self._destroyed:
             raise StoreError("era has been destroyed")
         if era in self._pending:
@@ -256,6 +368,11 @@ class EpochStore:
         if threshold <= 1:
             return []  # nothing to prune
 
+        with _store_lock(self.root):
+            self._load_index()
+            return self._prune_locked(threshold, vault_key)
+
+    def _prune_locked(self, threshold: int, vault_key: bytes) -> List[int]:
         eras_to_prune = sorted(
             {era for era in self.eras() if era < threshold}
             | {era for era in self._pending if era < threshold}

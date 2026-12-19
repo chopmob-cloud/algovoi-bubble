@@ -101,7 +101,10 @@ core adds 81 mutants in `tools/private_core_mutation_check.py`, 81/81 killed in
 the v0.5.0 release clean room (`evidence/cleanroom-v0.5.0-20261217.txt`). The
 v0.9.0 overlay adds 7 era-custody mutants and 22 era-quorum mutants, all killed
 in the v0.9.0 clean room (`evidence/cleanroom-v0.9.0-20261218.txt`); v0.9.1
-extends the era-quorum battery to 34 mutants, all killed (v1.0.0).
+extends the era-quorum battery to 34 mutants, all killed (v1.0.0). The in-place
+v1.0.0 update extends the private-core battery to 84 mutants; P84-P86 cover the
+EpochStore index reloads for put, get and eras, all 84 killed
+(`evidence/cleanroom-v1.0.0-20261219-r4.txt`).
 
 `mutation_harness.py` reports three mutually exclusive verdicts: KILLED,
 SURVIVED, UNPROVEN. The harness mutates in place and restores byte-identically.

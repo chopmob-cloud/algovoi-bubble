@@ -588,6 +588,27 @@ MUTANTS = [
         "        if False:\n            LIM.check_block_count(existing_count + 1)",
         ["tests/test_limits_wiring.py"],
     ),
+    (
+        "P84-epoch-put-reloads-index",
+        "epoch_store.py",
+        "        with _store_lock(self.root):\n            self._load_index()\n            self._put_locked(era, key, vault_key)",
+        "        with _store_lock(self.root):\n            self._put_locked(era, key, vault_key)",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P85-epoch-get-reloads-index",
+        "epoch_store.py",
+        "        with _store_lock(self.root):\n            self._load_index()\n            return self._get_locked(era, vault_key=vault_key, current=current)",
+        "        with _store_lock(self.root):\n            return self._get_locked(era, vault_key=vault_key, current=current)",
+        ["tests/test_epoch_store.py"],
+    ),
+    (
+        "P86-epoch-eras-reloads-index",
+        "epoch_store.py",
+        "        with _store_lock(self.root):\n            self._load_index()\n            return self._eras_locked()",
+        "        with _store_lock(self.root):\n            return self._eras_locked()",
+        ["tests/test_epoch_store.py"],
+    ),
 ]
 
 

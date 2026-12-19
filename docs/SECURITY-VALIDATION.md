@@ -18,18 +18,30 @@ Run in a fresh VM2 clean-room container (`python:3.12-slim`, Python 3.12.16,
 `cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1,
 liboqs 0.17.0 built into the gate image with `liboqs-python` 0.17.0) on
 2026-12-19 against the v1.0.0 release tree. Raw log:
-`evidence/cleanroom-v1.0.0-20261219-r3.txt`.
+`evidence/cleanroom-v1.0.0-20261219-r4.txt`.
+
+In-place v1.0.0 hardening update: `epoch_store.EpochStore` now reloads the
+on-disk index under a per-root thread lock and an OS file lock (fcntl on POSIX,
+retrying msvcrt byte lock on Windows) for `eras`, `put`, `get` and `prune`. A
+stale handle cannot resurrect a destroyed era or list or decrypt a restored
+destroyed file, and concurrent puts allow exactly one writer. The private-core
+mutation battery grows to P84-P86 (84/84 killed). A separate break harness
+(18 probes, 14 holds, 4 documented limits, 0 breaks) and a 900-second prolonged
+soak run (4 workers: 300,990 stale-handle rounds, 300,990 thread contention
+rounds, 43,001 crash/pending retry rounds, 300,990 fuzz rounds and 26,690
+cross-process contention rounds; zero failures) were executed on the updated
+tree; details are in the r4 evidence record.
 
 | measure | result |
 |---|---|
-| test suite | 1409 passed, 12 skipped, 150 subtests passed (1,421 collected) |
+| test suite | 1412 passed, 12 skipped, 150 subtests passed (1,424 collected) |
 | unittest | rc=0 |
 | demo (module and documented path) | 174 / 174 checks passed |
 | bubble-verify front door (installed wheel) | rc=0, `ok: true` |
 | conformance vectors | 86 / 86 matched, overall PASS |
 | NIST CAVP KAT | 7 families passed with documented unreachable cases |
 | `mutation_harness.py` | 63 mutants: 63 killed, 0 survived, 0 unproven, 0 errors, score 100.0% |
-| private-core mutation battery | 81 / 81 killed |
+| private-core mutation battery | 84 / 84 killed |
 | PKI mutation battery | 41 / 41 caught |
 | CRL mutation battery | 8 / 8 caught |
 | custody mutation battery | 17 / 17 caught |

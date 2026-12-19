@@ -39,6 +39,14 @@ separate packages against the frozen API v1.
 
 ### Fixed
 
+- In-place v1.0.0 hardening for `epoch_store.EpochStore`: `get`, `put`, `eras`
+  and `prune` now reload the on-disk index under a per-root thread lock and an
+  OS file lock (fcntl on POSIX; retrying msvcrt byte lock on Windows), so a
+  stale handle cannot resurrect a destroyed era or list or decrypt a restored
+  destroyed file, and concurrent puts allow exactly one writer. Private-core
+  mutation coverage rises to P84-P86 (84/84). Verified by the ERA break
+  harness and prolonged soak recorded in
+  `evidence/cleanroom-v1.0.0-20261219-r4.txt`.
 - The PKCS#11 ladder rungs now route existing ML-DSA-65 keys past the
   Ed25519/ECDSA provider when it raises `UnsupportedAlgorithm` for an
   ML-DSA key type, and the `pkcs11-software` and `pkcs11-enterprise` rung

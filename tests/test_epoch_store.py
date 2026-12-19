@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import unittest
 
 import epoch_store as ES
@@ -370,6 +371,60 @@ class PruneAuthenticationTests(unittest.TestCase):
     def test_a_bad_vault_key_length_is_a_store_error(self) -> None:
         with self.assertRaises(ES.StoreError):
             self.store.put(11, bytes(32), vault_key=b"short")
+
+
+class ConcurrencyAndFreshnessTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.mkdtemp()
+
+    def test_stale_handle_cannot_resurrect_a_destroyed_era(self) -> None:
+        stale = ES.EpochStore(self.tmp, window=1)
+        pruner = ES.EpochStore(self.tmp, window=1)
+        stale.put(5, KEY, vault_key=VAULT)
+        self.assertEqual(pruner.prune(10, vault_key=VAULT), [5])
+        with self.assertRaises(ES.StoreError):
+            stale.put(5, KEY, vault_key=VAULT)
+        with self.assertRaises(ES.StoreError):
+            stale.get(5, vault_key=VAULT)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, f"{5:012d}")))
+
+    def test_stale_handle_refuses_destroyed_era_even_if_file_returns(self) -> None:
+        stale_eras = ES.EpochStore(self.tmp, window=1)
+        stale_get = ES.EpochStore(self.tmp, window=1)
+        pruner = ES.EpochStore(self.tmp, window=1)
+        stale_eras.put(5, KEY, vault_key=VAULT)
+        path = os.path.join(self.tmp, f"{5:012d}")
+        ciphertext = open(path, "rb").read()
+        self.assertEqual(pruner.prune(10, vault_key=VAULT), [5])
+        with open(path, "wb") as fh:
+            fh.write(ciphertext)
+        self.assertEqual(stale_eras.eras(), [])
+        with self.assertRaises(ES.StoreError):
+            stale_get.get(5, vault_key=VAULT)
+
+    def test_concurrent_put_allows_only_one_writer(self) -> None:
+        first = ES.EpochStore(self.tmp, window=1)
+        second = ES.EpochStore(self.tmp, window=1)
+        barrier = threading.Barrier(2)
+        outcomes = []
+        keys = {id(first): KEY, id(second): bytes([7]) * 32}
+
+        def writer(store):
+            barrier.wait()
+            try:
+                store.put(5, keys[id(store)], vault_key=VAULT)
+                outcomes.append(("stored", id(store)))
+            except ES.StoreError:
+                outcomes.append(("refused", id(store)))
+
+        threads = [threading.Thread(target=writer, args=(s,)) for s in (first, second)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        self.assertEqual(sorted(state for state, _ in outcomes), ["refused", "stored"])
+        winner = next(ident for state, ident in outcomes if state == "stored")
+        self.assertEqual(first.get(5, vault_key=VAULT), keys[winner])
 
 
 if __name__ == "__main__":
