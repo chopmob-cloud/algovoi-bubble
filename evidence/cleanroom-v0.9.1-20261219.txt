@@ -1,0 +1,138 @@
+# AlgoVoi Bubble v0.9.1 release clean-room validation record
+
+Date: 2026-12-19 release cycle (GMT); gate runs completed 2026-12-19 10:10 UTC
+Repo: chopmob-cloud/algovoi-bubble
+Branch: fix/v0.9.1-redteam-findings (base 804f370 = v0.9.0 release)
+
+## Gated bytes
+
+Gated commit (code and docs): 5d2a98b4b6b4eee8ac8b83dca6fc915c929910b3
+Gated tree (git rev-parse HEAD^{tree}): a475393b691ddc5afffa0efcf1f5624b9d164b0f
+(this evidence log is added after the gate runs; the delta is this file alone.)
+
+Release wheel: algovoi_bubble-0.9.1-py3-none-any.whl, 220,143 bytes, 47 py files,
+Version 0.9.1, sha256
+05d2da10577dcb517320e38205f1653f403f4f92336c7d4cf1d513e9d883bc03
+(identical across both gate runs).
+
+## Change in this tree
+
+- `src/era_quorum.py`: BreathJournal rewrites its snapshot atomically
+  (temporary file, fsync, os.replace), requires chain_epoch and now_epoch on
+  every new record, refuses lower epochs than the last accepted record, and
+  serializes access with a per-path in-process lock plus the OS lock (the
+  Windows byte-range lock is process-owned, so the in-process lock is
+  required). `recover_torn_tail` refuses a missing journal and requires
+  expected_counters plus expected_chain_epoch/expected_now_epoch from an
+  external checkpoint; a malformed complete record is refused rather than
+  dropped. A duplicate verifier in one consume batch is refused before write.
+  `evaluate_with_quorum` caps intent and cancellation batches at 32 and 64,
+  bounds breath size at 16,384 bytes and count at 256 in both verify_breath
+  and preflight, refuses malformed/unregistered/short requests before
+  signature verification, and cross-checks the actual I9 winner with exact
+  constructed reason strings. Legacy epoch-less journal records are accepted
+  on load without advancing the epoch high-water mark.
+- `tests/test_era_quorum.py` (27 tests): Windows concurrency test now runs,
+  atomic fsync, torn-tail recovery, checkpoint-ahead refusal, missing-journal
+  refusal, malformed complete record refusal, epoch rollback refusal, preflight
+  refusal before signature checks, duplicate batch refusal, intent/cancel
+  bounds, key-role refusal tests and I9 mirror refusal.
+- `tools/era_quorum_mutation_check.py` (30/30 caught); wired into `scripts/gate.sh`
+  and `.github/workflows/ci.yml`; CI adds a Windows job for the quorum tests.
+- Version metadata updated to 0.9.1; CHANGELOG, README, CITATION, NOTICE,
+  SECURITY-VALIDATION, BUBBLE-CHARTER, BUBBLE-THREAT-MODEL, BUBBLE-ANNEX,
+  ERA-THRESHOLD-CUSTODY and claims record the patch and its disclosed limits.
+  47 src modules; 68 test modules.
+- ERA core modules (`era_kdf`, `bubble_life`, `EpochStore`, `destroy_order`,
+  `shred_intent`) and the seal format are unchanged; no new cryptographic
+  primitive. Stage 4 live issuance remains owner-approval HOLD.
+
+## Environment
+
+VM2, Docker image python:3.12-slim built from the repo Dockerfile: liboqs
+0.17.0 built from source in a builder stage, OQS_INSTALL_PATH=/opt/liboqs,
+LD_LIBRARY_PATH=/opt/liboqs/lib, Python 3.12.16, cryptography 51.0.1, cbor2
+6.3.0, pytest 9.2.0, build 1.6.1, setuptools 80.9.0, wheel 0.47.0,
+python-pkcs11 0.10.1, liboqs-python 0.17.0.
+SOURCE_DATE_EPOCH=1797674200.
+
+Commands:
+  docker build --build-arg SOURCE_DATE_EPOCH=1797674200 -t bubble-gate:v091final8 .
+  docker run --rm -e SOURCE_DATE_EPOCH=1797674200 bubble-gate:v091final8   # run 1 and run 2
+
+## Gate result, run 1 and run 2 (both GATE_EXIT=0)
+
+All gate stages rc=0 (compileall, pytest, unittest, demo, conform, kat,
+harness, private, pki, crl, crl_fetch, root_custody, authority, custody,
+era_custody, era_quorum, kem, merge_gate, redteam, fault, gen_catalogue,
+gen_table, build, wheel_install, wheel_import, wheel_demo, wheel_verify).
+Gate log sha256: run 1 26e6f5ca79a7909127a7a68136244f12664b7735b15a4ac930f6561fab84daa0;
+run 2 dc98edb33330c17fa8712cb6952aad0dae45e37409d921283826d2d475591066.
+
+pytest: 1378 passed, 12 skipped, 150 subtests passed in 25.66s
+unittest: rc=0 in both gate runs
+collected: 1,390 tests (pytest --collect-only)
+demo: RESULT: 174/174 checks passed
+bubble-verify --json (installed wheel): rc=0
+conformance: vectors 86/86 matched, overall PASS
+KAT: 7 families passed, 0 failed
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+mutation_harness: mutants=63 killed=63 survived=0 unproven=0 errors=0 score=100.0%
+private-core: mutants=81 killed=81 survived=0 unproven=0
+pki 41/41; crl 8/8; crl_fetch 7/7; root_custody 6/6; authority 14/14;
+custody 7/7; era_custody 7/7; era_quorum 30/30; kem 18/18; merge_gate 47/47;
+red-team: checks=46 sound=46 bypass=0 error=0 fail=0;
+fault gate: PASS (certificate=refused:100, crl=refused:60,
+authority_proof=refused:40, kem_ciphertext=implicit:50, allowed:0,
+unexpected:0)
+generated docs: unchanged
+wheel build/install/import rc=0; installed version 0.9.1;
+installed demo: RESULT: 174/174 checks passed
+wheel_verify rc=0
+WHEEL_FILE=algovoi_bubble-0.9.1-py3-none-any.whl
+WHEEL_BYTES=220143
+WHEEL_SHA256=05d2da10577dcb517320e38205f1653f403f4f92336c7d4cf1d513e9d883bc03
+py_files: 47
+
+Each mutation battery restored its mutated source byte-identically and ended
+green (`missed/unapplied=[]`).
+
+## Secret scan
+
+`gitleaks` 8.24.3, shipped `.gitleaks.toml`, working tree of the gated bytes:
+0 findings (`scanned ~12092297 bytes`, `no leaks found`). Planted control with a
+random `ghp_` token fired 1 finding (`CONTROL_RC=1`, `leaks found: 1`).
+
+## Second-model review (v0.9.1 packet)
+
+- Qwen4 (`qwen4`, custom endpoint): security real -> clean on the gated bytes
+  (final8 tree); security mutant -> block on the final3 packet; red team ->
+  holds on the final3 packet.
+- Mistral (`mistral-large-4`, direct API): security real -> clean on the
+  gated bytes; security mutant -> block on the final3 packet; red team reply
+  was truncated by the model token budget and is recorded as no verdict.
+- Claude Code (`claude -p --model sonnet --effort medium`): security real ->
+  clean on the final3 packet; finals 4-8 could not be re-run because the
+  CLI hit its session limit (resets 11:20), so its final8 verdict is absent.
+- DeepSeek (`deepseek-ai/deepseek-v4.1-flash-1017`, `enable_thinking=False`):
+  security real -> block, security mutant -> block, red team -> broken on
+  earlier packets; its findings were availability/documentation points and
+  mirror-maintenance points, not a bypass of the tested code paths. Its
+  claims that exact-set membership is a substring check or that a stale
+  operator checkpoint is accepted without the checkpoint's own trust are
+  refuted by the quoted code: `_refusal` reason strings are compared with
+  `in reason_set` (full-string equality, not substring), and recovery now
+  requires expected_counters plus expected epochs from the caller's checkpoint.
+  This lane is recorded as block/broken, not clean.
+
+Docs arithmetic (v0.9.1, 47 modules, 68 test modules, 1378 passed/12 skipped/
+150 subtests, 1,390 collected, 63 module mutants, PKI 41/41, CRL 8/8,
+CRL fetch 7/7, root custody 6/6, authority 14/14, custody 7/7, era custody
+7/7, era quorum 30/30, KEM 18/18, merge gate 47/47, private-core 81/81,
+cleanroom-v0.9.1-20261219.txt) was checked against the run.
