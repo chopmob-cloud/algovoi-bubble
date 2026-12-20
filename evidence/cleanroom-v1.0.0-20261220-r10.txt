@@ -1,0 +1,66 @@
+# AlgoVoi Bubble v1.0.0 r10 estate scope clean-room record
+
+Date: 2026-12-20 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Tree under test: `1591c3bb92d9784ee6b93216af400a89a63b49d6`
+Gate image: `bubble-gate:r10final` (`SOURCE_DATE_EPOCH=1797724800`)
+
+This is an in-place v1.0.0 documentation update, not a new version or runtime
+change. It supersedes the r9 in-place publish at commit
+`02acbd749ea49d44d18eb82d36c8716c9b62b553` and wheel sha256
+`163bf9d5450037a59b65f6541f7c41881b7cd7f87e030dba04695bea533fc68f`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction.
+
+## Change
+
+Stage 2 portfolio hygiene: a README "Scope in the AlgoVoi estate" table that
+keeps adjacent AlgoVoi packages separate from Bubble v1.0.0:
+
+- `algovoi-substrate-pqc` 0.1.3 is a separate substrate-author utility for JCS
+  canonical bytes and the `signature_algorithm` registry; outside Bubble
+  v1.0.0, not a dependency or evidence claim, and no independent audit.
+- `avm-algovoi-falcon` is a separate Falcon-1024 key and Algorand account
+  asset; outside Bubble v1.0.0 and not a dependency or evidence claim.
+- `substrate2` is private, unpublished PQC, Keystone and federation
+  development; outside Bubble v1.0.0.
+- `CHANGELOG.md` records the documentation-only estate scope update.
+- No runtime Python file changed. Runtime behaviour, tests and version are
+  unchanged; the wheel hash changes only because README metadata is packaged.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r10final` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1471 passed, 12 skipped, 150 subtests passed` (29.39 s / 29.73 s)
+- public mutation harness: 63/63 killed; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16; KEM: 18/18;
+  merge-gate: 47/47
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- demo: 174/174; conformance: 86/86 matched; KAT: PASS
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `259992` bytes, sha256
+  `f653386aaec8251bddeba6fb0d85766d41a5d302e81213de71527a0dea865202`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r10-gate1.log`,
+`/root/bubble-r10-gate2.log` (runs on `bubble-gate:r10final`,
+`SOURCE_DATE_EPOCH=1797724800`). The log copies are also in the session
+scratch directory.
+
+## Change-diff validation
+
+The change diff only (not the unchanged repository) was sent to two reviewers:
+
+- Claude Code (`claude -p --model sonnet --effort medium`): PASS on the change
+  diff, with no blocking findings.
+- Qwen (`qwen4` via the local relay): PASS on the change diff, with no blocking
+  findings.
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `1591c3bb92d9784ee6b93216af400a89a63b49d6` is this file alone. The wheel
+was built from the gated tree before this file was added.

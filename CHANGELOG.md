@@ -16,6 +16,9 @@ entries retain the historical "owner-approval HOLD" wording; that pending
 gate does not describe the v1.0.0 position. Historical entries may also say
 "independent review" or "independent red-team" for internal adversarial or
 model review; none is a named independent third-party audit.
+Documentation update (in-place): the README now carries an estate scope table naming
+algovoi-substrate-pqc, avm-algovoi-falcon and the private substrate2 tree as separate
+from Bubble v1.0.0.
 
 ### Added
 

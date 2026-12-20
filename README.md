@@ -49,6 +49,17 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 | [`kat/KAT-README.md`](kat/KAT-README.md) | the NIST CAVP fixtures, and how to substitute your own |
 | [`docs/CHAIN-CATALOGUE.md`](docs/CHAIN-CATALOGUE.md) | every chain the DeFiLlama source lists, bound or not |
 
+## Scope in the AlgoVoi estate
+
+Bubble v1.0.0 is the protocol reference release in this repository. Adjacent packages are separate and are not part of, dependencies of, or evidence for Bubble v1.0.0:
+
+| Repository or package | Relationship to Bubble v1.0.0 |
+|---|---|
+| `algovoi-bubble` (this repository) | The Bubble protocol reference release; the only code covered by the v1.0.0 clean-room evidence. |
+| `algovoi-substrate-pqc` 0.1.3 | Separate substrate-author utility for JCS canonical bytes and the `signature_algorithm` registry (ES256, Ed25519, Falcon-1024, ML-DSA-65). Outside Bubble v1.0.0; not a Bubble dependency or evidence claim, and no independent audit. |
+| `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
+| `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.0. |
+
 ## Install and run
 
 ```bash
