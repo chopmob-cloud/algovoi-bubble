@@ -1,0 +1,71 @@
+# AlgoVoi Bubble v1.0.0 r11 Stage 3 brief and IETF reference clean-room record
+
+Date: 2026-12-20 (GMT)
+Branch: `feat/v1.0.0-software-ready-ladder-plugins`
+Tree under test: `4d12473ec1a3189c47492d95d3b0f19a3e91e203`
+Gate image: `bubble-gate:r11final` (`SOURCE_DATE_EPOCH=1797724800`)
+
+This is an in-place v1.0.0 documentation update, not a new version or runtime
+change. It supersedes the r10 in-place publish at commit
+`c3d992412cfeb40e52f84ee535da0ba213f961ed` and wheel sha256
+`f653386aaec8251bddeba6fb0d85766d41a5d302e81213de71527a0dea865202`. The same
+v1.0.0 tag, release and asset name are updated by owner instruction.
+
+## Change
+
+Stage 3 preparation and reference accuracy:
+
+- `outreach/human-audit/AUDIT_BRIEF.md` refreshed from the v0.6.1 HSM-only brief
+  to the v1.0.0 r11 full-release external audit brief. It scopes the shipped
+  crypto composition, ERA threshold custody, operational core, PKI/CRL/SCITT
+  and custody adapters; states the disclosed limits; gives reproduction steps;
+  records dispositions of the v0.6.1 open items; and leaves the reviewer type,
+  budget, window and publication terms to the owner before any approach.
+- `README.md` current clean-room evidence pointers now cite the r11 record;
+  the IETF reference is updated to `draft-av-bubble-pqc-01` (posted 2026-12-19,
+  expires 2027-06-22); the clean-room description is corrected to a fresh
+  container on 2026-12-20.
+- `CHANGELOG.md` records the documentation-only update.
+- No runtime Python file changed. Runtime behaviour, tests and version are
+  unchanged; the wheel hash changes only because README metadata is packaged.
+
+## Clean-room gate
+
+Two independent runs of `bubble-gate:r11final` on the same tree both ended
+`GATE_EXIT=0`:
+
+- `1471 passed, 12 skipped, 150 subtests passed` (30.38 s / 29.87 s)
+- public mutation harness: 63/63 killed + 0 unproven; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16; KEM: 18/18;
+  merge-gate: 47/47
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- demo: 174/174; conformance: 86/86 matched; KAT: PASS
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `259996` bytes, sha256
+  `782b188f80327ccec861acad76b154f8d4808fc5eb53505ef66ddeb850a9e903`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs on the test server: `/root/bubble-r11-gate1.log`,
+`/root/bubble-r11-gate2.log` (runs on `bubble-gate:r11final`,
+`SOURCE_DATE_EPOCH=1797724800`). The log copies are also in the session
+scratch directory.
+
+## Change-diff validation
+
+The change diff only (not the unchanged repository) was sent to two reviewers:
+
+- Claude Code (`claude -p --model sonnet --effort medium`): PASS on the final
+  change diff, with no blocking findings.
+- Qwen (`qwen4` via the local relay): PASS on the revised change diff after
+  addressing its first-round findings (old v0.6.1 open items restored with
+  dispositions; private-core and liboqs pins cited; unsupported directional
+  claim removed); no blocking findings on the final pass.
+
+## Evidence delta
+
+This evidence file is added after the gate run; the tree delta from the gated
+tree `4d12473ec1a3189c47492d95d3b0f19a3e91e203` is this file alone. The wheel
+was built from the gated tree before this file was added. The wheel sha256
+and source commit are recorded on the v1.0.0 release page.

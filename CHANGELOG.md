@@ -19,6 +19,9 @@ model review; none is a named independent third-party audit.
 Documentation update (in-place): the README now carries an estate scope table naming
 algovoi-substrate-pqc, avm-algovoi-falcon and the private substrate2 tree as separate
 from Bubble v1.0.0.
+Documentation update (in-place): README current evidence pointers now cite the r11
+record and the IETF reference is updated to draft-av-bubble-pqc-01 (posted
+2026-12-19, expires 2027-06-22); the external audit brief is refreshed to v1.0.0.
 
 ### Added
 
