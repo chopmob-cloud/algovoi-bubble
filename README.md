@@ -57,12 +57,12 @@ Bubble binds an era key to a *habitat*, a digest of the chain it belongs to. The
 
 Bubble v1.0.0 is the protocol reference release in this repository. Adjacent packages are separate and are not part of, dependencies of, or evidence for Bubble v1.0.0.
 
-A separate post-v1 production hardening line, `algovoi-bubble-production`, is now in development. It is a private repository for production control overlays around the frozen v1.0.0 core: deployment profile, broker, audit, witness, ceremony and rotation controls. It is not part of v1.0.0, not published and not a release.
+A separate post-v1 production hardening line, `algovoi-bubble-production`, is published as a public repository and as `algovoi-bubble-production` 0.1.0 on PyPI. It carries production control overlays around the frozen v1.0.0 core: deployment profile, broker, audit, witness, ceremony and rotation controls. It is not part of v1.0.0 or its evidence bundle; Stage 6 shadow-pilot status is recorded in that repository.
 
 | Repository or package | Relationship to Bubble v1.0.0 |
 |---|---|
 | `algovoi-bubble` (this repository) | The Bubble protocol reference release; the only code covered by the v1.0.0 clean-room evidence. |
-| `algovoi-bubble-production` (private, in development) | Separate post-v1 production hardening line around the frozen v1.0.0 core. In development, unpublished, and outside v1.0.0. |
+| `algovoi-bubble-production` (public, 0.1.0) | Separate post-v1 production hardening line around the frozen v1.0.0 core. Public and published to PyPI; outside v1.0.0 and its evidence bundle. |
 | `algovoi-substrate-pqc` 0.1.3 | Separate substrate-author utility for JCS canonical bytes and the `signature_algorithm` registry (ES256, Ed25519, Falcon-1024, ML-DSA-65). Outside Bubble v1.0.0; not a Bubble dependency or evidence claim, and no independent audit. |
 | `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
 | `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.0. |
