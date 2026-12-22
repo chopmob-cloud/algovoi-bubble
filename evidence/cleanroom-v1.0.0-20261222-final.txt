@@ -1,0 +1,134 @@
+# AlgoVoi Bubble v1.0.0 F4/F5 final clean-room record
+
+Date: 2026-12-22 (GMT)
+Commit under test: `808cb89204e62b200ebe60a92bdca59122077544`
+Source: independent red-team retest 5 clean-room gate log (result sheet
+`bubble-core-f4f5-redteam-retest5`). Build epoch `SOURCE_DATE_EPOCH=1767225600`;
+the same tree rebuilt at `SOURCE_DATE_EPOCH=1797932798` yields a 261,180 B wheel
+with sha256 `0f099e7ade3d40d37525df4af2e577971d9588def3674bf74c8b468e0e27ad6f`.
+
+Counts: 1480 passed, 12 skipped, 150 subtests passed; public mutation harness
+67/67 killed; wheel `algovoi_bubble-1.0.0-py3-none-any.whl`, 261,180 B,
+sha256 `4a8be00c7d7309dad47aa25250caa87419e78fed144e2b9d38dba6a4b3cf9d1a`.
+
+=== 0. tree identity ===
+commit: (no git metadata in this tree)
+d4409ac92b25f803e5a68ae95b740473e0e6da3c411b18caedaca2bdff456cd3  src/bubble_version.py
+b0fb0bd11bed796a036bc24cbaa351fcef74b5011c8d3ae3d2188203e20803d9  src/bubble_hsm_pkcs11.py
+4:__version__ = "1.0.0"
+=== 1. compileall ===
+compileall rc=0
+=== 2. pytest (tests + test_sats.py) ===
+pytest rc=0
+.....................................................               [100%]
+1480 passed, 12 skipped, 150 subtests passed in 30.17s
+=== 3. unittest discover ===
+unittest rc=0
+Ran 1364 tests in 27.255s
+
+OK (skipped=4)
+=== 4. demo (module) ===
+demo rc=0
+RESULT: 174/174 checks passed
+=== 5. conformance ===
+conform rc=0
+vectors: 86/86 matched
+overall: PASS
+=== 6. KAT ===
+kat rc=0
+  mldsa_keygen_pk: 25/25 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_mu: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mldsa_sigver_noctx: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_prehash: 12/15 matched, 3 unreachable, 0 failed [PASS]
+  mldsa_sigver_pure: 15/15 matched, 0 unreachable, 0 failed [PASS]
+  mlkem_encapdecap: 10/55 matched, 45 unreachable, 0 failed [PASS]
+  mlkem_keygen_ek: 25/25 matched, 0 unreachable, 0 failed [PASS]
+=== 7. mutation_harness (module mutants) ===
+harness rc=0
+SHRED05-custody-seals-derived KILLED rc=1 wall=0.542s nskip=0 =========================== short test summary info ============================ | FAILED tests/test_era_shred.py::ShredTests::test_custody_cannot_seal_but_still_opens_old_data | 1 failed, 7 passed in 0.23s
+---- summary ----
+mutants=67 killed=67 survived=0 unproven=0 errors=0 score=100.0%
+=== 8. private-core battery ===
+private rc=0
+P86-epoch-eras-reloads-index             KILLED
+mutants=84 killed=84 survived=0 unproven=0
+=== 9. pki battery ===
+pki rc=0
+
+SUMMARY: 41/41 caught; missed/unapplied=[]
+=== 10. crl battery ===
+crl rc=0
+
+SUMMARY: 8/8 caught; missed/unapplied=[]
+=== 11. crl_fetch battery ===
+crl_fetch rc=0
+
+SUMMARY: 7/7 caught; missed/unapplied=[]
+=== 12. root_custody battery ===
+root_custody rc=0
+
+SUMMARY: 6/6 caught; missed/unapplied=[]
+=== 13. authority battery ===
+authority rc=0
+
+SUMMARY: 14/14 caught; missed/unapplied=[]
+=== 13b. custody battery ===
+custody rc=0
+
+SUMMARY: 17/17 caught; missed/unapplied=[]
+=== 13c. era_custody battery ===
+era_custody rc=0
+
+SUMMARY: 7/7 caught; missed/unapplied=[]
+=== 13d. era_quorum battery ===
+era_quorum rc=0
+
+SUMMARY: 40/40 caught; missed/unapplied=[]
+=== 13e. era_share_vault battery ===
+era_share_vault rc=0
+
+SUMMARY: 17/17 caught; missed/unapplied=[]
+=== 13f. era_action_policy battery ===
+era_action_policy rc=0
+
+SUMMARY: 16/16 caught; missed/unapplied=[]
+=== 14. kem_binding battery ===
+kem rc=0
+SUMMARY: mutants=18 killed=18 survived=0 unproven=0 errors=0 score=100.0%
+Result written to /work/kem-mutation-result.json
+=== 15. merge_gate battery ===
+merge_gate rc=0
+
+SUMMARY: 47/47 caught; missed/unapplied=[]
+=== 16. red-team battery ===
+redteam rc=0
+
+SUMMARY: checks=46 sound=46 bypass=0 error=0 fail=0
+=== 17. fault injection ===
+fault rc=0
+fault gate: PASS
+FAULT_SUMMARY: certificate=refused:100/implicit:0/allowed:0/unexpected:0 crl=refused:60/implicit:0/allowed:0/unexpected:0 authority_proof=refused:40/implicit:0/allowed:0/unexpected:0 kem_ciphertext=refused:0/implicit:50/allowed:0/unexpected:0
+=== 18. generated documents ===
+gen_catalogue rc=0
+gen_table rc=0
+generated docs: unchanged
+=== 19. wheel build (SOURCE_DATE_EPOCH) ===
+SOURCE_DATE_EPOCH=1767225600
+build rc=0
+removing build/bdist.linux-x86_64/wheel
+Successfully built algovoi_bubble-1.0.0-py3-none-any.whl
+=== 20. wheel install, import, demo, verify ===
+wheel_install rc=0
+wheel_import rc=0
+installed version 1.0.0
+wheel_demo rc=0
+RESULT: 174/174 checks passed
+wheel_verify rc=0
+  "ok": true,
+=== 21. wheel sha and file count ===
+WHEEL_FILE=algovoi_bubble-1.0.0-py3-none-any.whl
+WHEEL_BYTES=261180
+WHEEL_SHA256=4a8be00c7d7309dad47aa25250caa87419e78fed144e2b9d38dba6a4b3cf9d1a
+py_files: 56
+=== GATE SCRIPT DONE ===
+GATE_EXIT=0

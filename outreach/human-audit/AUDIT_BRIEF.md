@@ -79,18 +79,20 @@ organisational key ceremonies. Those may be separate engagements.
 - Release: `v1.0.0`, current in-place revision r12 with the F4/F5 core fixes. The source commit and
   annotated `v1.0.0` tag object are on the release page and `main`; the gated
   source tree, wheel size and wheel sha256 are in
-  `evidence/cleanroom-v1.0.0-20261222-r12.txt` and on the release page.
+  `evidence/cleanroom-v1.0.0-20261222-final.txt` and on the release page.
 - Wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`.
   https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v1.0.0/algovoi_bubble-1.0.0-py3-none-any.whl
-- Clean-room record for r12:
+- Clean-room records: the current tree is
+  `evidence/cleanroom-v1.0.0-20261222-final.txt` (1,480 passed, 12 skipped,
+  150 subtests; wheel 261,180 B, sha256
+  `4a8be00c7d7309dad47aa25250caa87419e78fed144e2b9d38dba6a4b3cf9d1a`,
+  `SOURCE_DATE_EPOCH=1767225600`). The r12 log is
   `evidence/cleanroom-v1.0.0-20261222-r12.txt` (1,479 passed before the F4/F5
-  provenance test) and `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (the follow-up
-  F4/F5 retest: 1,480 passed), with r11 in
-  `evidence/cleanroom-v1.0.0-20261220-r11.txt`, r10 in
+  provenance test; `SOURCE_DATE_EPOCH=1797932798`) and the F4/F5 retest record is
+  `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (1,480 passed on `ed4b7da`), with
+  r11 in `evidence/cleanroom-v1.0.0-20261220-r11.txt`, r10 in
   `evidence/cleanroom-v1.0.0-20261220-r10.txt` and r9 in
-  `evidence/cleanroom-v1.0.0-20261219-r9.txt`. The r12 evidence records the
-  gate runs on an image built from the repository Dockerfile
-  (`SOURCE_DATE_EPOCH=1797932798`) and their measured result.
+  `evidence/cleanroom-v1.0.0-20261219-r9.txt`.
 - Measured gate figures from the r12 record and F4/F5 retest: 1,480 passed, 12 skipped,
   150 subtests passed; public mutation harness 67/67 killed; private-core 84/84
   (`evidence/cleanroom-v1.0.0-20261222-f4f5.txt`); PKI 41/41; CRL 8/8;
@@ -169,13 +171,13 @@ r12 gate image pins cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build
 `53cad902c0e2b9104de2497c0cf2c86d1f6a2b83`, pinned in `Dockerfile`). From a
 clean checkout of the r12 release commit on `main`:
 
-    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1797932798 .)
+    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1767225600 .)
     docker run --rm "$cid" sh scripts/gate.sh
 
 Expected headline: `GATE PASS`, `GATE_EXIT=0`, 1,480 passed and 12 skipped,
 67/67 public mutants killed, 22 mutation batteries gated, demo 174/174,
 conformance 86/86, KAT PASS with the unreachable counts above. The gate rebuilds
-the wheel and prints `WHEEL_SHA256`; compare it with the r12 record, or pass
+the wheel and prints `WHEEL_SHA256`; compare it with the final record, or pass
 `EXPECTED_WHEEL_SHA256=<sha>` to make the gate fail on a mismatch.
 
 To test the published wheel directly:
@@ -191,7 +193,7 @@ and never committed. No production systems are in scope.
 ## 6. What a good engagement looks like
 
 - A named lead, a fixed scope from section 2, a fixed window and a written
-  verdict tied to the wheel sha256 recorded in the r12 evidence file and on the release page.
+  verdict tied to the wheel sha256 recorded in the final evidence file and on the release page.
 - A report that separates confirmed breaks, unreproduced concerns and tested
   non-findings; a clean report should say what was tested and what was not.
 - Any break includes a minimal reproducer or exact steps against the published
