@@ -4,13 +4,16 @@
 These tests are not fixes. They pin what the shipped code does so the public
 claims cannot drift from the implementation again:
 
-* earlier era keys derive every later era key through the ratchet;
-* a retained seed rederives an era key after EpochStore.prune removes the
-  stored copy;
-* bubble-verify uses bubble_life.key_at and does not call ML-KEM;
+* earlier legacy era keys derive every later era key through the ratchet;
+* a retained seed rederives a legacy derived era key after EpochStore.prune
+  removes the stored copy (the EpochStore.put path);
+* EpochStore.create keys are random and are not seed-rederivable, so the stored
+  copy is the only copy and r12 shredding covers them;
+* the bubble-verify demo uses EpochStore.create and bubble_life.seal, and does
+  not call bubble_life.key_at or ML-KEM;
 * era_kdf.derive_era_key and bubble_life.key_at are distinct constructions;
 * destroy_order removes process copies but does not prevent rederivation from
-  a retained seed.
+  a retained seed for derived keys.
 """
 
 import tempfile
@@ -129,6 +132,19 @@ class DestroyOrderRetainedSeedTests(unittest.TestCase):
             bubble_life.open_(rederived, blob, epoch=era, habitat=HABITAT),
             message,
         )
+
+
+class EpochStoreProvenanceContractTests(unittest.TestCase):
+    def test_provenance_limits_are_documented_on_the_api(self):
+        put_doc = epoch_store.EpochStore.put.__doc__ or ""
+        destroy_doc = epoch_store.EpochStore.destroy.__doc__ or ""
+        prune_doc = epoch_store.EpochStore.prune.__doc__ or ""
+        for text in (put_doc, destroy_doc, prune_doc):
+            self.assertIn("create", text)
+        self.assertIn("Provenance is not verified", put_doc)
+        self.assertIn("rederive", put_doc)
+        self.assertIn("rederive", destroy_doc)
+        self.assertIn("put", prune_doc)
 
 
 if __name__ == "__main__":
