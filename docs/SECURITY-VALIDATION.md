@@ -25,7 +25,13 @@
 - **No production adoption or independent certification.** This is a reference
   implementation and evaluation record; Stage 4 live issuance is outside scope.
 
-## v1.0.0 final public build validation record (2026-12-19)
+## v1.0.0 final public build validation record (2026-12-19, historical)
+
+This dated record describes the 2026-12-19 v1.0.0 build. It is retained as
+history and is superseded by the r12 in-place update and the F4/F5 core fixes;
+current figures are in `README.md` and
+`evidence/cleanroom-v1.0.0-20261222-r12.txt` (1,479 passed before the added F4/F5
+test; 1,480 in the follow-up retest).
 
 Terminal public build. Adds HMAC-SHA256 chained BreathJournal v2 records
 with a MAC-authenticated legacy migration checkpoint that pins the exact

@@ -145,9 +145,10 @@ Explicitly not covered, and not claimed:
 - **FALCON01 is killed in the clean-room gate image and still unproven in CI
   without liboqs.** `falcon_agility.py` is optional agility code; its verify
   guard mutant is exercised wherever liboqs is present. The clean-room gate
-  image builds liboqs 0.17.0 with `liboqs-python` 0.17.0, and the 2026-12-18
-  v0.9.0 run reports 63/63 killed, score 100.0%
-  (`evidence/cleanroom-v0.9.0-20261218.txt`). GitHub CI (ubuntu-latest,
+  image builds liboqs 0.17.0 with `liboqs-python` 0.17.0, and the r12 run
+  reports 67/67 killed, score 100.0%
+  (`evidence/cleanroom-v1.0.0-20261222-r12.txt`); the historical 2026-12-18
+  v0.9.0 run reported 63/63 (`evidence/cleanroom-v0.9.0-20261218.txt`). GitHub CI (ubuntu-latest,
   no liboqs) still classifies the mutant unproven, its covering test
   early-returning on the refusal path; it is never counted as a pass. An
   earlier liboqs-host record (`evidence/cleanroom-liboqs-20261215.txt`,
@@ -163,11 +164,12 @@ The guards above are not asserted; they are exercised:
   (`evidence/cleanroom-public-20261215.txt`); PKI red-team battery 46/46 sound
   (`evidence/pki-redteam-20261215.txt`); fault injection 0 allowed / 0
   unexpected (`evidence/pki-sidechannel-fault-20261215.txt`).
-- 63 single-point mutants across 19 modules, each killed by a named test:
-  63 killed in the clean-room gate image on 2026-12-18
-  (`evidence/cleanroom-v0.9.0-20261218.txt`); GitHub CI without liboqs
-  reports 62 killed + 1 unproven (FALCON01, whose covering test early-returns
-  on the refusal path there, so it is classified unproven, never a pass). The
+- 67 single-point mutants across 19 modules, each killed by a named test:
+  67 killed in the r12 clean-room gate image
+  (`evidence/cleanroom-v1.0.0-20261222-r12.txt`); the historical 2026-12-18
+  v0.9.0 run reported 63 killed. GitHub CI without liboqs leaves FALCON01
+  unproven (its covering test early-returns on the refusal path there, so it is
+  classified unproven, never a pass). The
   MW02 constructor mutant is killed in both. The PKI layer adds
   41 mutants (41/41 killed) via `tools/pki_mutation_check.py`; the
   merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 7 (7/7),
