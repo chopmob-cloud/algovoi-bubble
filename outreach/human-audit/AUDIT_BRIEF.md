@@ -84,7 +84,8 @@ organisational key ceremonies. Those may be separate engagements.
   https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v1.0.0/algovoi_bubble-1.0.0-py3-none-any.whl
 - Clean-room record for r12:
   `evidence/cleanroom-v1.0.0-20261222-r12.txt` (1,479 passed before the F4/F5
-  provenance test; the follow-up F4/F5 retest reports 1,480 passed), with r11 in
+  provenance test) and `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (the follow-up
+  F4/F5 retest: 1,480 passed), with r11 in
   `evidence/cleanroom-v1.0.0-20261220-r11.txt`, r10 in
   `evidence/cleanroom-v1.0.0-20261220-r10.txt` and r9 in
   `evidence/cleanroom-v1.0.0-20261219-r9.txt`. The r12 evidence records the
@@ -92,7 +93,7 @@ organisational key ceremonies. Those may be separate engagements.
   (`SOURCE_DATE_EPOCH=1797932798`) and their measured result.
 - Measured gate figures from the r12 record and F4/F5 retest: 1,480 passed, 12 skipped,
   150 subtests passed; public mutation harness 67/67 killed; private-core 84/84
-  (`evidence/cleanroom-v1.0.0-20261222-r12.txt`); PKI 41/41; CRL 8/8;
+  (`evidence/cleanroom-v1.0.0-20261222-f4f5.txt`); PKI 41/41; CRL 8/8;
   CRL fetch 7/7; root custody 6/6; composite authority 14/14; custody 17/17;
   ERA custody 7/7; era quorum 40/40; era share vault 17/17; era action policy
   16/16; KEM 18/18; merge gate 47/47; PKI red-team battery 46/46 sound with
@@ -168,7 +169,7 @@ r12 gate image pins cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build
 `53cad902c0e2b9104de2497c0cf2c86d1f6a2b83`, pinned in `Dockerfile`). From a
 clean checkout of the r12 release commit on `main`:
 
-    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1797724800 .)
+    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1797932798 .)
     docker run --rm "$cid" sh scripts/gate.sh
 
 Expected headline: `GATE PASS`, `GATE_EXIT=0`, 1,480 passed and 12 skipped,

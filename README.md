@@ -164,7 +164,7 @@ r12 tree; the raw r12 log is
 The r12 log reports **1479 passed, 12 skipped, 150 subtests passed** (1,491
 collected; unittest rc=0); the follow-up F4/F5 clean-room retest after the
 provenance contract test reports **1480 passed, 12 skipped, 150 subtests passed**
-(1,492 collected), conformance 86/86, demo 174/174 on both entry
+(1,492 collected, `evidence/cleanroom-v1.0.0-20261222-f4f5.txt`), conformance 86/86, demo 174/174 on both entry
 points, KAT 7 families with 0 failed (ML-KEM-768 VAL 10/55 matched with 45
 unreachable), `mutation_harness.py` 67 mutants: 67 killed + 0 unproven (score
 100.0%), PKI mutation 41/41, CRL 8/8, custody 17/17, CRL fetch 7/7, root
@@ -202,7 +202,7 @@ object in this repository. An earlier gate ran on 2026-12-10 at commit `602f93f`
 
 | check | result |
 |---|---|
-| test suite | **1480 passed, 12 skipped** (1,492 collected, plus **150 subtests passed**; follow-up F4/F5 clean-room retest; the r12 log records 1479 before the added provenance test, `evidence/cleanroom-v1.0.0-20261222-r12.txt`) |
+| test suite | **1480 passed, 12 skipped** (1,492 collected, plus **150 subtests passed**; follow-up F4/F5 clean-room retest, `evidence/cleanroom-v1.0.0-20261222-f4f5.txt`; the r12 log records 1479 before the added provenance test, `evidence/cleanroom-v1.0.0-20261222-r12.txt`) |
 | SCITT adapter | live registration + ES256/Ed25519/MMR receipt verification proven against vcon-dev/scittles and sebbi.pro (SCRAPI-11); the TS URL is operator-chosen, any trusted SCITT service works |
 | demo (testnets + mainnet + 116-habitat sweep) | **174 / 174** |
 | conformance vectors | **86 / 86**, 11 families (run from a repository clone; `vectors/` is not in the wheel) |
@@ -314,7 +314,7 @@ The composition rules and object lifecycle are published as Internet-Draft
 | path | contents |
 |---|---|
 | `src/` | 56 py files including the author-kit package: the reference implementation, the operational core (sealing, custody, ledger, epoch storage, lifecycle, signing, pack verification and supporting modules), the SCITT binding, the PKI layer, CRL and CRL fetch, root-key custody, composite authority, KEM binding, the HSM custody adapters (ECDSA P-256, Ed25519 and ML-DSA-65), the optional authority-key custody ladder and AWS KMS adapter (`bubble_custody.py`, `bubble_hsm_kms.py`), X448 key agreement, the Shamir threshold split, the ERA front door (`era_verify.py`), the additive ERA overlays (`era_custody.py`, `era_quorum.py`, `era_share_vault.py`, `era_custody_topology.py`, `era_action_policy.py`, `era_pending_intent.py`) and the demo |
-| `tests/` | 74 test modules plus the 25-test root `test_sats.py`; 1,480 passed and 12 skipped in the F4/F5 clean-room retest (the r12 log records 1,479 before the added provenance test, `evidence/cleanroom-v1.0.0-20261222-r12.txt`) |
+| `tests/` | 74 test modules plus the 25-test root `test_sats.py`; 1,480 passed and 12 skipped in the F4/F5 clean-room retest (`evidence/cleanroom-v1.0.0-20261222-f4f5.txt`; the r12 log records 1,479 before the added provenance test, `evidence/cleanroom-v1.0.0-20261222-r12.txt`) |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |

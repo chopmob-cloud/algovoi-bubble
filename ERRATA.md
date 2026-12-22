@@ -46,8 +46,9 @@ and habitat into the key applies to `era_kdf.derive_era_key`.
 - `docs/claims.md` names 15 test files that are not in this repository. Its preamble
   treats such rows as historical claims that are not re-proved here.
 - `docs/claims.md` cites the r12 clean-room log
-  `evidence/cleanroom-v1.0.0-20261222-r12.txt` and the F4/F5 retest (1480 passed,
-  12 skipped). The r12 log records 1479 passed before the added provenance test.
+  `evidence/cleanroom-v1.0.0-20261222-r12.txt` and the F4/F5 retest
+  (`evidence/cleanroom-v1.0.0-20261222-f4f5.txt`: 1480 passed, 12 skipped). The r12
+  log records 1479 passed before the added provenance test.
 - The README primitive list omits ML-DSA-87, which `src/sats_seal.py` uses.
 - The earlier explainer video listed ML-KEM-1024. The library's KEM is ML-KEM-768; the
   ML-KEM-1024 measurements belong to the historical private SATS/1 substrate.
