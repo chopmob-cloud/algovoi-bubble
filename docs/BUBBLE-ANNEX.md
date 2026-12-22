@@ -23,7 +23,7 @@ list, not a pass.
 |---|---|---|---|
 | S1 | Intent shredding reaches a quorum verdict and never silently degrades | PASS | `tests/test_shred_intent.py`; corpus family shred_intent (15) |
 | S2 | Destroy order is fixed: store before envelope, never the reverse | PASS | `tests/test_destroy_order.py`; mutation DES01 |
-| S3 | Exposure report counts retained eras; a retained seed or earlier key still derives later eras, so there is no one-era bound | PASS | `tests/test_exposure_report.py`; corpus family exposure_report (8) |
+| S3 | Exposure report counts retained eras; legacy derivation still lets a retained seed or an earlier key derive later eras, so no one-era bound exists for those keys; `EpochStore.create()` keys are random and independent | PASS | `tests/test_exposure_report.py`; corpus family exposure_report (8) |
 | S4 | Canary signals fire on drift and do not fire on a clean state | PASS | `tests/test_canary.py`; corpus family canary (5) |
 | S5 | Fusion never extends a lifetime; destruction wins; refused merges write nothing | PASS | `tests/test_bubble_merge.py`; corpus family bubble_merge (9); mutations MERGE01, MERGE02 |
 
@@ -96,10 +96,10 @@ limits.
 
 ## Mutation coverage
 
-63 single-point mutants across 19 modules, each a unique anchor killed by a
+67 single-point mutants across 19 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
-liboqs-python 0.17.0, so the Falcon mutant is exercised: all 63 are killed
-(`evidence/cleanroom-v0.9.1-20261219.txt`). GitHub CI runs without liboqs
+liboqs-python 0.17.0, so the Falcon mutant is exercised: all 67 are killed
+(`evidence/cleanroom-v1.0.0-20261222-r12.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
 MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational

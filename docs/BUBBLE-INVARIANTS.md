@@ -24,20 +24,22 @@ check that fails if it is removed.
 ## I1 — The era is the unit of risk, and a destroyed era is refused and not resurrected by storage or merge
 
 Risk is carried per era, not per message. Destroying an era destroys every message in it through the normal
-store and merge paths, and no later store or merge operation may resurrect a destroyed era. A retained root
-seed can rederive the era key, so this is not cryptographic erasure against that seed; see
-`docs/ERA-VS-KEYS.md`.
+store and merge paths, and no later store or merge operation may resurrect a destroyed era. For keys made by
+`EpochStore.create()` the stored copy is the only copy and a retained root seed cannot rederive it; for a
+legacy derived key a retained root seed can still rederive the era key, and `EpochStore.put()` imports a
+caller-supplied key without provenance; see `docs/ERA-VS-KEYS.md`.
 
 * Enforced: `epoch_store.EpochStore` keeps a `destroyed` index and excludes those eras from `eras()`;
   `bubble_merge.merge` takes the union of both parents' destroyed sets and copies **nothing** for them.
 * Checked: `test_bubble_merge.StrengthTests::test_an_era_destroyed_on_either_side_stays_destroyed`,
   `test_destruction_wins_in_either_order`, `test_a_merge_cannot_resurrect_an_era`.
 
-## I2 — The store exposes only retained eras; a retained seed or earlier key is not bounded by that store
+## I2 — The store exposes only retained eras; legacy derived keys are not bounded by that store
 
 The exposure report states what an adversary holding the retained eras can read from the store. It is a
-store-path measure only: a retained root seed or an earlier era key still derives later eras, so there is
-no one-era cryptographic bound. See `docs/ERA-VS-KEYS.md` and `tests/test_era_characterisation.py`.
+store-path measure only: under legacy derivation, a retained root seed or an earlier era key can still
+derive later eras, so no one-era cryptographic bound exists for those keys; `EpochStore.create()`
+keys are random and independent. See `docs/ERA-VS-KEYS.md` and `tests/test_era_characterisation.py`.
 
 * Enforced: `exposure_report.make_report` computes `exposed = eras - destroyed` (owner ruling F-3), so a destroyed era is never counted as exposed.
 * Checked: `test_exposure*` in the suite; the live figure is regenerated, never typed.

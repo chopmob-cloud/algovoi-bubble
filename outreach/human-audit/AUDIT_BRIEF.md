@@ -1,8 +1,8 @@
-# External Audit Brief: algovoi-bubble v1.0.0 (r11)
+# External Audit Brief: algovoi-bubble v1.0.0 (r12)
 
 Status: DRAFT for owner approval before any external reviewer or firm is approached.
-Prepared: 2026-12-20. Rev. 3: refreshed from the 2026-12-17 v0.6.1 HSM-custody
-brief to the v1.0.0 r11 release. Author: C. Hopley (AlgoVoi), www.algovoi.co.uk.
+Prepared: 2026-12-22. Rev. 4: refreshed from the 2026-12-20 r11 brief
+to the v1.0.0 r12 release with the F4/F5 core fixes. Author: C. Hopley (AlgoVoi), www.algovoi.co.uk.
 
 This brief supersedes the v0.6.1 HSM-only brief. v1.0.0 is the terminal public
 reference build of the custody ladder and plugin surface. It is pre-production
@@ -76,21 +76,26 @@ organisational key ceremonies. Those may be separate engagements.
 
 ## 3. What is already proven (the auditor's starting point, not their conclusion)
 
-- Release: `v1.0.0`, current in-place revision r11. The source commit and
+- Release: `v1.0.0`, current in-place revision r12 with the F4/F5 core fixes. The source commit and
   annotated `v1.0.0` tag object are on the release page and `main`; the gated
   source tree, wheel size and wheel sha256 are in
-  `evidence/cleanroom-v1.0.0-20261220-r11.txt` and on the release page.
+  `evidence/cleanroom-v1.0.0-20261222-final.txt` and on the release page.
 - Wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`.
   https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v1.0.0/algovoi_bubble-1.0.0-py3-none-any.whl
-- Clean-room record for r11:
-  `evidence/cleanroom-v1.0.0-20261220-r11.txt`, with the r10 record in
+- Clean-room records: the current tree is
+  `evidence/cleanroom-v1.0.0-20261222-final.txt` (1,480 passed, 12 skipped,
+  150 subtests; wheel 261,180 B, sha256
+  `4a8be00c7d7309dad47aa25250caa87419e78fed144e2b9d38dba6a4b3cf9d1a`,
+  `SOURCE_DATE_EPOCH=1767225600`). The r12 log is
+  `evidence/cleanroom-v1.0.0-20261222-r12.txt` (1,479 passed before the F4/F5
+  provenance test; `SOURCE_DATE_EPOCH=1797932798`) and the F4/F5 retest record is
+  `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (1,480 passed on `8e610cc`), with
+  r11 in `evidence/cleanroom-v1.0.0-20261220-r11.txt`, r10 in
   `evidence/cleanroom-v1.0.0-20261220-r10.txt` and r9 in
-  `evidence/cleanroom-v1.0.0-20261219-r9.txt`. The r11 evidence records two
-  gate runs on the `bubble-gate:r11final` image (`SOURCE_DATE_EPOCH=1797724800`)
-  and their measured result.
-- Measured gate figures from the r10 record, confirmed by the r11 record: 1,471 passed, 12 skipped,
-  150 subtests passed; public mutation harness 63/63 killed; private-core 84/84
-  (`evidence/cleanroom-v1.0.0-20261220-r10.txt`, line 36); PKI 41/41; CRL 8/8;
+  `evidence/cleanroom-v1.0.0-20261219-r9.txt`.
+- Measured gate figures from the r12 record and F4/F5 retest: 1,480 passed, 12 skipped,
+  150 subtests passed; public mutation harness 67/67 killed; private-core 84/84
+  (`evidence/cleanroom-v1.0.0-20261222-f4f5.txt`); PKI 41/41; CRL 8/8;
   CRL fetch 7/7; root custody 6/6; composite authority 14/14; custody 17/17;
   ERA custody 7/7; era quorum 40/40; era share vault 17/17; era action policy
   16/16; KEM 18/18; merge gate 47/47; PKI red-team battery 46/46 sound with
@@ -133,7 +138,7 @@ organisational key ceremonies. Those may be separate engagements.
   chain-specific or classical compatibility profiles, not PQ-authoritative
   keys. BubbleCA/BubCert is not X.509 composite PKI.
 - **Falcon dependency.** FALCON01 mutation is killed in the public
-  `bubble-gate:r11final` image, which builds liboqs 0.17.0 from the commit
+  r12 gate image, which builds liboqs 0.17.0 from the commit
   pinned in `Dockerfile` (`ARG LIBOQS_COMMIT=53cad902c0e2b9104de2497c0cf2c86d1f6a2b83`). In an image without liboqs the same mutant is reported unproven, not
   killed. An auditor should test the Falcon optional path directly.
 - **Residual risks.** `docs/claims.md` states what each claim does not cover.
@@ -160,19 +165,19 @@ organisational key ceremonies. Those may be separate engagements.
 ## 5. Reproduction instructions for the auditor
 
 Use the repository `Dockerfile` or an equivalent Linux Python 3.12 image. The
-r11 gate image pins cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build
+r12 gate image pins cryptography 51.0.1, cbor2 6.3.0, pytest 9.2.0, build
 1.6.1, setuptools 80.9.0, wheel 0.47.0, python-pkcs11 0.10.1, liboqs-python
 0.17.0 and liboqs 0.17.0 (commit
 `53cad902c0e2b9104de2497c0cf2c86d1f6a2b83`, pinned in `Dockerfile`). From a
-clean checkout of the r11 release commit on `main`:
+clean checkout of the r12 release commit on `main`:
 
-    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1797724800 .)
+    cid=$(docker build -q --build-arg SOURCE_DATE_EPOCH=1767225600 .)
     docker run --rm "$cid" sh scripts/gate.sh
 
-Expected headline: `GATE PASS`, `GATE_EXIT=0`, 1,471 passed and 12 skipped,
-63/63 public mutants killed, 22 mutation batteries gated, demo 174/174,
+Expected headline: `GATE PASS`, `GATE_EXIT=0`, 1,480 passed and 12 skipped,
+67/67 public mutants killed, 14 mutation batteries gated, demo 174/174,
 conformance 86/86, KAT PASS with the unreachable counts above. The gate rebuilds
-the wheel and prints `WHEEL_SHA256`; compare it with the r11 record, or pass
+the wheel and prints `WHEEL_SHA256`; compare it with the final record, or pass
 `EXPECTED_WHEEL_SHA256=<sha>` to make the gate fail on a mismatch.
 
 To test the published wheel directly:
@@ -188,7 +193,7 @@ and never committed. No production systems are in scope.
 ## 6. What a good engagement looks like
 
 - A named lead, a fixed scope from section 2, a fixed window and a written
-  verdict tied to the wheel sha256 recorded in the r11 evidence file and on the release page.
+  verdict tied to the wheel sha256 recorded in the final evidence file and on the release page.
 - A report that separates confirmed breaks, unreproduced concerns and tested
   non-findings; a clean report should say what was tested and what was not.
 - Any break includes a minimal reproducer or exact steps against the published

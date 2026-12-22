@@ -185,12 +185,12 @@ Environment: Python 3.12.3, Linux-6.8.0-149-generic-x86_64, 8 CPUs, `cryptograph
 | binding overhead | 13.69% over raw AES-GCM |
 | AEAD 1 MiB | 11,733.9 MB/s encrypt, 12,004.9 MB/s decrypt (n=200) |
 | rotation | era 3.239 µs (O(1)) vs static 1.727 ms at k=1000 (O(k)) — ratio 533.3 |
-| shredding (stored copy) | 0.1042 ms, stored copy removed, open refused via tombstone, 2 receipts, no restore API; a retained seed rederives the key |
+| shredding (stored copy) | 0.1042 ms, stored copy removed, open refused via tombstone, 2 receipts, no restore API; a retained seed rederives a legacy derived key; `EpochStore.create()` keys are random and not seed-rederivable |
 | cross-chain refusals | 13340/13340 (116×115 matrix, 12.29 ms) |
 | wrong-era refusals | 116/116 |
 | guards | 3/3 fired (type coercion, era ceiling, field cap) |
 | keys at rest (derivation model) | 32 B vs 3,804,800 B — ratio 118,900; `EpochStore` also holds retained era keys encrypted under the vault key |
-| blast radius | root seed opens every era; earlier era key derives every later era; no one-era bound |
+| blast radius | for legacy derived keys: root seed opens every legacy era; earlier era key derives every later era; no one-era bound. `EpochStore.create()` keys are independent and not seed-derivable |
 | verdict | **PASS**, 7/7 controls fired, bounded |
 
 > **Erratum:** the rotation row compares different outcomes. See [ERRATA.md](../ERRATA.md), E2.

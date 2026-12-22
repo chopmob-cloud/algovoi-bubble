@@ -68,8 +68,10 @@ The default recommended threshold is 3-of-5, but the API supports any
   does not revoke old threshold shares. Revocation requires a new root
   and re-sealing.
 - `EpochStore.prune` removes the stored copy and writes a tombstone;
-  shares or a retained seed can still rederive the era key. Shredding is
-  not proof of irreversible erasure.
+  shares or a retained seed can still rederive a legacy derived era key;
+  `EpochStore.create()` keys are random and not seed-rederivable, while
+  `put()`-imported derived keys are not shred-protected. Shredding is not
+  proof of irreversible erasure for derived keys.
 
 ## Perishable Habitat Quorum
 

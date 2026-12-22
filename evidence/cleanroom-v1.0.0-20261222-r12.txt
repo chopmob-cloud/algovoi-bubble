@@ -1,7 +1,7 @@
 # AlgoVoi Bubble v1.0.0 r12 era shredding fix clean-room record
 
 Date: 2026-12-22 (GMT)
-Commit under test: `687e762ccd7999ef50aa3e79c8a0a142419d1135`
+Commit under test: `21e133e78133951f2d99ea1f511a7a55213c023f`
 Tree under test: `6fc7a57f611c0100c78d48b79c85ebe11099ef4e`
 Gate image: repository `Dockerfile`, `SOURCE_DATE_EPOCH=1797932798`
 Host: GitHub-hosted `ubuntu-latest` runner, Actions run `51032468167`
