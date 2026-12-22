@@ -175,7 +175,7 @@ clean checkout of the r12 release commit on `main`:
     docker run --rm "$cid" sh scripts/gate.sh
 
 Expected headline: `GATE PASS`, `GATE_EXIT=0`, 1,480 passed and 12 skipped,
-67/67 public mutants killed, 22 mutation batteries gated, demo 174/174,
+67/67 public mutants killed, 14 mutation batteries gated, demo 174/174,
 conformance 86/86, KAT PASS with the unreachable counts above. The gate rebuilds
 the wheel and prints `WHEEL_SHA256`; compare it with the final record, or pass
 `EXPECTED_WHEEL_SHA256=<sha>` to make the gate fail on a mismatch.

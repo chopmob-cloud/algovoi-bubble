@@ -172,10 +172,11 @@ The guards above are not asserted; they are exercised:
   classified unproven, never a pass). The
   MW02 constructor mutant is killed in both. The PKI layer adds
   41 mutants (41/41 killed) via `tools/pki_mutation_check.py`; the
-  merge-gate battery 47 mutants (47/47 killed); CRL 8 (8/8), custody 7 (7/7),
-  CRL fetch 7 (7/7), root custody 6 (6/6), composite authority 14 (14/14),
-  KEM binding 18 (18/18), era custody 7 (7/7) and era quorum 30 (30/30) in
-  v0.9.1 (22/22 in v0.9.0).
+  merge-gate battery 47 (47/47), CRL 8 (8/8), CRL fetch 7 (7/7), root custody
+  6 (6/6), composite authority 14 (14/14), custody 17 (17/17), KEM binding
+  18 (18/18), era custody 7 (7/7), era quorum 40 (40/40), era share vault 17
+  (17/17) and era action policy 16 (16/16), all in the r12 clean-room gate
+  image.
 - Conformance vectors 86/86, 11 families; NIST CAVP KAT 7 families. The
   v0.5.0 release clean room reports 1178 passed, 4 skipped, 131 subtests
   passed, plus private-core mutation 81/81
