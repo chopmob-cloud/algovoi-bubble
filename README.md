@@ -6,11 +6,15 @@
 
 **Self-verifying seals that merge, compound, and can be retired by era.**
 
+> **Read [ERRATA.md](ERRATA.md) first.** It states what shredding does not do and corrects
+> earlier figures and claims.
+
 Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
 ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
 carried per era rather than per key. A seal can be made to expire, and its
-stored era key can be shredded so the era store refuses it. A retained root
-seed can still rederive that key; see `docs/ERA-VS-KEYS.md`. The 2026-12-19 v1.0.0 release is the final public build and ships the
+stored era key can be shredded so the era store refuses it. From 1.0.1, keys made with
+`EpochStore.create()` are random and no seed can rederive them. Keys derived with the
+ratchet or `derive_era_key` can still be rederived; see `ERRATA.md`. Version 1.0.1 (2026-12-22) is the final public build: v1.0.0 (2026-12-19) plus that one shredding fix. It ships the
 operational core, the PKI layer, HSM custody adapters (ECDSA P-256, Ed25519 and
 ML-DSA-65 PKCS#11), the optional authority-key custody ladder (software,
 PKCS#11, AWS KMS and enterprise PKCS#11 HSM), the frozen external custody
@@ -66,12 +70,13 @@ A separate post-v1 production hardening line, `algovoi-bubble-production`, is no
 ## Install and run
 
 ```bash
-pip install https://github.com/chopmob-cloud/algovoi-bubble/releases/download/v1.0.0/algovoi_bubble-1.0.0-py3-none-any.whl
+pip install git+https://github.com/chopmob-cloud/algovoi-bubble@v1.0.1
 bubble-demo
 bubble-verify
 ```
 
-The v1.0.0 wheel (2026-12-19) is the terminal public build and carries the operational core, the Bubble PKI layer,
+Version 1.0.1 is the terminal public build. The v1.0.0 wheel does not have the shredding fix, and the clean-room evidence
+below covers v1.0.0, not 1.0.1. The build carries the operational core, the Bubble PKI layer,
 the custody ladder, the frozen external custody provider plugin API v1 and the additive ERA overlays: `BubbleCA`/`BubCert` issuance
 and chain verification, hybrid-signed CRLs and CRL fetch, root-key custody,
 composite authority, KEM binding, PKCS#11-backed key custody (ECDSA P-256 and

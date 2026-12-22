@@ -1,125 +1,69 @@
-# Video on-screen text — What is Bubble?
+# Video on-screen text: Bubble
 
-Extracted from `script.py` by AST on 2026-12-04 (literals and f-strings; runtime-composed text is not covered).
-This is the complete reviewable surrogate for the pixels in `media/what-is-bubble.mp4`.
+All on-screen text in `media/what-is-bubble.mp4` (93.5 s, silent). Limits and corrections are
+in [ERRATA.md](../ERRATA.md).
 
-## S1_Title (line 38)
+## Opening
+- Bubble
+- sealing data under keys that have a lifetime
 
-- L41: What is Bubble?
-- L43: Self-verifying seals that merge, compound,
-and can be permanently destroyed.
-- L46: No new hardness assumption.
-- L48: What is Bubble?
+## The problem
+- Usually one key protects years of data.
+- If it leaks, everything it sealed is exposed.
 
-## S2_OneKey (line 58)
+## What Bubble is
+- An open-source Python reference library.
+- Data is sealed in eras, each with its own key.
+- Diagram: root seed, then era 1 to era 4, each with its key
+- Keys only move forward, one era at a time.
+- A later key cannot recover an earlier one.
+- An earlier key, or the seed, can derive later ones.
 
-- L61: The usual shape
-- L62: one key
-- L65: seal 
-- L65: seal {i}
-- L70: One key protects every seal.
-- L76: One key. One blast radius.
-- L79: If the key leaks, everything it protected leaks with it.
-- L83: key leaks
+## 1 / 3: Creation
+- A bubble is an era-bound envelope.
+- Each era has its own key.
+- The key is bound: suite · era · habitat.
+- Labels: payload, sealed, era 1, key 1
 
-## S3_Eras (line 90)
+## 2 / 3: Merge
+- Two bubbles share a root fingerprint.
+- Destruction wins: merged, era 2 stays refused.
+- A shared era needs both keys.
+- Retention takes the minimum window.
+- lineage.json written
 
-- L93: Risk per era, not per key
-- L102: era 
-- L102: era {i}
-- L104: key 
-- L104: key {i}
-- L107: Each era has its own key.
-- L111: seal
-- L116: Shred one era. Only its own seals die.
-- L119: Shredding era 2 destroys its seals. Later eras are untouched.
-- L123: unreadable
-- L131: still valid
+## 3 / 3: Destruction
+- Shred the era key.
+- Payload is unreadable without the era key.
+- receipt: retained store; receipt: envelope
+- The stored copy is gone. The store refuses that era.
+- Limit: a retained root seed can still rederive the key.
 
-## S4_Bundle (line 138)
+## What is in v1.0.0
+- seal: AES-256-GCM, era ratchet, chain binding, era store
+- trust: certificates, revocation lists, hybrid signatures, SCITT receipts
+- custody: k-of-n key shares, quorum approval, HSM / KMS adapters, custody plugins
+- Standard algorithms. The composition is the new part.
+- HSM and KMS adapters are tested in software only.
 
-- L141: A bubble is a bundle, not a file
-- L144: artefacts
-- L144: key.pub.pem
-- L144: ledger.jsonl
-- L144: logs/
-- L153: one bubble
-- L155: A bubble is one device's complete seal.
-- L160: public key
-- L162: verifies alone
-- L164: It verifies alone, with nothing but its public key.
-- L168: era alive
-- L168: ledger intact
-- L168: signature valid
-- L177: No server. No counterparty. No shared secret needed to check it.
+## Where it is now
+- v1.0.0, frozen: public reference release, 19 December 2026
+- production controls (deployment checks, broker, audit + witness, key rotation):
+  private, in development, not released
+- New work is added around v1.0.0, not inside it.
 
-## S5_Threshold (line 183)
+## Why Bubble
+- Retire by era: Shred an era and the store refuses it.
+- Bound to its chain: 116 habitats. A key for one will not open another.
+- Built to hand over: k-of-n shares, quorum, HSM and KMS adapters.
+- Open to inspect: Apache-2.0 code and an IETF Internet-Draft.
 
-- L186: Sharing: n shards, k required
-- L190: shard 
-- L190: shard {i}
-- L193: Split into five shards. Three are required.
-- L195: n = 5    k = 3
-- L201: 3 shards  ->  opens
-- L211: 2 shards  ->  refused
-- L213: Two shards are refused.
-- L215: This protects a copied shard set. The passphrase still matters.
+## Do not take our word for it
+- 1,471 tests passed; 63 / 63 seeded mutants caught; 174 / 174 demo checks
+- Run the whole gate yourself: sh scripts/reproduce.sh
+- Internal results (12 tests skipped). Not yet independently audited or used in production.
 
-## S6_Death (line 221)
-
-- L224: Permanent death
-- L226: sealed payload
-- L227: era key
-- L233: Shred the era key.
-- L234: shred
-- L241: no recovery path
-- L243: The payload is unreadable without the era key. There is no recovery path.
-- L245: Destruction is a property, not a promise to delete a file.
-
-## S7_Primitives (line 251)
-
-- L254: No new mathematics
-- L256: AES-256-GCM
-- L256: HKDF ratchet
-- L256: ML-KEM-1024
-- L257: ML-DSA-87
-- L257: Shamir split
-- L257: X448
-- L267: Every primitive is already standard and already deployed.
-- L271: What Bubble adds is a composition law
-and a policy interface.
-- L275: TLS 1.3, MLS and Signal's double ratchet are compositions too.
-
-## S8_Evidence (line 281)
-
-> **Superseded caption, transcript left verbatim.** The rendered video states
-> `1066 / 1066` and `zero excluded`. That figure came from a tally which counted a
-> skipped test as a pass; the correct reading of the same committed log is
-> **1065 / 1066, 1 skipped**. The lines below are a transcript of what the video
-> actually says and are deliberately not rewritten. The video has not been
-> re-rendered. `README.md` and `docs/SECURITY-VALIDATION.md` carry the corrected
-> figure, and where they differ from the video, the documents are right.
-
-- L284: Measured, not asserted
-- L286: 1066 / 1066
-- L286: tests, twice, zero excluded
-- L287: 32 / 32
-- L287: attacks blocked
-- L288: 6 / 6
-- L288: honest positive controls
-- L289: 4 / 4
-- L289: mutation controls prove teeth
-- L299: The numbers come from committed evidence files.
-- L303: A timing flake was measured, root-caused and fixed;
-the 5% bound is unchanged.
-- L307: Every figure is read from a committed artefact, not transcribed.
-
-## S9_Close (line 313)
-
-- L316: A composition of standard primitives
-with per-era risk and provable destruction.
-- L318: Not a new cipher. Not a guarantee.
-Not a claim of unbreakability.
-- L322: algovoi-bubble
-- L324: What Bubble is, and what it is not.
-
+## Close
+- algovoi-bubble
+- Try it. Break it. Review it.
+- github.com/chopmob-cloud/algovoi-bubble

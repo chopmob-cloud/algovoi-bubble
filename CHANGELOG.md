@@ -4,6 +4,28 @@ All notable changes to this project are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-22
+
+One last change to v1.0: shredding now works for eras created this way.
+
+### Added
+- `EpochStore.create()` generates an independent random key per era.
+- `EpochStore.destroy()` destroys one named era and keeps a tombstone.
+
+### Changed (breaking)
+- `RootCustody.seal()` and `seal_with_shares()` now refuse. A key derived from a root
+  can be derived again, so data sealed under it could never be shredded. `open_()`
+  still reads earlier data.
+- `bubble-verify` uses a random stored key instead of a public demo seed.
+
+### Limits
+- Data already sealed under derived keys is still open to whoever holds the seed or an
+  earlier key. Re-seal it under a created era key and destroy the old seed.
+- A copied key, or a backup of the store together with the vault key, still opens a
+  destroyed era.
+- `key_at`, `ratchet` and `derive_era_key` remain for reading earlier data. Do not seal
+  new data that must be shredded under them.
+
 ## [1.0.0] - 2026-12-19
 
 Final public build of the software-ready custody ladder and external plugin

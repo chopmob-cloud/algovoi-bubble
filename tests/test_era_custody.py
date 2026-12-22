@@ -175,7 +175,9 @@ class RootCustodyTests(unittest.TestCase):
 
     def test_seal_open_round_trip_and_cross_paths(self):
         with self._custody() as c:
-            blob = c.seal(b"payload", era=7, habitat=HABITAT)
+            with self.assertRaisesRegex(EC.CustodyValidationError, "removed in 1.0.1"):
+                c.seal(b"payload", era=7, habitat=HABITAT)
+            blob = BL.seal(BL.key_at(SEED, 7), b"payload", epoch=7, habitat=HABITAT)
             self.assertEqual(c.open_(blob, era=7, habitat=HABITAT), b"payload")
         direct_blob = BL.seal(BL.key_at(SEED, 7), b"direct", epoch=7, habitat=HABITAT)
         self.assertEqual(
@@ -185,19 +187,14 @@ class RootCustodyTests(unittest.TestCase):
             ),
             b"direct",
         )
-        share_blob = EC.seal_with_shares(
-            b"shared", shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
-            era=7, habitat=HABITAT,
-        )
-        self.assertEqual(
-            BL.open_(BL.key_at(SEED, 7), share_blob, epoch=7, habitat=HABITAT), b"shared"
-        )
+        with self.assertRaisesRegex(EC.CustodyValidationError, "removed in 1.0.1"):
+            EC.seal_with_shares(
+                b"shared", shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
+                era=7, habitat=HABITAT,
+            )
 
     def test_wrong_era_habitat_and_corrupt_blob_refused(self):
-        blob = EC.seal_with_shares(
-            b"payload", shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
-            era=7, habitat=HABITAT,
-        )
+        blob = BL.seal(BL.key_at(SEED, 7), b"payload", epoch=7, habitat=HABITAT)
         with self.assertRaises(BL.LifeError):
             EC.open_with_shares(
                 blob, shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
@@ -218,10 +215,7 @@ class RootCustodyTests(unittest.TestCase):
 
     def test_wrong_root_refused(self):
         other = EC.split_root(OTHER_SEED, threshold=T, shares=N)
-        blob = EC.seal_with_shares(
-            b"payload", shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
-            era=7, habitat=HABITAT,
-        )
+        blob = BL.seal(BL.key_at(SEED, 7), b"payload", epoch=7, habitat=HABITAT)
         with self.assertRaises(BL.LifeError):
             EC.open_with_shares(
                 blob, shards=other["shards"][:T], metadata=other["metadata"],

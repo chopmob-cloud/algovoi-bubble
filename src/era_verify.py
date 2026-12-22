@@ -34,9 +34,6 @@ import epoch_store
 FORMAT = "bubble-era-seal-v1"
 
 DEMO_ERA = 7
-DEMO_SEED = bytes.fromhex(
-    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-)
 DEMO_VAULT_KEY = hashlib.sha256(b"bubble-era-verify-demo-vault-key").digest()
 DEMO_MESSAGE = b"this message is sealed under era 7 and dies when era 7 is shredded"
 DEMO_HABITAT = chain_context.make_habitat_digest_evm(11155111, "sepolia")
@@ -143,9 +140,8 @@ def make_demo_seal(store_root: str, *, era: int = DEMO_ERA,
     if not isinstance(message, (bytes, bytearray)) or not message:
         raise EraVerifyError("message must be non-empty bytes")
     vault_key = _vault_key(vault_key)
-    key = bubble_life.key_at(DEMO_SEED, era)
     store = epoch_store.EpochStore(store_root, window=1)
-    store.put(era, key, vault_key=vault_key)
+    key = store.create(era, vault_key=vault_key)
     blob = bubble_life.seal(key, bytes(message), epoch=era, habitat=DEMO_HABITAT)
     return {
         "format": FORMAT,

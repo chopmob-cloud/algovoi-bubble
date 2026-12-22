@@ -224,9 +224,13 @@ class RootCustody:
         )
 
     def seal(self, plaintext: bytes, *, era: int, habitat: bytes) -> bytes:
-        # key_at() returns immutable bytes; no wipe of it is possible here.
-        key = self.key_at(era)
-        return BL.seal(key, plaintext, epoch=era, habitat=habitat)
+        # Removed in 1.0.1: a key derived from the root can be derived again, so
+        # data sealed under it can never be shredded. open_() still reads it.
+        self._require_open()
+        raise CustodyValidationError(
+            "sealing under a root-derived key was removed in 1.0.1; "
+            "use EpochStore.create() and bubble_life.seal()"
+        )
 
     def open_(self, blob: bytes, *, era: int, habitat: bytes) -> bytes:
         key = self.key_at(era)

@@ -44,6 +44,8 @@ Exit code is 2 on FAIL; `--check` refuses a tampered or out-of-control JSON.
 | field collision | length-prefixed field encoding: (a\|b, c) ≠ (a, b\|c) | — | control `field_collision_fix`: fired |
 | determinism | same inputs → same key, auditable and reproducible | — | control `determinism`: fired |
 
+> **Erratum:** the rotation row compares different outcomes. See [ERRATA.md](../ERRATA.md), E2.
+
 The structural point: in the stored-keys model the secret *is* the storage problem —
 every era's key is a standing compromise target, and rotation moves data. In the era
 model the root seed is the single point of protection; if that seed is retained, a

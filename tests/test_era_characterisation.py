@@ -80,15 +80,17 @@ class EraStoreRetainedSeedTests(unittest.TestCase):
 
 
 class BubbleVerifyDemoPathTests(unittest.TestCase):
-    def test_demo_seal_uses_bubble_life_key_at_not_ml_kem(self):
+    def test_demo_seal_uses_a_random_stored_key_not_derivation(self):
         with tempfile.TemporaryDirectory() as root:
             with mock.patch.object(bubble_life, "key_at",
                                    wraps=bubble_life.key_at) as spy:
-                record = era_verify.make_demo_seal(root, era=era_verify.DEMO_ERA)
-            spy.assert_any_call(era_verify.DEMO_SEED, era_verify.DEMO_ERA)
+                record = era_verify.make_demo_seal(root)
+            spy.assert_not_called()
+            key = epoch_store.EpochStore(root, window=1).get(
+                era_verify.DEMO_ERA, vault_key=era_verify.DEMO_VAULT_KEY)
+        self.assertFalse(hasattr(era_verify, "DEMO_SEED"))
         self.assertFalse(hasattr(era_verify, "kem_binding"))
         self.assertFalse(hasattr(era_verify, "x448_agility"))
-        key = bubble_life.key_at(era_verify.DEMO_SEED, era_verify.DEMO_ERA)
         plain = bubble_life.open_(
             key,
             __import__("base64").b64decode(record["blob"]),

@@ -275,6 +275,28 @@ class EpochStore:
             self._load_index()
             self._put_locked(era, key, vault_key)
 
+    def create(self, era: int, *, vault_key: bytes) -> bytes:
+        """Generate, store and return an independent random key for *era*.
+
+        The key is derived from nothing: no seed, earlier key or later key can
+        reproduce it, so destroying the stored copy removes the only way this
+        store has to open the era. Copies of the key, or of the store together
+        with the vault key, are outside that guarantee.
+        """
+        key = os.urandom(32)
+        self.put(era, key, vault_key=vault_key)
+        return key
+
+    def destroy(self, era: int, *, vault_key: bytes) -> bool:
+        """Destroy one era. Returns False if it was already destroyed."""
+        self._ensure_valid_era(era)
+        _check_vault_key(vault_key)
+        with _store_lock(self.root):
+            self._load_index()
+            if era in self._destroyed:
+                return False
+            return self._destroy_locked([era], vault_key) == [era]
+
     def _put_locked(self, era: int, key: bytes, vault_key: bytes) -> None:
         if era in self._destroyed or era in self._pending:
             raise StoreError("cannot resurrect a destroyed or pending-destroy era")
@@ -379,6 +401,9 @@ class EpochStore:
         )
         if not eras_to_prune:
             return []
+        return self._destroy_locked(eras_to_prune, vault_key)
+
+    def _destroy_locked(self, eras_to_prune: List[int], vault_key: bytes) -> List[int]:
         # Authenticate every candidate before deleting anything: non-pending eras must decrypt
         # with the vault key; pending eras must carry the completion proof derived from the vault
         # key when their tombstone was persisted. A crash during the zero-overwrite can leave the

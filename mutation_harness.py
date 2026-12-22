@@ -69,6 +69,7 @@ ALL_TESTS = [
     "tests/test_x448_agility.py",
     "tests/test_shamir_split.py",
     "tests/test_era_verify.py",
+    "tests/test_era_shred.py",
 ]
 
 # (name, target_file_under_src, old, new, [covering test files])
@@ -325,6 +326,22 @@ MUTANTS = [
      "    if isinstance(value, bool) or not isinstance(value, int):",
      "    if not isinstance(value, int):  # ERA05: bool accepted as an era",
      ["tests/test_era_verify.py"]),
+    ("SHRED01-derived-era-key", "epoch_store.py",
+     "        key = os.urandom(32)\n        self.put(era, key, vault_key=vault_key)",
+     "        key = hashlib.sha256(era.to_bytes(8, \"big\")).digest()\n        self.put(era, key, vault_key=vault_key)",
+     ["tests/test_era_shred.py"]),
+    ("SHRED03-vault-key-not-checked", "epoch_store.py",
+     "                self.get(era, vault_key=vault_key)\n\n        destroyed_now",
+     "                pass  # SHRED03\n\n        destroyed_now",
+     ["tests/test_era_shred.py"]),
+    ("SHRED04-no-tombstone", "epoch_store.py",
+     "            self._destroyed.add(era)\n            self._pending.discard(era)",
+     "            self._pending.discard(era)",
+     ["tests/test_era_shred.py"]),
+    ("SHRED05-custody-seals-derived", "era_custody.py",
+     "        self._require_open()\n        raise CustodyValidationError(",
+     "        return BL.seal(self.key_at(era), plaintext, epoch=era, habitat=habitat)\n        raise CustodyValidationError(",
+     ["tests/test_era_shred.py"]),
 ]
 
 # Mutants whose covering path only exists when an optional backend is present.

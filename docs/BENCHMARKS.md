@@ -193,6 +193,8 @@ Environment: Python 3.12.3, Linux-6.8.0-149-generic-x86_64, 8 CPUs, `cryptograph
 | blast radius | root seed opens every era; earlier era key derives every later era; no one-era bound |
 | verdict | **PASS**, 7/7 controls fired, bounded |
 
+> **Erratum:** the rotation row compares different outcomes. See [ERRATA.md](../ERRATA.md), E2.
+
 Every measurement ships with a can-fail control; a control that does not fire forces
 verdict FAIL (exit code 2), and `--check` refuses a tampered JSON (7 tamper classes,
 gated in `tests/test_bench_era_vs_key.py`).
