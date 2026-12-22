@@ -1,0 +1,45 @@
+# AlgoVoi Bubble v1.0.0 r12 era shredding fix clean-room record
+
+Date: 2026-12-22 (GMT)
+Commit under test: `687e762ccd7999ef50aa3e79c8a0a142419d1135`
+Tree under test: `6fc7a57f611c0100c78d48b79c85ebe11099ef4e`
+Gate image: repository `Dockerfile`, `SOURCE_DATE_EPOCH=1797932798`
+Host: GitHub-hosted `ubuntu-latest` runner, Actions run `51032468167`
+
+This is an in-place v1.0.0 update, not a new version. Runtime code changed:
+`src/epoch_store.py`, `src/era_custody.py`, `src/era_verify.py`. See
+`CHANGELOG.md` and `ERRATA.md` for the change and its limits.
+
+## Clean-room gate
+
+One image build, two container runs on the same tree, both `GATE_EXIT=0`:
+
+- `1479 passed, 12 skipped, 150 subtests passed` (25.52 s / 25.66 s)
+- public mutation harness: 67/67 killed, 0 unproven; private-core: 84/84
+- PKI mutation battery: 41/41; CRL: 8/8; CRL-fetch: 7/7; root-custody: 6/6;
+  composite-authority: 14/14; custody: 17/17; era-custody: 7/7; era_quorum:
+  40/40; era_share_vault: 17/17; era_action_policy: 16/16; KEM: 18/18;
+  merge-gate: 47/47
+- PKI red-team battery: 46/46 sound, 0 bypass; fault injection: 0 allowed,
+  0 unexpected
+- demo: 174/174; conformance: 86/86 matched; KAT: PASS
+- wheel: `algovoi_bubble-1.0.0-py3-none-any.whl`, `260579` bytes, sha256
+  `631c892c3d20412cedce08fccda2ba92e401096e9fd2cd76c5c76873925df37b`,
+  56 py files; both runs produced the same wheel hash.
+
+Logs and both wheels are the `cleanroom-r12` artifact of the Actions run. It was
+launched from a temporary branch, since deleted, whose only change was the workflow file.
+
+## Boundaries
+
+- The change, its tests and this run were produced by the same AI author (Claude).
+  This is not independent validation. No second-model review had been done when
+  this record was written.
+- `algovoi-bubble-production` at `bb3c60c` does not pass against this tree: 8 of 212
+  tests fail because they seal under a root-derived key. All 212 pass against the
+  previous v1.0.0 commit `1f92c38`.
+
+## Evidence delta
+
+This file is added after the gate run; the tree delta from the gated tree is this
+file alone. The wheel was built from the gated tree.
