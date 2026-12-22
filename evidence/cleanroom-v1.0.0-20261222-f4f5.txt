@@ -1,9 +1,9 @@
 # AlgoVoi Bubble v1.0.0 F4/F5 clean-room retest record
 
 Date: 2026-12-22 (GMT)
-Commit under test: `ed4b7daefa1051b961aee4cb1639af241dd93092`
+Commit under test: `8e610cc5564e92b6cc93fffb0b4840eacf9cbfc3`
 Source: independent red-team retest 4 clean-room gate log (result sheet
-`bubble-core-f4f5-redteam-retest4`). The later commit `5d0a5dc` changes
+`bubble-core-f4f5-redteam-retest4`). The later commit `2f36892` changes
 documentation only and does not alter the source or test count.
 
 This is the follow-up clean-room record for the added

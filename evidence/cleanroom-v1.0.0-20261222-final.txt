@@ -1,7 +1,7 @@
 # AlgoVoi Bubble v1.0.0 F4/F5 final clean-room record
 
 Date: 2026-12-22 (GMT)
-Commit under test: `808cb89204e62b200ebe60a92bdca59122077544`
+Commit under test: `96fb2be1d005e5f878198f81b1cf40e362811e8e`
 Source: independent red-team retest 5 clean-room gate log (result sheet
 `bubble-core-f4f5-redteam-retest5`). Build epoch `SOURCE_DATE_EPOCH=1767225600`;
 the same tree rebuilt at `SOURCE_DATE_EPOCH=1797932798` yields a 261,180 B wheel

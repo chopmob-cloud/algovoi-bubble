@@ -89,7 +89,7 @@ organisational key ceremonies. Those may be separate engagements.
   `SOURCE_DATE_EPOCH=1767225600`). The r12 log is
   `evidence/cleanroom-v1.0.0-20261222-r12.txt` (1,479 passed before the F4/F5
   provenance test; `SOURCE_DATE_EPOCH=1797932798`) and the F4/F5 retest record is
-  `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (1,480 passed on `ed4b7da`), with
+  `evidence/cleanroom-v1.0.0-20261222-f4f5.txt` (1,480 passed on `8e610cc`), with
   r11 in `evidence/cleanroom-v1.0.0-20261220-r11.txt`, r10 in
   `evidence/cleanroom-v1.0.0-20261220-r10.txt` and r9 in
   `evidence/cleanroom-v1.0.0-20261219-r9.txt`.
