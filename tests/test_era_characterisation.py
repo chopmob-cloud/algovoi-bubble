@@ -136,11 +136,15 @@ class DestroyOrderRetainedSeedTests(unittest.TestCase):
 
 class EpochStoreProvenanceContractTests(unittest.TestCase):
     def test_provenance_limits_are_documented_on_the_api(self):
+        class_doc = epoch_store.EpochStore.__doc__ or ""
         put_doc = epoch_store.EpochStore.put.__doc__ or ""
         destroy_doc = epoch_store.EpochStore.destroy.__doc__ or ""
         prune_doc = epoch_store.EpochStore.prune.__doc__ or ""
-        for text in (put_doc, destroy_doc, prune_doc):
+        for text in (class_doc, put_doc, destroy_doc, prune_doc):
             self.assertIn("create", text)
+        self.assertIn("caller-supplied", class_doc)
+        self.assertIn("without verifying", class_doc)
+        self.assertIn("rederivable", class_doc)
         self.assertIn("Provenance is not verified", put_doc)
         self.assertIn("rederive", put_doc)
         self.assertIn("rederive", destroy_doc)

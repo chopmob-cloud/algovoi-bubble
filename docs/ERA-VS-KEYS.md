@@ -39,9 +39,9 @@ Exit code is 2 on FAIL; `--check` refuses a tampered or out-of-control JSON.
 | property | era keys | stored keys | measured |
 |---|---|---|---|
 | keys at rest (derivation model) | one 32 B root seed per chain; the operational `EpochStore` also holds retained era keys encrypted under the vault key | a stored key per chain-era: 116 × 1025 × 32 B = 3,804,800 B | ratio **118,900** for the derivation model only |
-| blast radius of a captured key | root seed opens every era on that chain; an earlier era key derives every later era | opens every era sealed under it, until rotated | no one-era bound; forward ratchet only |
+| blast radius of a captured key | legacy derivation: root seed opens every legacy era on that chain; an earlier era key derives every later era; `EpochStore.create()` keys are independent | opens every era sealed under it, until rotated | no one-era bound for legacy derived keys; `EpochStore.create()` keys are independent |
 | rotation | O(1): one ratchet step, **3.239 µs** | O(k): re-encrypt k blobs, **1.727 ms** at k=1000 | **533.3×** faster, and the gap grows linearly with k |
-| revocation (stored copy) | shred: **0.1042 ms**, stored copy removed, open refused via tombstone, 2 receipts, no restore API in the measured path | revoke = re-key or re-encrypt everything; a copied blob stays readable | copy removal only; a retained seed or copied material is not revoked |
+| revocation (stored copy) | shred: **0.1042 ms**, stored copy removed, open refused via tombstone, 2 receipts, no restore API in the measured path | revoke = re-key or re-encrypt everything; a copied blob stays readable | copy removal only; a retained seed or copied material is not revoked for legacy derived keys; `EpochStore.create()` keys are not seed-derivable |
 | cross-chain binding | a key sealed for chain A is refused on chain B | a stored key opens anything it was used for | **13340/13340** foreign opens refused (116×115 matrix, 12.29 ms) |
 | wrong-era binding | era n+1 cannot open era n material | n/a — the stored key has no era | **116/116** wrong-era refusals |
 | ratchet invertibility | no exported inverse; era n−1 and n+1 keys both refused against an era-n seal | the stored key *is* the inverse of every era under it | control `ratchet_no_inverse`: fired |

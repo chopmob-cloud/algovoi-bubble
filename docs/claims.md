@@ -12,8 +12,9 @@ sales conversation, a README or a handover.
 > historical claims of the wider estate and are not re-proved here. Rows C20, C21
 > and C24 carry historical measurements from that estate, recorded with their dates,
 > and are not re-proved by the evidence files shipped here. What this repository
-> re-proves is its own v1.0.0 clean-room suite (**1471 passed, 12 skipped, 150
-> subtests passed**, `evidence/cleanroom-v1.0.0-20261219-r7.txt`) and the recorded
+> re-proves is its own v1.0.0 clean-room suite (**1480 passed, 12 skipped, 150
+> subtests passed** in the F4/F5 retest; the r12 log records 1479 before the added
+> provenance test, `evidence/cleanroom-v1.0.0-20261222-r12.txt`) and the recorded
 > outputs in `evidence/`.
 >
 > **Shipped edition.** The claim rows C1–C24 below describe the wider estate; the
