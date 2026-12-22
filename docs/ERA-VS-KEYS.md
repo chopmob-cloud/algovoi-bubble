@@ -128,7 +128,7 @@ pins it to the shipped chain table with two can-fail controls.
   class or the refusal properties.
 - **The 13.69% binding overhead is real.** It is paid, and it is small next to what it buys.
 - **M04 (verdict-string flip) was a documented mutation survivor** until the constant-pin
-  test was added; the harness reports no survivors (63 killed in the
-  clean-room gate image after the 2026-12-17 HSM01 and HSM02 additions and the
-  2026-12-18 liboqs builder stage; GitHub CI without liboqs reports 62 killed
-  + 1 unproven).
+  test was added; the harness reports no survivors (67 killed in the
+  clean-room gate image per `evidence/cleanroom-v1.0.0-20261222-r12.txt`; GitHub
+  CI without liboqs leaves the FALCON01 mutant unproven, never counted as killed
+  or as a pass).

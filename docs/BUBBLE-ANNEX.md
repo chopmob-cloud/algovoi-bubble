@@ -96,10 +96,10 @@ limits.
 
 ## Mutation coverage
 
-63 single-point mutants across 19 modules, each a unique anchor killed by a
+67 single-point mutants across 19 modules, each a unique anchor killed by a
 named test. The clean-room gate image builds liboqs 0.17.0 from source with
-liboqs-python 0.17.0, so the Falcon mutant is exercised: all 63 are killed
-(`evidence/cleanroom-v0.9.1-20261219.txt`). GitHub CI runs without liboqs
+liboqs-python 0.17.0, so the Falcon mutant is exercised: all 67 are killed
+(`evidence/cleanroom-v1.0.0-20261222-r12.txt`). GitHub CI runs without liboqs
 and still reports the Falcon mutant UNPROVEN (liboqs absent, its covering test
 early-returns on the refusal path), never counted as killed or as a pass; the
 MW02 constructor mutant and the X448/SHAMIR mutants are killed. The operational
