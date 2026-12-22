@@ -38,14 +38,14 @@ metadata is refused.
 
 - `__enter__` reconstructs the seed into an internal `bytearray`.
 - `key_at`, `derive_era_key` and `open_` work only while open.
-- From 1.0.1, `seal` refuses: data sealed under a root-derived key can never be
+- Since the 2026-12-22 v1.0.0 update, `seal` refuses: data sealed under a root-derived key can never be
   shredded. Seal under `EpochStore.create()` keys instead.
 - `__exit__` wipes the internal buffer on normal and exception exit.
 - Use after exit, re-entry, nesting or a failed `__enter__` raises
   `CustodyClosedError`.
 - `repr` is redacted and never contains the root or seed.
 - `open_with_shares` is a thin convenience wrapper; `seal_with_shares` refuses
-  from 1.0.1.
+  since the same update.
 
 The default recommended threshold is 3-of-5, but the API supports any
 `1 <= k <= n <= 255`; callers choose the policy.

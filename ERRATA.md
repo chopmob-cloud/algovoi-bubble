@@ -1,10 +1,11 @@
 # Errata
 
-Corrections to the public record of Bubble v1.0.0. The `v1.0.0` tag, its code and its
-committed evidence are unchanged. Release 1.0.1 changes E1: era keys created with
-`EpochStore.create()` cannot be rederived from any seed or other era key.
+Corrections to the public record of Bubble v1.0.0. The committed evidence files are
+unchanged and describe the code as released on 2026-12-19. The 2026-12-22 in-place update
+of v1.0.0 changes the code for E1: era keys created with `EpochStore.create()` cannot be
+rederived from any seed or other era key.
 
-## E1. In v1.0.0, shredding does not revoke an era from someone who kept the seed or a key
+## E1. In v1.0.0 as first released, shredding does not revoke an era from someone who kept the seed or a key
 
 Shredding removes the stored copy of an era key, and the era store then refuses that era.
 It does not stop a retained root seed, an earlier era key or a previously copied key from
@@ -15,7 +16,7 @@ The earlier explainer video said the payload had "no recovery path" and could be
 "permanently destroyed", and showed later eras as untouched by a leak. Those statements
 were too strong. See [docs/ERA-VS-KEYS.md](docs/ERA-VS-KEYS.md).
 
-**In 1.0.1:** use `EpochStore.create()` and `EpochStore.destroy()`. Data sealed under
+**Since the 2026-12-22 update:** use `EpochStore.create()` and `EpochStore.destroy()`. Data sealed under
 derived keys before then is still exposed until re-sealed and the seed destroyed. A copied
 key, or a backup of the store with its vault key, still opens a destroyed era.
 

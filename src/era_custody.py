@@ -224,11 +224,11 @@ class RootCustody:
         )
 
     def seal(self, plaintext: bytes, *, era: int, habitat: bytes) -> bytes:
-        # Removed in 1.0.1: a key derived from the root can be derived again, so
+        # Removed in the 2026-12-22 v1.0.0 update: a key derived from the root can be derived again, so
         # data sealed under it can never be shredded. open_() still reads it.
         self._require_open()
         raise CustodyValidationError(
-            "sealing under a root-derived key was removed in 1.0.1; "
+            "sealing under a root-derived key was removed in v1.0.0 (updated 2026-12-22); "
             "use EpochStore.create() and bubble_life.seal()"
         )
 

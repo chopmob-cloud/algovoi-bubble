@@ -175,7 +175,7 @@ class RootCustodyTests(unittest.TestCase):
 
     def test_seal_open_round_trip_and_cross_paths(self):
         with self._custody() as c:
-            with self.assertRaisesRegex(EC.CustodyValidationError, "removed in 1.0.1"):
+            with self.assertRaisesRegex(EC.CustodyValidationError, "root-derived key was removed"):
                 c.seal(b"payload", era=7, habitat=HABITAT)
             blob = BL.seal(BL.key_at(SEED, 7), b"payload", epoch=7, habitat=HABITAT)
             self.assertEqual(c.open_(blob, era=7, habitat=HABITAT), b"payload")
@@ -187,7 +187,7 @@ class RootCustodyTests(unittest.TestCase):
             ),
             b"direct",
         )
-        with self.assertRaisesRegex(EC.CustodyValidationError, "removed in 1.0.1"):
+        with self.assertRaisesRegex(EC.CustodyValidationError, "root-derived key was removed"):
             EC.seal_with_shares(
                 b"shared", shards=self.parts["shards"][:T], metadata=self.parts["metadata"],
                 era=7, habitat=HABITAT,

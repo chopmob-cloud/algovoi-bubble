@@ -12,9 +12,9 @@
 Bubble composes standard primitives (an HKDF-SHA256 era ratchet, AES-256-GCM,
 ML-KEM-768, ML-DSA-65, Ed25519, secp256k1/ECDSA and SHA-256) so that risk is
 carried per era rather than per key. A seal can be made to expire, and its
-stored era key can be shredded so the era store refuses it. From 1.0.1, keys made with
+stored era key can be shredded so the era store refuses it. Since the 2026-12-22 update, keys made with
 `EpochStore.create()` are random and no seed can rederive them. Keys derived with the
-ratchet or `derive_era_key` can still be rederived; see `ERRATA.md`. Version 1.0.1 (2026-12-22) is the final public build: v1.0.0 (2026-12-19) plus that one shredding fix. It ships the
+ratchet or `derive_era_key` can still be rederived; see `ERRATA.md`. The v1.0.0 release (2026-12-19, updated in place 2026-12-22) is the final public build and ships the
 operational core, the PKI layer, HSM custody adapters (ECDSA P-256, Ed25519 and
 ML-DSA-65 PKCS#11), the optional authority-key custody ladder (software,
 PKCS#11, AWS KMS and enterprise PKCS#11 HSM), the frozen external custody
@@ -70,13 +70,13 @@ A separate post-v1 production hardening line, `algovoi-bubble-production`, is no
 ## Install and run
 
 ```bash
-pip install git+https://github.com/chopmob-cloud/algovoi-bubble@v1.0.1
+pip install git+https://github.com/chopmob-cloud/algovoi-bubble@main
 bubble-demo
 bubble-verify
 ```
 
-Version 1.0.1 is the terminal public build. The v1.0.0 wheel does not have the shredding fix, and the clean-room evidence
-below covers v1.0.0, not 1.0.1. The build carries the operational core, the Bubble PKI layer,
+v1.0.0 (2026-12-19, updated in place 2026-12-22) is the terminal public build. The wheel with sha256 `782b188f...` predates
+the shredding fix, and so does the clean-room evidence below. The build carries the operational core, the Bubble PKI layer,
 the custody ladder, the frozen external custody provider plugin API v1 and the additive ERA overlays: `BubbleCA`/`BubCert` issuance
 and chain verification, hybrid-signed CRLs and CRL fetch, root-key custody,
 composite authority, KEM binding, PKCS#11-backed key custody (ECDSA P-256 and

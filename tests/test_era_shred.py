@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""1.0.1: a shredded era cannot be brought back by any seed or other era key."""
+"""A shredded era cannot be brought back by any seed or other era key."""
 import os
 import shutil
 import tempfile
@@ -91,7 +91,7 @@ class ShredTests(unittest.TestCase):
         parts = EC.split_root(seed, threshold=2, shares=3)
         args = {"shards": parts["shards"][:2], "metadata": parts["metadata"],
                 "era": 4, "habitat": HAB}
-        with self.assertRaisesRegex(EC.CustodyValidationError, "removed in 1.0.1"):
+        with self.assertRaisesRegex(EC.CustodyValidationError, "root-derived key was removed"):
             EC.seal_with_shares(b"new", **args)
         old = BL.seal(BL.key_at(seed, 4), b"old", epoch=4, habitat=HAB)
         self.assertEqual(EC.open_with_shares(old, **args), b"old")
