@@ -33,14 +33,12 @@ Out of scope:
 
 ## Reporting
 
-Use GitHub private vulnerability reporting on this repository
-(Security tab, "Report a vulnerability"). That opens a private advisory that
-only the maintainers can see. Please do not open a public issue for a
-vulnerability.
+Report a suspected vulnerability privately to the maintainer, Chris Hopley,
+at chris@algovoi.co.uk. Please do not open an issue for a vulnerability.
 
 Include the affected file and version (commit SHA), a description of the defect,
 and the smallest reproduction you can give: a command, a test or a script. If
-you have a suggested fix, send it in the advisory rather than as a pull
+you have a suggested fix, include it in your email rather than opening a pull
 request.
 
 ## What happens next
@@ -48,10 +46,9 @@ request.
 Acknowledgement within 5 working days, and an assessment with a fix plan or a
 reason for closing as out of scope. Fixes land on `main` with the gate the
 project documents (test suite, KAT, conformance, mutation harnesses) and are
-attributed in the advisory and the changelog unless you ask otherwise. There is
-no paid bounty. Disclosure follows the advisory: we publish the fix and the
-advisory together once a fix is available, and we will credit you by name or
-handle unless you prefer otherwise.
+attributed in the changelog unless you ask otherwise. There is no paid bounty.
+We publish the fix once available, and we will credit you by name or handle
+unless you prefer otherwise.
 
 ## Supported versions
 

@@ -3,11 +3,11 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.12+](assets/badge-python.svg)](https://www.python.org/)
 
-> **Status:** v1.0.0 was released 2026-12-19 and updated in place on
-> 2026-12-22 (same version and tag); v1.0.1 adds the custodian-bound
-> `era_destroy` module. See [ERRATA.md](ERRATA.md) and
-> [docs/SECURITY-VALIDATION.md](docs/SECURITY-VALIDATION.md) for the validation
-> record and stated limits.
+> **Status:** v1.0.1 release (2026-12-24) in a private repository; not on PyPI.
+> v1.0.0 was released 2026-12-19 and updated in place on 2026-12-22 (same
+> version and tag); v1.0.1 adds the custodian-bound `era_destroy` module. See
+> [ERRATA.md](ERRATA.md) and [docs/SECURITY-VALIDATION.md](docs/SECURITY-VALIDATION.md)
+> for the validation record and stated limits.
 
 ## What Bubble is
 
@@ -31,8 +31,8 @@ filesystem-level operation; it does not guarantee physical erasure on SSDs,
 copy-on-write filesystems, snapshots or backups. `bubble-verify` demonstrates the
 store refusal sequence end to end.
 
-A separate custodian-bound path, `era_destroy.DestroyableEraStore`, lives on
-main and is not part of the v1.0.0 wheel. It keeps each era key inside an
+A separate custodian-bound path, `era_destroy.DestroyableEraStore`, is part of
+the v1.0.1 tree and was not in the v1.0.0 wheel. It keeps each era key inside an
 `EraDestroyCustodian`, returns only sealed blobs, and persists only a random
 store id, era numbers and pending/destroyed tombstones in the store directory
 (no key or vault key).
@@ -53,8 +53,9 @@ refusal), `bubble_life` (seal and open with era and habitat as authenticated
 data), `era_kdf` (five-field derived keys) and `chain_context` (habitat
 digests). The other 50 top-level modules and the `bubble_author_kit` package
 stay in the repository as reference material; `era_destroy` is the new
-custodian-bound path on main, covered by its own tests, and the rest is outside
-the v1.0.0 claim and audit scope.
+custodian-bound path in v1.0.1, covered by its own tests and the internal
+v1.0.1 release red-team run, and the rest is outside the v1.0.0 claim; no part of the
+repository has been independently audited.
 
 ### What shredding does not do
 
@@ -83,6 +84,8 @@ suite/era/habitat binding of the key itself applies to `era_kdf.derive_era_key`
 independent audit (E6).
 
 ## Install and run
+
+With access to the private repository:
 
 ```bash
 pip install git+https://github.com/chopmob-cloud/algovoi-bubble@v1.0.1
@@ -191,25 +194,26 @@ live issuance and live wiring are outside v1.0.0 and adopter-owned.
 
 ## Scope in the AlgoVoi estate
 
-Bubble v1.0.0 is the protocol reference release in this repository. Adjacent
-packages are separate and are not part of, dependencies of, or evidence for Bubble
-v1.0.0.
+Bubble v1.0.1 is the current protocol reference release in this repository;
+v1.0.0 remains the prior frozen release. Adjacent packages are separate and are
+not part of, dependencies of, or evidence for Bubble v1.0.1.
 
-| Repository or package | Relationship to Bubble v1.0.0 |
+| Repository or package | Relationship to Bubble v1.0.1 |
 | --- | --- |
-| `algovoi-bubble` (this repository) | The protocol reference release; the only code covered by the v1.0.0 clean-room evidence. |
-| `algovoi-bubble-production` (private since 2026-12-24; PyPI 0.1.0 yanked) | Separate post-v1 production overlay (profile, broker, audit, witness, ceremony, rotation), bound to the frozen v1.0.0 core. Outside v1.0.0 and its evidence; not independently audited; withdrawn from public distribution. |
-| `algovoi-bubble-production-ts` (private since 2026-12-24; source only, not on npm) | TypeScript port of the production overlay, bound to the frozen v1.0.0 core. Outside v1.0.0; no TypeScript audit; withdrawn from public distribution. |
-| `algovoi-substrate-pqc` 0.1.3 | Separate substrate utility for JCS canonical bytes and the signature-algorithm registry. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
-| `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
-| `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.0. |
+| `algovoi-bubble` (this repository) | Current protocol reference release (v1.0.1); v1.0.0 remains the prior release. In-repository clean-room evidence and the four-module claim cover v1.0.0; the v1.0.1 red-team result is recorded in the private results archive; no independent audit. |
+| `algovoi-bubble-production` (private since 2026-12-24; PyPI 0.1.0 yanked) | Separate post-v1 production overlay 0.1.2 (profile, broker, audit, witness, ceremony, rotation), bound to the pinned v1.0.1 core. Internal red-team PASS on 0.1.2 with no blocking findings; no independent audit; withdrawn from public distribution. |
+| `algovoi-bubble-production-ts` (private since 2026-12-24; source only, not on npm) | TypeScript port of the production overlay 0.1.2, bound to the pinned v1.0.1 core. Internal red-team PASS on 0.1.2 with no blocking findings; no independent audit; withdrawn from public distribution. |
+| `algovoi-substrate-pqc` 0.1.3 | Separate substrate utility for JCS canonical bytes and the signature-algorithm registry. Outside Bubble v1.0.1; not a Bubble dependency or evidence claim. |
+| `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.1; not a Bubble dependency or evidence claim. |
+| `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.1. |
 
 ## Evidence (internal, not an independent audit)
 
-Recorded in a pinned clean-room container (`python:3.12-slim`, Python 3.12.16,
-`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0, `python-pkcs11` 0.10.1, liboqs
-0.17.0 built from source with `liboqs-python` 0.17.0). Figures are from the named
-log files; they are internal evidence, not a third-party audit.
+The v1.0.0 evidence was recorded in a pinned clean-room container
+(`python:3.12-slim`, Python 3.12.16, `cryptography` 51.0.1, `cbor2` 6.3.0,
+pytest 9.2.0, `python-pkcs11` 0.10.1, liboqs 0.17.0 built from source with
+`liboqs-python` 0.17.0). The v1.0.0 figures are from the named in-repository log files;
+they are internal evidence, not a third-party audit.
 
 | check | recorded result |
 | --- | --- |
@@ -225,11 +229,22 @@ log files; they are internal evidence, not a third-party audit.
 
 The `v0.9.1` and `v1.0.0` red-team rounds, the mutation batteries and the
 clean-room gate were run internally; see `docs/SECURITY-VALIDATION.md` and the
-`evidence/` logs. The workflow at `.github/workflows/ci.yml` runs the suite, demo,
+`evidence/` logs. The v1.0.1 release red-team validation (2026-12-24, clean-room
+VM2 container on the v1.0.1 release archive at tag point `c6ee5ba`) returned PASS
+with 0 blocking findings and 1 packaging advisory: 1,520 tests passed, 12
+skipped, 150 subtests passed; demo 174/174; core mutation harness 67/67 killed;
+terminal `era_destroy` probe 62/62; targeted terminal mutants 4/4 killed. The
+advisory records that the published release wheel was built from code commit
+`da3bfef` and a tag-tree rebuild differs only in `METADATA` and `RECORD`. Its
+result sheet is in the private red-team results archive, not in this repository.
+README-only commits after that release are not part of the release red-team run.
+The workflow at `.github/workflows/ci.yml` runs the suite, demo,
 conformance, KAT and mutation checks on pushes to `main`, plus a Windows job for
 the `msvcrt` quorum journal tests.
 
 ### Reproduce the gate
+
+With access to the private repository:
 
 ```bash
 git clone https://github.com/chopmob-cloud/algovoi-bubble.git
@@ -332,9 +347,9 @@ It is an individual submission, not IETF consensus or an approved standard.
 
 ## Security
 
-Report a suspected vulnerability through GitHub private vulnerability reporting.
-[`SECURITY.md`](SECURITY.md) states what is in scope and what is not. Do not open
-a public issue for a security report.
+Report a suspected vulnerability privately to the maintainer, Chris Hopley, at
+chris@algovoi.co.uk. [`SECURITY.md`](SECURITY.md) states what is in scope and
+what is not. Do not open an issue for a security report.
 
 ## Licence and support
 
@@ -344,7 +359,7 @@ in [`NOTICE`](NOTICE). Copyright 2026 Chris Hopley.
 Cite the software with [`CITATION.cff`](CITATION.cff). For the protocol text, cite
 Internet-Draft [`draft-av-bubble-pqc-01`](https://datatracker.ietf.org/doc/draft-av-bubble-pqc/).
 
-Bubble is free and open. If it is useful to you, support the work on
+Bubble is Apache-licensed software, free to use. If it is useful to you, support the work on
 [GitHub Sponsors](https://github.com/sponsors/chopmob-cloud) or at
 [www.algovoi.co.uk](https://www.algovoi.co.uk/).
 
@@ -353,8 +368,8 @@ Bubble is free and open. If it is useful to you, support the work on
 <!-- related:begin -->
 Part of the AlgoVoi **security** category — [browse the security category](https://github.com/chopmob-cloud?tab=repositories&q=topic%3Asecurity).
 
-- [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): Private post-v1 production overlay around the frozen v1.0.0 core (withdrawn from public distribution)
-- [`algovoi-bubble-production-ts`](https://github.com/chopmob-cloud/algovoi-bubble-production-ts): Private TypeScript port of the post-v1 production overlay (withdrawn from public distribution)
+- [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): Private post-v1 production overlay 0.1.2 bound to the pinned v1.0.1 core (withdrawn from public distribution)
+- [`algovoi-bubble-production-ts`](https://github.com/chopmob-cloud/algovoi-bubble-production-ts): Private TypeScript port of the post-v1 production overlay 0.1.2, bound to the pinned v1.0.1 core (withdrawn from public distribution)
 - [`algovoi-agent-trust-bench`](https://github.com/chopmob-cloud/algovoi-agent-trust-bench): the open adversarial x402 security test suite
 - [`algovoi-secure-hub`](https://github.com/chopmob-cloud/algovoi-secure-hub): the self-hosted security and trust hub
 - [`algovoi-advisories`](https://github.com/chopmob-cloud/algovoi-advisories): public security advisories for AlgoVoi software and services
