@@ -5,6 +5,13 @@ unchanged and describe the code as released on 2026-12-19. The 2026-12-22 in-pla
 of v1.0.0 changes the code for E1: era keys created with `EpochStore.create()` cannot be
 rederived from any seed or other era key.
 
+**Addendum 2026-12-24.** Main adds `era_destroy.py`, a custodian-bound era store that
+keeps era keys inside an `EraDestroyCustodian` and writes only a store id and tombstones
+to the store directory. It is not part of the v1.0.0 wheel or tag. Its terminal
+destruction claim holds only with a real non-exportable custodian that has no restorable
+key backup; the module's `ReferenceCustodian` is a test double. See README and the
+module docstring for the stated limits.
+
 ## E1. In v1.0.0 as first released, shredding does not revoke an era from someone who kept the seed or a key
 
 Shredding removes the stored copy of an era key, and the era store then refuses that era.

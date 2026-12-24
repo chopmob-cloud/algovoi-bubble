@@ -5,8 +5,9 @@
 
 > **Status: reference implementation. Not independently audited, not used in
 > production, no live issuance.** v1.0.0 was released 2026-12-19 and updated in
-> place on 2026-12-22 (same version and tag). Read [ERRATA.md](ERRATA.md) first:
-> it states what shredding does not do and corrects earlier claims and figures.
+> place on 2026-12-22 (same version and tag); v1.0.1 adds the custodian-bound
+> `era_destroy` module. Read [ERRATA.md](ERRATA.md) first: it states what
+> shredding does not do and corrects earlier claims and figures.
 
 ## What Bubble is
 
@@ -29,6 +30,30 @@ resurrected through that store's API). Zero-overwrite plus removal is a
 filesystem-level operation; it does not guarantee physical erasure on SSDs,
 copy-on-write filesystems, snapshots or backups. `bubble-verify` demonstrates the
 store refusal sequence end to end.
+
+A separate custodian-bound path, `era_destroy.DestroyableEraStore`, lives on
+main and is not part of the v1.0.0 wheel. It keeps each era key inside an
+`EraDestroyCustodian`, returns only sealed blobs, and persists just a random
+store id plus tombstones in the store directory (no key or vault key).
+`destroy()` calls the custodian and records a tombstone only when the
+custodian explicitly confirms destruction, so a restored copy of the store
+directory alone cannot reopen the era. That terminal property holds only where
+the custodian is a genuine non-exportable key boundary with one independent
+random key per era and no restorable key backup. `ReferenceCustodian` in the
+module is an in-process test double, not a hardware or remote custodian;
+hardware and remote custodian adapters are not shipped. The v1.0.0
+`epoch_store` path and its limits remain as described in `ERRATA.md`.
+
+### Supported surface
+
+The claim this repository can be judged on is carried by four v1.0.0 modules
+plus their tests: `epoch_store` (random per-era key; delete and tombstone
+refusal), `bubble_life` (seal and open with era and habitat as authenticated
+data), `era_kdf` (five-field derived keys) and `chain_context` (habitat
+digests). The other 51 top-level modules and the `bubble_author_kit` package
+stay in the repository as reference material; `era_destroy` is the new
+custodian-bound path on main, covered by its own tests, and the rest is outside
+the v1.0.0 claim and audit scope.
 
 ### What shredding does not do
 
@@ -165,8 +190,8 @@ v1.0.0.
 | Repository or package | Relationship to Bubble v1.0.0 |
 | --- | --- |
 | `algovoi-bubble` (this repository) | The protocol reference release; the only code covered by the v1.0.0 clean-room evidence. |
-| `algovoi-bubble-production` (public, PyPI 0.1.0) | Separate post-v1 production overlay (profile, broker, audit, witness, ceremony, rotation), bound to the frozen v1.0.0 core. Outside v1.0.0 and its evidence; not independently audited. |
-| `algovoi-bubble-production-ts` (public source, not on npm) | TypeScript port of the production overlay, bound to the frozen v1.0.0 core. Outside v1.0.0; no TypeScript audit. |
+| `algovoi-bubble-production` (private since 2026-12-24; PyPI 0.1.0 yanked) | Separate post-v1 production overlay (profile, broker, audit, witness, ceremony, rotation), bound to the frozen v1.0.0 core. Outside v1.0.0 and its evidence; not independently audited; withdrawn from public distribution. |
+| `algovoi-bubble-production-ts` (private since 2026-12-24; source only, not on npm) | TypeScript port of the production overlay, bound to the frozen v1.0.0 core. Outside v1.0.0; no TypeScript audit; withdrawn from public distribution. |
 | `algovoi-substrate-pqc` 0.1.3 | Separate substrate utility for JCS canonical bytes and the signature-algorithm registry. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
 | `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.0; not a Bubble dependency or evidence claim. |
 | `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.0. |
@@ -320,8 +345,8 @@ Bubble is free and open. If it is useful to you, support the work on
 <!-- related:begin -->
 Part of the AlgoVoi **security** category — [browse the security category](https://github.com/chopmob-cloud?tab=repositories&q=topic%3Asecurity).
 
-- [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): Separate post-v1 production overlay around the frozen v1.0.0 core
-- [`algovoi-bubble-production-ts`](https://github.com/chopmob-cloud/algovoi-bubble-production-ts): TypeScript port of the post-v1 production overlay, bound to the frozen v1.0.0 core
+- [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): Private post-v1 production overlay around the frozen v1.0.0 core (withdrawn from public distribution)
+- [`algovoi-bubble-production-ts`](https://github.com/chopmob-cloud/algovoi-bubble-production-ts): Private TypeScript port of the post-v1 production overlay (withdrawn from public distribution)
 - [`algovoi-agent-trust-bench`](https://github.com/chopmob-cloud/algovoi-agent-trust-bench): the open adversarial x402 security test suite
 - [`algovoi-secure-hub`](https://github.com/chopmob-cloud/algovoi-secure-hub): the self-hosted security and trust hub
 - [`algovoi-advisories`](https://github.com/chopmob-cloud/algovoi-advisories): public security advisories for AlgoVoi software and services

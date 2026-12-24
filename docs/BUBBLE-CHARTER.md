@@ -26,15 +26,16 @@ name.
 
 ## 0.1 Origin and vocabulary
 
-Bubble is described as a biological envelope. In the owner's words: *a bubble
-is a free mass floating in the breeze — not bound by mathematics, not bound by
-the standard model, only bound to those who have the key.* An era is the unit
-of risk; the source docstrings write ERA in capitals where the era is named as
-the anchor; a habitat is a digest of the chain a key belongs to; the ratchet
-lets the envelope evolve rather than freeze into a fixed algorithm; and fusion
-requires a proven shared root, with a shared era needing both parents' keys.
-I3, I4 and I5 keep the limits: fusion never extends a lifetime, only bubbles
-with a proven shared root may fuse, and only a shared era requires both
+Bubble is described as a biological envelope: an era is the unit of risk, a
+habitat is a digest of the chain a seal is bound to, the ratchet lets the key
+scheme evolve rather than freeze, and fusion requires a proven shared root.
+An earlier formulation — *a bubble is a free mass floating in the breeze, not
+bound by mathematics, not bound by the standard model, only bound to those who
+have the key* — is origin framing, not a security claim, and is withdrawn:
+software cannot make a copied key unreadable (see `ERRATA.md` E1). In this
+document the source docstrings write ERA in capitals where the era is named as
+the anchor; I3, I4 and I5 keep the limits: fusion never extends a lifetime, only
+bubbles with a proven shared root may fuse, and only a shared era requires both
 parents' keys.
 
 This section records the origin of the vocabulary. The invariants in §1 and

@@ -1,7 +1,9 @@
-# Video on-screen text: Bubble
+# Video on-screen text: Bubble (withdrawn)
 
-All on-screen text in `media/what-is-bubble.mp4` (93.5 s, silent). Limits and corrections are
-in [ERRATA.md](../ERRATA.md).
+**Withdrawn 2026-12-24.** The explainer video is no longer served. Its statements that data
+could be "permanently destroyed" and had "no recovery path" were wrong for software-only keys;
+`ERRATA.md` E1 corrects them. The on-screen text below is kept only as a historical record of
+the withdrawn video (93.5 s, silent).
 
 ## Opening
 - Bubble
