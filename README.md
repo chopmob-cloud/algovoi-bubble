@@ -263,6 +263,47 @@ drift checks, and a wheel build/install/import/demo check; it ends with
 on another platform has the same modules with different zip metadata and does not
 match the Linux wheel hash.
 
+### Benchmark guide
+
+A single-host v1.0.1 clean-room snapshot (2026-12-24, `vlab-guac`, 11th Gen
+Intel Core i7-11700, 8 vCPU, Linux 6.8.0-149-generic, Docker overlay on ext4,
+Python 3.12.16, `cryptography` 51.0.1, network disabled) measured the shipped
+API. Values are run 1 medians from two runs; sample counts are n=3,000 per
+64 B and 4 KiB, n=100 per 1 MiB, n=500 per custodian 4 KiB, and n=500 / 300
+for the two destroy paths. This is library speed on one host, not a capacity
+plan, an HSM measurement or an independent audit. The seal path is
+AES-256-GCM and contains no ML-KEM or ML-DSA operation.
+
+| operation | payload | encrypt | decrypt |
+| --- | ---: | ---: | ---: |
+| `bubble_life.seal` / `open_` | 64 B | 2.17 µs | 1.86 µs |
+| `bubble_life.seal` / `open_` | 4 KiB | 2.66 µs | 2.50 µs |
+| `bubble_life.seal` / `open_` | 1 MiB | 111.45 µs | 118.68 µs |
+| `DestroyableEraStore` + `ReferenceCustodian` | 4 KiB | 42.25 µs | 42.60 µs |
+
+Mean throughput at 1 MiB was 8,627 MiB/s encrypt and 7,846 MiB/s decrypt,
+computed over total elapsed time; run 2 medians were 2.70/2.53 µs at 4 KiB
+and 116.27/114.23 µs at 1 MiB. `bubble_life` uses a precomputed era key and
+excludes key derivation and PQC handshake/signature cost.
+`DestroyableEraStore` includes its index read and lock; `ReferenceCustodian`
+is the in-process test double, so real HSM or remote custodian latency is
+additional.
+
+| runtime and destroy | result |
+| --- | --- |
+| full core suite (`pytest tests test_sats.py -q`) | 23.98 s; 1,520 passed, 12 skipped, 150 subtests |
+| benchmark harness wall time | 8.79 s |
+| import of the five core modules (fresh interpreter) | 32.9 ms median (n=5; run 2: 33.4 ms) |
+| `EpochStore.destroy` (shred stored key copy) | 7.71 ms median; 9.26 ms p95 |
+| `DestroyableEraStore.destroy` (custodian + tombstone) | 6.09 ms median; 7.68 ms p95 |
+
+Destroy values include durable index writes and fsync; the in-memory
+`destroy_order` path in the shipped benchmark is 0.074 ms. Run the shipped
+era-vs-key benchmark with `PYTHONPATH=src python tools/bench_era_vs_key.py --quick`.
+The per-call encrypt/decrypt and durable-destroy snapshot is internal clean-room
+evidence; raw results `results-run1.json` and `results-run2.json` are held in
+the private benchmark archive, not in this repository.
+
 ## IETF Internet-Draft
 
 The composition rules and object lifecycle are published as Internet-Draft
