@@ -84,13 +84,17 @@ independent audit (E6).
 ## Install and run
 
 ```bash
-pip install git+https://github.com/chopmob-cloud/algovoi-bubble@v1.0.0
+pip install git+https://github.com/chopmob-cloud/algovoi-bubble@v1.0.1
 bubble-demo
 bubble-verify
 ```
 
-The repository is not on PyPI. The v1.0.0 release on GitHub carries
-`algovoi_bubble-1.0.0-py3-none-any.whl` (261,180 bytes, sha256
+The repository is not on PyPI. The v1.0.1 release on GitHub carries
+`algovoi_bubble-1.0.1-py3-none-any.whl` (267,158 bytes, sha256
+`c946526a2059ad481806e6a0a938bc60236a2c6ba74536f9b3dde627b6f24147`, 57 `.py` files),
+built from code commit `da3bfef` in the Linux gate with `SOURCE_DATE_EPOCH=1798120574`;
+its tag points at the docs commit on top of that code commit. The v1.0.0
+release carries `algovoi_bubble-1.0.0-py3-none-any.whl` (261,180 bytes, sha256
 `4a8be00c7d7309dad47aa25250caa87419e78fed144e2b9d38dba6a4b3cf9d1a`, 56 `.py` files;
 hash confirmed from the downloaded asset on 2026-12-24). The release notes record
 it as built in the pinned Linux gate with `SOURCE_DATE_EPOCH=1767225600`. The
@@ -127,8 +131,8 @@ mainnet chains by TVL and all 116 habitats, prints digests and outputs, and ends
 at 174/174 with cross-chain and wrong-habitat refusals. A recorded run is in the
 clean-room logs below.
 
-From a clone, `pip install .` builds the tree. The wheel carries 56 Python files
-(54 top-level modules plus the two-module `bubble_author_kit` package); `vectors/`
+From a clone, `pip install .` builds the tree. The wheel carries 57 Python files
+(55 top-level modules plus the two-module `bubble_author_kit` package); `vectors/`
 and `kat/` are **not** shipped in the wheel, so the conformance and KAT gates must
 be run from a clone:
 
