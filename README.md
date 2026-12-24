@@ -3,11 +3,11 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python 3.12+](assets/badge-python.svg)](https://www.python.org/)
 
-> **Status: reference implementation. Not independently audited, not used in
-> production, no live issuance.** v1.0.0 was released 2026-12-19 and updated in
-> place on 2026-12-22 (same version and tag); v1.0.1 adds the custodian-bound
-> `era_destroy` module. Read [ERRATA.md](ERRATA.md) first: it states what
-> shredding does not do and corrects earlier claims and figures.
+> **Status:** v1.0.0 was released 2026-12-19 and updated in place on
+> 2026-12-22 (same version and tag); v1.0.1 adds the custodian-bound
+> `era_destroy` module. See [ERRATA.md](ERRATA.md) and
+> [docs/SECURITY-VALIDATION.md](docs/SECURITY-VALIDATION.md) for the validation
+> record and stated limits.
 
 ## What Bubble is
 
@@ -33,8 +33,9 @@ store refusal sequence end to end.
 
 A separate custodian-bound path, `era_destroy.DestroyableEraStore`, lives on
 main and is not part of the v1.0.0 wheel. It keeps each era key inside an
-`EraDestroyCustodian`, returns only sealed blobs, and persists just a random
-store id plus tombstones in the store directory (no key or vault key).
+`EraDestroyCustodian`, returns only sealed blobs, and persists only a random
+store id, era numbers and pending/destroyed tombstones in the store directory
+(no key or vault key).
 `destroy()` calls the custodian and records a tombstone only when the
 custodian explicitly confirms destruction, so a restored copy of the store
 directory alone cannot reopen the era. That terminal property holds only where
@@ -50,7 +51,7 @@ The claim this repository can be judged on is carried by four v1.0.0 modules
 plus their tests: `epoch_store` (random per-era key; delete and tombstone
 refusal), `bubble_life` (seal and open with era and habitat as authenticated
 data), `era_kdf` (five-field derived keys) and `chain_context` (habitat
-digests). The other 51 top-level modules and the `bubble_author_kit` package
+digests). The other 50 top-level modules and the `bubble_author_kit` package
 stay in the repository as reference material; `era_destroy` is the new
 custodian-bound path on main, covered by its own tests, and the rest is outside
 the v1.0.0 claim and audit scope.
@@ -144,7 +145,10 @@ python -m bubble_kat kat/cavp
 From an installed wheel alone both gates refuse with exit 2 (`corpus not found`
 and `GATE REFUSED: KAT fixture missing`).
 
-## What v1.0.0 ships
+## What v1.0.0 shipped
+
+The v1.0.1 tree adds `src/era_destroy.py`; current file and test counts are in
+the [Layout](#layout) section below.
 
 - `src/`, 54 top-level modules plus the 2-module `bubble_author_kit` package:
   the operational core (`epoch_store`, `bubble_life`, `era_kdf`, `sats_canon`,
@@ -310,8 +314,8 @@ It is an individual submission, not IETF consensus or an approved standard.
 
 | path | contents |
 | --- | --- |
-| `src/` | 56 Python files: 54 top-level modules plus the two-module `bubble_author_kit` package (operational core, PKI, custody adapters, ERA overlays, SCITT binding, demos) |
-| `tests/` | 75 test modules plus the 25-test root `test_sats.py` |
+| `src/` | 57 Python files: 55 top-level modules plus the two-module `bubble_author_kit` package (operational core, PKI, custody adapters, ERA overlays, SCITT binding, demos) |
+| `tests/` | 76 test modules plus the 25-test root `test_sats.py` |
 | `sats_core.py`, `test_sats.py` | the SATS/1 reference core and its standalone acceptance gate (run from the repo root) |
 | `examples/` | the documented demo entry point (a wrapper around `src/bubble_demo.py`) |
 | `vectors/` | 86 conformance vectors across 11 families |
