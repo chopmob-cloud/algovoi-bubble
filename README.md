@@ -346,3 +346,17 @@ cite Internet-Draft [`draft-av-bubble-pqc-01`](https://datatracker.ietf.org/doc/
 Bubble is free and open. If it is useful to you, support the work on
 [GitHub Sponsors](https://github.com/sponsors/chopmob-cloud) or at
 [www.algovoi.co.uk](https://www.algovoi.co.uk).
+
+## Related
+
+<!-- related:begin -->
+Part of the AlgoVoi **security** category — [browse the security category](https://github.com/chopmob-cloud?tab=repositories&q=topic%3Asecurity).
+
+- [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): Separate post-v1 production hardening line around the frozen v1.0.0 core
+- [`algovoi-agent-trust-bench`](https://github.com/chopmob-cloud/algovoi-agent-trust-bench): the open adversarial x402 security test suite
+- [`algovoi-secure-hub`](https://github.com/chopmob-cloud/algovoi-secure-hub): the self-hosted security and trust hub
+- [`algovoi-advisories`](https://github.com/chopmob-cloud/algovoi-advisories): Public security advisories for AlgoVoi software and services
+- [`algovoi-fabric`](https://github.com/chopmob-cloud/algovoi-fabric): Security composition core for agentic commerce
+- [`algovoi-keystone`](https://github.com/chopmob-cloud/algovoi-keystone): the Keystone L2 SDK
+- [`algovoi-substrate`](https://github.com/chopmob-cloud/algovoi-substrate): the JCS (RFC 8785) canonicalisation substrate underneath
+<!-- related:end -->
