@@ -203,6 +203,7 @@ not part of, dependencies of, or evidence for Bubble v1.0.1.
 | `algovoi-bubble` (this repository) | Current protocol reference release (v1.0.1); v1.0.0 remains the prior release. In-repository clean-room evidence and the four-module claim cover v1.0.0; the v1.0.1 red-team result is recorded in the private results archive; no independent audit. |
 | `algovoi-bubble-production` (PyPI 0.1.0 yanked; no new package published) | Separate post-v1 production overlay 0.1.2 (profile, broker, audit, witness, ceremony, rotation), bound to the pinned v1.0.1 core. Internal red-team PASS on 0.1.2 with no blocking findings; no independent audit; package distribution remains withdrawn. |
 | `algovoi-bubble-production-ts` (source only; not on npm) | TypeScript port of the production overlay 0.1.2, bound to the pinned v1.0.1 core. Internal red-team PASS on 0.1.2 with no blocking findings; no independent audit; not published on npm. |
+| `algovoi-bubble-production-go` (source only; tagged v0.1.2) | Go port of the production overlay 0.1.2, bound to the pinned v1.0.1 core. Internal red-team PASS on 0.1.2 with no blocking findings; no independent audit; public source repository with signed tag v0.1.2. |
 | `algovoi-substrate-pqc` 0.1.3 | Separate substrate utility for JCS canonical bytes and the signature-algorithm registry. Outside Bubble v1.0.1; not a Bubble dependency or evidence claim. |
 | `avm-algovoi-falcon` | Separate Falcon-1024 key and Algorand account asset. Outside Bubble v1.0.1; not a Bubble dependency or evidence claim. |
 | `substrate2` (private) | Private PQC, Keystone and federation development. Unpublished and outside Bubble v1.0.1. |
@@ -411,6 +412,7 @@ Part of the AlgoVoi **security** category — [browse the security category](htt
 
 - [`algovoi-bubble-production`](https://github.com/chopmob-cloud/algovoi-bubble-production): post-v1 production overlay 0.1.2 bound to the pinned v1.0.1 core (package distribution withdrawn)
 - [`algovoi-bubble-production-ts`](https://github.com/chopmob-cloud/algovoi-bubble-production-ts): TypeScript port of the post-v1 production overlay 0.1.2, bound to the pinned v1.0.1 core (not published on npm)
+- [`algovoi-bubble-production-go`](https://github.com/chopmob-cloud/algovoi-bubble-production-go): Go port of the post-v1 production overlay 0.1.2, bound to the pinned v1.0.1 core (public source, tagged v0.1.2)
 - [`algovoi-agent-trust-bench`](https://github.com/chopmob-cloud/algovoi-agent-trust-bench): the open adversarial x402 security test suite
 - [`algovoi-secure-hub`](https://github.com/chopmob-cloud/algovoi-secure-hub): the self-hosted security and trust hub
 - [`algovoi-advisories`](https://github.com/chopmob-cloud/algovoi-advisories): public security advisories for AlgoVoi software and services
