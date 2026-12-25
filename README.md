@@ -238,6 +238,29 @@ terminal `era_destroy` probe 62/62; targeted terminal mutants 4/4 killed. The
 advisory records that the published release wheel was built from code commit
 `da3bfef` and a tag-tree rebuild differs only in `METADATA` and `RECORD`. Its
 result sheet is in the private red-team results archive, not in this repository.
+Two further clean-room gate runs on 2026-12-25 on the `728a51e` tree (a
+docs-only descendant of the `v1.0.1` tag point; no source change), one on
+`vlab-guac` and one on `vm2`, used the existing Python 3.12.16 toolchain
+(`cryptography` 51.0.1, `cbor2` 6.3.0, pytest 9.2.0). The only addition to
+the existing image was SoftHSM2 2.6.1, which supplied a software PKCS#11 token
+(`bubble-hsm-test`) so the live-token PKCS#11 lane ran instead of skipping.
+The already-present python-pkcs11 0.10.1 provided the PKCS#11 binding used
+for `Pkcs11Hsm`, and liboqs-python 0.17.0 provided the optional liboqs backend
+for the KAT/KEM tests and module mutation coverage. Both
+complete runs returned `GATE_EXIT=0`: 1,528 tests passed, 4
+skipped, 150 subtests passed (the four skips are Windows-only and no-archive
+tests, with no PKCS#11 skips); all mutation batteries passed, including 67/67
+module mutants, 84/84 private-core, 41/41 PKI, 47/47 merge-gate and 18/18 KEM;
+the PKI red-team battery was 46/46 sound, fault injection passed, and the
+terminal `era_destroy` probe was 62/62. Both gate rebuilds of the `728a51e`
+tree produced `algovoi_bubble-1.0.1-py3-none-any.whl` at 268,640 bytes with
+sha256 `7dc8ea00492fbdf6678dc08bd5d0963eb9c930ca148d5d6b06b2d7fd5d0ba58c`.
+These gate rebuilds are not the published v1.0.1 release asset, which is
+267,158 bytes with sha256
+`c946526a2059ad481806e6a0a938bc60236a2c6ba74536f9b3dde627b6f24147`.
+These runs are additional internal clean-room evidence, not
+an independent audit; their raw logs and image exports are in the private
+results archive.
 README-only commits after that release are not part of the release red-team run.
 The workflow at `.github/workflows/ci.yml` runs the suite, demo,
 conformance, KAT and mutation checks on pushes to `main`, plus a Windows job for
